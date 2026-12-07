@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android Auto: false = app tự vẽ (bản cài file); bản CH Play đặt true ở src/play/res/values/car.xml (mẫu của Google, loại IOT). -->
+    <bool name="car_templates">false</bool>
+</resources>
