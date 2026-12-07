@@ -1,0 +1,55 @@
+name: Build APK
+on:
+  push:
+    branches: [sk-light, 'claude/sk-light-**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Khoa ky (neu co)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
+      - name: Build
+        run: gradle --no-daemon assembleFullRelease
+      - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with: { name: sk-light-apk, path: sk-light.apk }
+      - name: Tao version.json cho tinh nang bao cap nhat
+        if: github.ref == 'refs/heads/sk-light'
+        run: |
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          export CODE NAME
+          export SHA=$(sha256sum sk-light.apk | cut -d' ' -f1)
+          export SIZE=$(stat -c%s sk-light.apk)
+          export NOTES=$(git log -1 --pretty=%s | sed -E 's/^[0-9]+\.[0-9]+\.[0-9]+: *//')
+          python3 -c "import json,os; json.dump({'versionCode':int(os.environ['CODE']),'versionName':os.environ['NAME'],'notes':os.environ['NOTES'],'sha256':os.environ['SHA'],'size':int(os.environ['SIZE']),'url':'https://github.com/${{ github.repository }}/releases/download/sk-light-latest/sk-light.apk'}, open('version.json','w'), ensure_ascii=False)"
+          cat version.json
+      - name: Phat hanh ban latest
+        if: github.ref == 'refs/heads/sk-light'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete sk-light-latest --yes --cleanup-tag || true
+          gh release create sk-light-latest sk-light.apk version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+      # Kho cong khai chi chua file cai (tai_apk_sk). Can secret RELEASE_TOKEN (ma truy cap co quyen ghi Contents cua kho do); chua co thi bo qua.
+      - name: Phat hanh sang kho tai_apk_sk
+        if: github.ref == 'refs/heads/sk-light'
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN }}' }
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "Chua co RELEASE_TOKEN -> bo qua"; exit 0; fi
+          R=langtucute9x-create/tai_apk_sk
+          gh api "repos/$R/contents/README.md" >/dev/null 2>&1 || gh api -X PUT "repos/$R/contents/README.md" -f message="Khoi tao" -f content="$(printf 'File cai dat SK Light.\n' | base64 -w0)"
+          python3 -c "import json; j=json.load(open('version.json')); j['url']='https://github.com/$R/releases/download/sk-light-latest/sk-light.apk'; json.dump(j, open('version.json','w'), ensure_ascii=False)"
+          gh release delete sk-light-latest -R "$R" --yes --cleanup-tag || true
+          gh release create sk-light-latest sk-light.apk version.json -R "$R" --latest --title "SK Light (ban moi nhat)" --notes "Ban $(python3 -c "import json;print(json.load(open('version.json'))['versionName'])")"

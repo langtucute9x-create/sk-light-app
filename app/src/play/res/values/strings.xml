@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bản CH Play giữ tên "SK Light"; bản APK cài thẳng (nhánh sk-light) tên "SK Light DVD Box" -->
+    <string name="app_name">SK Light</string>
+</resources>

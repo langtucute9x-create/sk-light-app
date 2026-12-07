@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màn xe Android 10 đời cũ thiếu chứng chỉ gốc: tra giới hạn tốc độ OSM báo "Trust anchor for certification path not found" (30/11/2026).
+     Chỉ với các máy chủ Overpass: tin thêm bộ chứng chỉ gốc Mozilla gói trong app, (Limit.kt còn tự kiểm khi đồng hồ máy sai ngày). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">overpass-api.de</domain>
+        <domain includeSubdomains="false">overpass.kumi.systems</domain>
+        <domain includeSubdomains="false">overpass.private.coffee</domain>
+        <domain includeSubdomains="false">maps.mail.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/osm_cas" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ban len CH Play: go cac thanh phan va quyen khong duoc phep tren Google Play -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
+    <!-- Android Auto ban CH Play: loai IOT (dieu khien thiet bi), khong khai la app dan duong, khong ve be mat rieng -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" tools:node="remove" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" tools:node="remove" />
+    <application>
+        <service android:name=".ScreenReader" tools:node="remove" />
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.update" tools:node="remove" />
+        <service android:name=".SkCarService" android:exported="true" tools:node="replace">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="3" tools:node="replace" />
+    </application>
+</manifest>
