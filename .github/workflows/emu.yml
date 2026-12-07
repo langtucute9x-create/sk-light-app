@@ -1,0 +1,56 @@
+name: May ao Android (chup man hinh)
+on:
+  push:
+    branches: ['claude/sk-driver-emu**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Tai mo hinh nhan dien
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL --retry 3 -o app/src/main/assets/det.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+      - name: Khoa ky (de hai app cung chu ky, lien ket SK Light moi chay)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; fi
+      - name: Build SK Driver (them x86_64 cho may ao)
+        run: |
+          EMU=1 gradle --no-daemon assembleFullRelease
+          cp app/build/outputs/apk/full/release/app-full-release.apk driver-x86.apk
+      - name: Tai SK Light ban phat hanh
+        run: curl -fL --retry 3 -o sk-light.apk https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-light-latest/sk-light.apk
+      - name: Bat KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Chay may ao va chup man hinh
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -memory 4096
+          script: bash test/emu.sh
+      - name: Day anh len nhanh emu-shots
+        if: always()
+        run: |
+          mkdir -p shots; cd shots
+          echo "commit ${GITHUB_SHA} $(date -u +%FT%TZ)" > LAN-CHAY.txt
+          git init -q -b emu-shots
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A && git commit -q -m "Anh may ao tu ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" emu-shots

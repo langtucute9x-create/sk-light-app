@@ -1,0 +1,64 @@
+name: Build APK
+on:
+  push:
+    branches: [sk-driver, 'claude/sk-driver-**']
+  workflow_dispatch:
+permissions:
+  contents: write
+# Các nhánh claude/ dùng chung bản thử sk-driver-test: chạy lần lượt để hai lần build không xoá / tạo bản thử cùng lúc (lỗi 01/12/2026)
+concurrency:
+  group: ${{ startsWith(github.ref, 'refs/heads/claude/') && 'sk-driver-test' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Tai mo hinh nhan dien (EfficientDet-Lite0, Apache-2.0)
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL --retry 3 -o app/src/main/assets/det.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+          ls -la app/src/main/assets/det.tflite
+          test $(stat -c%s app/src/main/assets/det.tflite) -gt 1000000
+      - name: Khoa ky (neu co)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
+      - name: Build
+        run: gradle --no-daemon testFullReleaseUnitTest assembleFullRelease
+      - name: Dat ten APK va ghi file phien ban (app dung de kiem tra cap nhat)
+        run: |
+          cp app/build/outputs/apk/full/release/app-full-release.apk sk-driver.apk
+          VC=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "$VC|$VN" > sk-driver-version.txt
+          cat sk-driver-version.txt
+          echo "VN=$VN" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: sk-driver-apk, path: sk-driver.apk }
+      - name: Phat hanh ban latest
+        if: github.ref == 'refs/heads/sk-driver'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete sk-driver-latest --yes --cleanup-tag || true
+          gh release create sk-driver-latest sk-driver.apk sk-driver-version.txt --target "$GITHUB_SHA" --prerelease --title "SK Driver $VN (ban thu moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+      - name: Ban thu cua nhanh claude (khong phai ban phat hanh, app khong tu cap nhat len ban nay)
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete sk-driver-test --yes --cleanup-tag || true
+          gh release create sk-driver-test sk-driver.apk --target "$GITHUB_SHA" --prerelease --title "SK Driver $VN (ban thu nhanh ${GITHUB_REF_NAME})" --notes "Build tu commit ${GITHUB_SHA::7}"
+      # Kho cong khai chi chua file cai (tai_apk_sk). Can secret RELEASE_TOKEN; chua co thi bo qua.
+      - name: Phat hanh sang kho tai_apk_sk
+        if: github.ref == 'refs/heads/sk-driver'
+        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN }}' }
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "Chua co RELEASE_TOKEN -> bo qua"; exit 0; fi
+          R=langtucute9x-create/tai_apk_sk
+          gh release delete sk-driver-latest -R "$R" --yes --cleanup-tag || true
+          gh release create sk-driver-latest sk-driver.apk sk-driver-version.txt -R "$R" --latest=false --title "SK Driver $VN (ban moi nhat)" --notes "Ban $VN"

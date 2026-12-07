@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bản CH Play: bỏ quyền cài APK, bỏ FileProvider (chỉ dùng cho tự cập nhật), chỉ khai loại dịch vụ nền cần dùng. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+    <application>
+        <service android:name=".DriverService" android:foregroundServiceType="location|specialUse" tools:replace="android:foregroundServiceType" />
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="vn.sklight.driver.files" tools:node="remove" />
+    </application>
+</manifest>
