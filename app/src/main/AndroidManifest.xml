@@ -31,6 +31,8 @@
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
 
+    <permission android:name="vn.sklight.app.permission.MIC" android:protectionLevel="signature" />
+
     <!-- Android Auto: app tự vẽ bảng điều khiển đèn (khai loại dẫn đường để được cấp bề mặt vẽ) -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
@@ -60,14 +62,11 @@
             </intent-filter>
         </activity>
 
-        <!-- 1.4.209: biểu tượng thứ hai "SK Light Mic": chọn làm Ứng dụng điều hướng trên màn hình xe thì bấm phím điều hướng (NAV) là mở app và nghe ngay -->
-        <activity-alias android:name=".MicLauncher" android:targetActivity=".MainActivity" android:exported="true"
-            android:label="SK Light Mic">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+        <!-- 1.4.214: cửa vào cho app "SK Light Mic" (ứng dụng riêng, cài trên màn hình xe). Chỉ app ký cùng khóa mới gọi được. Bật mic ngay khi mở. -->
+        <activity android:name=".MicEntryActivity" android:exported="true"
+            android:permission="vn.sklight.app.permission.MIC"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="" />
 
         <!-- Đọc thông báo của app dẫn đường (chỉ chạy khi người dùng tự cấp quyền trong Cài đặt máy) -->
         <service android:name=".NavListener" android:exported="true"
