@@ -20,11 +20,16 @@ jobs:
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
       - name: Build
-        run: gradle --no-daemon assembleFullRelease
+        run: gradle --no-daemon assembleFullRelease :mic:assembleRelease
       - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
+      - run: cp mic/build/outputs/apk/release/mic-release.apk sk-light-mic.apk
       - uses: actions/upload-artifact@v4
         continue-on-error: true
-        with: { name: sk-light-apk, path: sk-light.apk }
+        with:
+          name: sk-light-apk
+          path: |
+            sk-light.apk
+            sk-light-mic.apk
       - name: Tao version.json cho tinh nang bao cap nhat
         if: github.ref == 'refs/heads/sk-light'
         run: |
@@ -41,7 +46,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete sk-light-latest --yes --cleanup-tag || true
-          gh release create sk-light-latest sk-light.apk version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+          gh release create sk-light-latest sk-light.apk sk-light-mic.apk version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
       # Kho cong khai chi chua file cai (tai_apk_sk). Can secret RELEASE_TOKEN (ma truy cap co quyen ghi Contents cua kho do); chua co thi bo qua.
       - name: Phat hanh sang kho tai_apk_sk
         if: github.ref == 'refs/heads/sk-light'
@@ -52,4 +57,4 @@ jobs:
           gh api "repos/$R/contents/README.md" >/dev/null 2>&1 || gh api -X PUT "repos/$R/contents/README.md" -f message="Khoi tao" -f content="$(printf 'File cai dat SK Light.\n' | base64 -w0)"
           python3 -c "import json; j=json.load(open('version.json')); j['url']='https://github.com/$R/releases/download/sk-light-latest/sk-light.apk'; json.dump(j, open('version.json','w'), ensure_ascii=False)"
           gh release delete sk-light-latest -R "$R" --yes --cleanup-tag || true
-          gh release create sk-light-latest sk-light.apk version.json -R "$R" --latest --title "SK Light (ban moi nhat)" --notes "Ban $(python3 -c "import json;print(json.load(open('version.json'))['versionName'])")"
+          gh release create sk-light-latest sk-light.apk sk-light-mic.apk version.json -R "$R" --latest --title "SK Light (ban moi nhat)" --notes "Ban $(python3 -c "import json;print(json.load(open('version.json'))['versionName'])")"

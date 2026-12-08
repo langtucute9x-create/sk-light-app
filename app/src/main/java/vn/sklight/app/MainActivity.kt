@@ -85,12 +85,6 @@ class MainActivity : ComponentActivity() {
         if (report != null) { crashShown = true; Crash.show(this, report); return }
         crashShown = false
         S.init(this)
-        // 1.4.209: mở qua biểu tượng "SK Light Mic" (phím điều hướng của màn hình xe): nghe ngay. App đang chạy sẵn thì đóng bản mới này,
-        // bản cũ hiện lại và tự bật mic (xem onResume), để không có hai màn hình app chồng nhau.
-        if (intent?.component?.className?.endsWith("MicLauncher") == true) {
-            S.pendingMic = true
-            if (!isTaskRoot) { finish(); return }
-        }
         Greet.onAppOpen(applicationContext)
         if (savedInstanceState == null) DriverLink.autoOpen(this)        // bật "Tự mở SK Driver": mỗi lần mở app gọi một lần
         setContent {
