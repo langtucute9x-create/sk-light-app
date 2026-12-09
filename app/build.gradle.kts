@@ -12,8 +12,8 @@ android {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 304
-        versionName = "1.4.214"
+        versionCode = 305
+        versionName = "1.4.215"
     }
 
     // Hai ban: "full" = ban tai ngoai (APK, day du tinh nang); "play" = ban len CH Play (bo Ho tro tiep can, tu cap nhat, thong ke su dung).

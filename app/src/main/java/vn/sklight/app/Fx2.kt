@@ -183,6 +183,7 @@ fun PairRadar(active: Boolean, found: Int, modifier: Modifier = Modifier) {
 /** Thẻ mỏng đầu trang Đèn khi chưa kết nối với hộp đèn: phích cắm rời ổ; nối được thì cắm vào, đèn xanh, rồi thẻ tự ẩn. Chạm để thử nối lại. */
 @Composable
 fun PlugCard() {
+    DemoCard()
     val con = S.connected.value
     var show by remember { mutableStateOf(!con) }
     LaunchedEffect(con) { if (!con) show = true else { delay(1400); show = false } }
@@ -234,6 +235,8 @@ fun PlugCard() {
                 if (!none) FillBtn("Kết nối", Icons.Filled.Bluetooth, a, Modifier.weight(1f)) { S.userOff = false; S.autoConnect() }
                 OutlineBtn("Chọn hộp đèn", Modifier.weight(1f)) { S.pickNow.value = true }
             }
+            Spacer(Modifier.height(8.dp))
+            OutlineBtn("Dùng thử không cần hộp đèn (Demo)", Modifier.fillMaxWidth()) { Demo.start(S.app) }
         }
     }
 }

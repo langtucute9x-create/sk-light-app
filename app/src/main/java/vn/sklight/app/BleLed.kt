@@ -68,6 +68,7 @@ class BleLed(private val ctx: Context) {
         override fun onReceive(c: Context, i: android.content.Intent) {
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> main.post {
+                    if (Demo.on.value) return@post
                     try { gatt?.close() } catch (_: Exception) {}
                     gatt = null; wch = null; disc = false
                     if (S.connected.value) S.lostAt = System.currentTimeMillis()
@@ -140,6 +141,7 @@ class BleLed(private val ctx: Context) {
 
     // ---------------- kết nối ----------------
     fun connect(mac: String) {
+        if (Demo.on.value) Demo.stop(ctx, false)          // chọn hộp thật thì thoát chế độ demo
         // nối một hộp khác hộp chính của nhóm đang điều khiển: thôi điều khiển nhóm
         if (Group.active.intValue >= 0 && Group.groups.getOrNull(Group.active.intValue)?.macs?.firstOrNull()?.equals(mac, true) != true) Group.stop()
         stopScan()
@@ -171,7 +173,7 @@ class BleLed(private val ctx: Context) {
     /** Đang nối hoặc đang thử nối lại một hộp. */
     val wants: Boolean get() = wantMac != null
 
-    fun disconnect() { Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
+    fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
         q.clear(); wch = null
@@ -709,6 +711,7 @@ class BleLed(private val ctx: Context) {
     }
 
     private fun put(data: ByteArray, key: Int = -1, isSet: Boolean = false) {
+        if (Demo.on.value) return                // chế độ demo: không có hộp thật, bỏ mọi lệnh
         // hộp giao thức chữ: khung 2E của Pocket Link không được đi xuống hộp
         if (txt && (data.isEmpty() || data[0] != 0x3C.toByte())) return
         // đang nạp phần mềm CAN: chỉ cho khung nâng cấp (D9) đi, mọi lệnh khác bỏ để không chen vào
