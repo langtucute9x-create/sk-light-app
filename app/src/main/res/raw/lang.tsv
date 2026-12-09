@@ -1173,3 +1173,8 @@ Xem các câu lệnh	View commands
 Gọi “SK ơi” để hỏi trợ lý AI	Say “SK ơi” to ask the AI assistant
 Nói tiếp	Continue
 Nói lại	Try again
+Dùng thử không cần hộp đèn (Demo)	Try without an LED controller (Demo)
+Dùng thử (Demo)	Try demo
+Chế độ demo	Demo mode
+Không có hộp đèn thật. Thanh dưới đây mô phỏng dải đèn trong xe theo nút bật / tắt, màu, độ sáng và chế độ bạn chọn. Android Auto cũng dùng được.	No real LED controller. The bar below simulates the car's ambient light strip using the power, color, brightness and mode you choose. Android Auto works too.
+Thoát chế độ demo	Exit demo mode

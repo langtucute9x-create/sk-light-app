@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = "1.4.214"
+    const val VER = "1.4.215"
     private var inited = false
     lateinit var app: Context
     lateinit var ble: BleLed
@@ -324,6 +324,7 @@ object S {
         ble = BleLed(app)
         main.post(nightLoop)
         Auto.resume()
+        Demo.restore(app)
     }
 
     fun saveSettings() {

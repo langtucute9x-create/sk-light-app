@@ -106,7 +106,8 @@ class CarHome(c: CarContext) : Screen(c) {
             val msg = if (!S.connected.value) "Điện thoại đang nối lại hộp đèn. Bấm \"Hộp và nhóm\" ở trên để chọn hộp khác." else "Hộp này chưa kích hoạt. Mở SK Light trên điện thoại để nhập mã kích hoạt."
             Handler(Looper.getMainLooper()).postDelayed({ try { invalidate() } catch (_: Exception) {} }, 3000)
             return androidx.car.app.model.MessageTemplate.Builder(L.tr(msg)).setTitle(who).setHeaderAction(Action.APP_ICON)
-                .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build()).build()
+                .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build())
+                .addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()).build()
         }
         val b = CarModes.bri9()
         val items = androidx.car.app.model.ItemList.Builder()
