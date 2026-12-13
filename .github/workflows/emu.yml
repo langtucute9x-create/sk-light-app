@@ -29,7 +29,7 @@ jobs:
           EMU=1 gradle --no-daemon assembleFullRelease
           cp app/build/outputs/apk/full/release/app-full-release.apk driver-x86.apk
       - name: Tai SK Light ban phat hanh
-        run: curl -fL --retry 3 -o sk-light.apk https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-light-latest/sk-light.apk
+        run: curl -fL --retry 3 -o sk-light.apk https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-light-latest/sk-light.apk
       - name: Bat KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

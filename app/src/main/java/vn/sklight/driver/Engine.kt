@@ -85,7 +85,7 @@ object Engine {
     }
 
     private val gpsL = object : LocationListener {
-        override fun onLocationChanged(l: Location) { speedKmh = if (l.hasSpeed()) l.speed * 3.6f else -1f; speedAt = SystemClock.elapsedRealtime() }
+        override fun onLocationChanged(l: Location) { speedKmh = if (l.hasSpeed()) l.speed * 3.6f else -1f; speedAt = SystemClock.elapsedRealtime(); Trip.onLocation(l) }
         @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
         override fun onProviderDisabled(p: String) {}
@@ -97,10 +97,21 @@ object Engine {
         cfg = Cfg(app)
         pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
         try { tone = ToneGenerator(AudioManager.STREAM_MUSIC, 90) } catch (_: Throwable) {}
+        limits.restore(cfg.manLimit)
+        Trip.init(app)
+        if (cfg.voice) Voice.init(app)
         inited = true
     }
 
     fun ready() = inited
+
+    /** 0.7.0: giới hạn tốc độ (SK Light hoặc chọn tay). */
+    private val limits = LimitPick()
+    private var wasOver = false
+    /** Chạm một số giới hạn trên màn Lái xe (chạm lại số đang chọn tay thì về số của SK Light). */
+    fun tapLimit(v: Int) { synchronized(limits) { limits.tap(v); cfg.manLimit = limits.manual }; cfg.save() }
+    /** Đổi mức báo "Gần" (0 sớm, 1 tiêu chuẩn, 2 muộn). */
+    fun setSens(s: Int) { cfg.sens = s.coerceIn(0, 2); cfg.save() }
 
     fun note(s: String) { status = s; noteCb?.invoke(s) }
 
@@ -283,12 +294,24 @@ object Engine {
         val spd = if (now - speedAt < 4000) speedKmh else -1f
         val start = cfg.startKmh
         val minD = cfg.minDist(spd)
-        // "Gần": còn cách mức tối thiểu chưa tới 15% (ít nhất 5 m)
-        val level = Rules.level(if (l == null) -1f else smooth, minD)
-        if (level == 3 && cfg.beep && (lastLevel != 3 || now - lastBeep > 2000)) { lastBeep = now; try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 220) } catch (_: Throwable) {} }
-        lastLevel = level
+        // "Gần": còn cách mức tối thiểu chưa tới 15% (ít nhất 5 m); mức báo sớm / muộn đổi phần cộng thêm này
+        val sens = cfg.sens
+        val level = Rules.level(if (l == null) -1f else smooth, minD, sens)
+        val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now)) }
+        val over = spd > 0f && overSpeed(spd, lim)
+        // Giọng đọc (0.7.0): đọc khi trạng thái xấu đi. Không đọc được (tắt, máy không có giọng Việt) thì giữ tiếng bíp như cũ khi quá gần.
+        val said = if (cfg.voice) {
+            Speak.phrase(lastLevel, level, l?.kind ?: 0, wasOver, over, lim)?.let { Voice.say(it, now) } ?: false
+        } else false
+        val voiceOn = cfg.voice && Voice.ok
+        if (level == 3 && cfg.beep && !said && !voiceOn && (lastLevel != 3 || now - lastBeep > 2000)) { lastBeep = now; try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 220) } catch (_: Throwable) {} }
+        // có giọng đọc: vẫn nhắc bằng tiếng bíp nếu xe phía trước quá gần kéo dài (mỗi 2 giây, sau câu đọc đầu)
+        if (level == 3 && cfg.beep && voiceOn && !said && lastLevel == 3 && now - lastBeep > 2500) { lastBeep = now; try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 160) } catch (_: Throwable) {} }
+        if (said) lastBeep = now
+        lastLevel = level; wasOver = over
+        Trip.feed(spd, level, if (l == null) -1f else smooth, lim)
         Link.send(app, cfg.link, level, smooth, camAt, minD)
-        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect)
+        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens)
         ui?.invoke(fr)
         mirror?.invoke(fr)
     }

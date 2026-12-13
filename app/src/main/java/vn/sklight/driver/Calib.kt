@@ -198,7 +198,7 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
     private val guide = GuideView(act, { gapM }, { cfg.front })
 
     private val T = listOf(
-        "Chọn nguồn hình" to "Bản này dùng camera sau của điện thoại, gắn ngang trên kính lái. Camera USB và camera hành trình Wi-Fi sẽ có ở bản sau.",
+        "Chọn nguồn hình" to "Đổi nguồn hình trong Cài đặt: camera sau của điện thoại (gắn ngang trên kính lái), camera hành trình Wi-Fi hoặc camera màn hình xe.",
         "Kiểm tra tốc độ xử lý" to "Xử lý càng nhanh, số mét cập nhật càng kịp. Có thể thử GPU; máy không hợp thì app tự quay về CPU.",
         "Căn làn và chân trời" to "Kéo trên hình (hoặc ba thanh dưới) đến khi hai mép xanh trùng hai vạch làn. Chỗ hai mép gặp nhau là chân trời.",
         "Nhập độ cao camera" to "Đo từ mặt đường lên ống kính. Xe con thường 110 đến 140 cm, xe gầm cao hơn.",
@@ -229,7 +229,8 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
         mid.addView(body, LayoutParams(-1, -2).apply { topMargin = d(6f) })
         panel.addView(ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(mid) }, LayoutParams(-1, 0, 1f))
         // 5 trang nội dung
-        pages.add(col(Ui.row(act, "Đang dùng", "Camera sau của điện thoại, 640 × 480", null), Ui.row(act, "Camera USB, camera hành trình Wi-Fi", "Cần biết loại camera và màn hình trên xe", Ui.soon(act))))
+        val srcNow = when (cfg.src) { 0 -> "Camera sau của điện thoại"; 1 -> "Camera Wi-Fi (MJPEG)"; 2 -> "Camera Wi-Fi (RTSP)"; else -> "Camera màn hình Android (uCarDvr)" }
+        pages.add(col(Ui.row(act, "Đang dùng", srcNow, null), Ui.row(act, "Camera USB loại webcam", "Cần biết loại camera và màn hình trên xe", Ui.soon(act))))
         pages.add(col(live2, live2b, Ui.row(act, "Thử dùng GPU", "Thử nghiệm. Lỗi thì tự quay về CPU", Ui.switch(act, cfg.gpu) { cfg.gpu = it; act.requestRebuild() })))
         pages.add(col(
             bar("Chân trời", 20, 80, { (cfg.horizon * 100).roundToInt() }, { cfg.horizon = it / 100f }, { "$it%" }, 0),
@@ -412,7 +413,12 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
                 }
                 3 -> {
                     autoTxt.text = if (Engine.autoEst in 0.2f..0.8f) "Đã thấy đủ xe: chân trời ước lượng ${(Engine.autoEst * 100).roundToInt()}% (đang đặt ${(act.cfg.horizon * 100).roundToInt()}%)" else "Đã gom ${Engine.autoN}/20 mẫu ô tô. Cần thấy xe ô tô nhìn từ phía sau."
-                    lvl.text = "Nhìn vạch chân trời trên hình để chỉnh camera cho cân"; lvl.setTextColor(Ui.MUTED)
+                    val a = kotlin.math.abs(act.roll)
+                    if (act.cfg.src == 0) {
+                        // camera điện thoại: đo độ nghiêng của chính máy
+                        lvl.text = "Thăng bằng: " + (if (a < 1f) "máy đang cân" else "nghiêng " + "%.1f".format(a).replace('.', ',') + "°, chỉnh lại giá đỡ")
+                        lvl.setTextColor(if (a < 1f) Ui.GREEN else Ui.AMBER)
+                    } else { lvl.text = "Nhìn vạch chân trời trên hình để chỉnh camera cho cân"; lvl.setTextColor(Ui.MUTED) }
                 }
                 5 -> live5.text = if (fr.lead != null) "Đo được " + "%.1f".format(fr.dist).replace('.', ',') + " m" else "Chưa thấy xe phía trước"
             }

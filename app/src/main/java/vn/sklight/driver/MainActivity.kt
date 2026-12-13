@@ -20,9 +20,9 @@ import kotlin.math.abs
 import kotlin.math.atan2
 
 /**
- * SK Driver 0.4.0 – BẢN THỬ. Màn hình xem và cài đặt. Việc nhận hình, nhận diện, tính khoảng cách và gửi sang SK Light nằm trong [DriverService] /
+ * SK Driver – BẢN THỬ. Màn hình xem và cài đặt (0.7.0 thêm màn Chuyến đi). Việc nhận hình, nhận diện, tính khoảng cách và gửi sang SK Light nằm trong [DriverService] /
  * [Engine], chạy được cả khi app này không ở phía trước. Nguồn hình: Wi-Fi MJPEG, Wi-Fi RTSP (USB sắp có).
- * Ba màn: Lái xe, Cân chỉnh, Cài đặt. Đây là công cụ hỗ trợ tham khảo, KHÔNG phải hệ thống an toàn.
+ * Bốn màn: Lái xe, Cân chỉnh, Cài đặt, Chuyến đi. Đây là công cụ hỗ trợ tham khảo, KHÔNG phải hệ thống an toàn.
  */
 class MainActivity : ComponentActivity() {
     val cfg: Cfg get() = Engine.cfg
@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var drive: DriveView
     private lateinit var calib: CalibScreen
     private lateinit var settings: SettingsScreen
-    private var screen = 0 // 0 lái xe, 1 cân chỉnh, 2 cài đặt
+    private lateinit var trip: TripScreen
+    private var screen = 0 // 0 lái xe, 1 cân chỉnh, 2 cài đặt, 3 chuyến đi
 
     private val accL = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
@@ -42,6 +43,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { begin() }
+    private val camAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && cfg.src == 0) restartSource() }
+
+    /** Xin quyền Camera khi chọn camera điện thoại làm nguồn hình. Cấp xong thì mở lại nguồn hình. */
+    fun askCamera() { if (!granted(Manifest.permission.CAMERA)) camAsk.launch(Manifest.permission.CAMERA) }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -58,22 +63,27 @@ class MainActivity : ComponentActivity() {
             v.setPadding(0, top, 0, 0); ins
         }
         root.addOnLayoutChangeListener { v, l, t, r, bt, ol, ot, orr, ob -> if ((r - l > bt - t) != (orr - ol > ob - ot)) v.requestApplyInsets() }
-        drive = DriveView(this, { go(1) }, { go(2) })
+        drive = DriveView(this, { go(1) }, { go(2) }, { go(3) })
         calib = CalibScreen(this) { go(0) }
         settings = SettingsScreen(this, { go(0) }, { go(1) })
+        trip = TripScreen(this) { go(0) }
         root.addView(drive, FrameLayout.LayoutParams(-1, -1))
         root.addView(calib, FrameLayout.LayoutParams(-1, -1))
         root.addView(settings, FrameLayout.LayoutParams(-1, -1))
+        root.addView(trip, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         go(0)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (screen != 0) go(0) else finish() }
         })
-        intent?.getIntExtra("screen", 0)?.let { if (it in 1..2) go(it) }
+        intent?.getIntExtra("screen", 0)?.let { if (it in 1..3) go(it) }
         testHook(intent)
         // Android 12 trở lên: phải xin Vị trí chính xác CÙNG Vị trí gần đúng trong một lần, nếu chỉ xin chính xác thì hệ thống bỏ qua yêu cầu và không hiện hộp hỏi.
         val need = arrayListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS)
+        // Điện thoại (có camera sau, không có camera tích hợp uCarDvr): tự chọn camera có thể dùng camera điện thoại, xin luôn quyền Camera
+        val ankai = try { packageManager.getPackageInfo("com.ankai.cardvr", 0); true } catch (_: Throwable) { false }
+        if (cfg.src == 0 || (cfg.auto && !ankai && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA))) need.add(Manifest.permission.CAMERA)
         ask.launch(need.toTypedArray())
     }
 
@@ -81,7 +91,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val s = intent.getIntExtra("screen", -1)
-        if (s in 0..2) go(s)
+        if (s in 0..3) go(s)
         if (intent.getIntExtra("auto", 0) == 1 && DriverService.running && Engine.frames > 0L) moveTaskToBack(true)   // SK Light tự mở: đang chạy và đã có hình thì không cần chen lên
         testHook(intent)
     }
@@ -106,8 +116,10 @@ class MainActivity : ComponentActivity() {
         drive.visibility = if (s == 0) View.VISIBLE else View.GONE
         calib.visibility = if (s == 1) View.VISIBLE else View.GONE
         settings.visibility = if (s == 2) View.VISIBLE else View.GONE
+        trip.visibility = if (s == 3) View.VISIBLE else View.GONE
         if (s == 1) calib.sync()
         if (s == 2) settings.sync()
+        if (s == 3) trip.sync()
         cfg.save()
     }
 
@@ -195,6 +207,7 @@ class MainActivity : ComponentActivity() {
         val st: Step? = when {
             !granted(Manifest.permission.ACCESS_FINE_LOCATION) -> Step("Cần quyền Vị trí", "SK Driver đọc tốc độ xe từ GPS để tính khoảng cách an toàn. Không có quyền này thì không cảnh báo được. Bấm Mở cài đặt, chọn Quyền, Vị trí, rồi chọn Cho phép khi dùng ứng dụng.", "Mở cài đặt", appInfo)
             !locOn -> Step("Dịch vụ vị trí đang tắt", "Bật Vị trí (GPS) của máy để SK Driver đọc được tốc độ.", "Mở cài đặt vị trí", Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            cfg.src == 0 && !granted(Manifest.permission.CAMERA) -> Step("Cần quyền Camera", "Đang dùng camera sau của điện thoại làm nguồn hình nên cần quyền Camera. Nếu dùng camera hành trình thì đổi nguồn hình trong Cài đặt.", "Mở cài đặt", appInfo)
             Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS) -> Step("Cần quyền Thông báo", "SK Driver chạy nền và hiện một thông báo cố định có nút Dừng. Không có quyền thì hệ thống có thể tắt dịch vụ.", "Mở cài đặt", appInfo)
             !pm.isIgnoringBatteryOptimizations(packageName) && !sp.getBoolean("battAsked", false) -> Step("Cho chạy nền không bị tắt", "Để SK Driver không bị hệ thống tắt khi đang lái, hãy cho phép bỏ qua tối ưu pin.", "Cho phép", Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
             else -> null

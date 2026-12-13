@@ -53,12 +53,3 @@ jobs:
         run: |
           gh release delete sk-driver-test --yes --cleanup-tag || true
           gh release create sk-driver-test sk-driver.apk --target "$GITHUB_SHA" --prerelease --title "SK Driver $VN (ban thu nhanh ${GITHUB_REF_NAME})" --notes "Build tu commit ${GITHUB_SHA::7}"
-      # Kho cong khai chi chua file cai (tai_apk_sk). Can secret RELEASE_TOKEN; chua co thi bo qua.
-      - name: Phat hanh sang kho tai_apk_sk
-        if: github.ref == 'refs/heads/sk-driver'
-        env: { GH_TOKEN: '${{ secrets.RELEASE_TOKEN }}' }
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "Chua co RELEASE_TOKEN -> bo qua"; exit 0; fi
-          R=langtucute9x-create/tai_apk_sk
-          gh release delete sk-driver-latest -R "$R" --yes --cleanup-tag || true
-          gh release create sk-driver-latest sk-driver.apk sk-driver-version.txt -R "$R" --latest=false --title "SK Driver $VN (ban moi nhat)" --notes "Ban $VN"

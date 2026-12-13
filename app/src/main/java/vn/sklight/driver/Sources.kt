@@ -43,6 +43,51 @@ interface Src {
     fun stop()
 }
 
+/** Camera sau của điện thoại, qua CameraX. Chạy được khi app ở nền vì được gắn vào dịch vụ nền. */
+class PhoneSrc(private val svc: LifecycleService) : Src {
+    override val name = "Camera điện thoại"
+    private val exec = Executors.newSingleThreadExecutor()
+    private var provider: ProcessCameraProvider? = null
+    private var raw: Bitmap? = null
+
+    override fun start() {
+        if (ContextCompat.checkSelfPermission(svc, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            Engine.note("Chưa có quyền Camera. Vào Cài đặt máy, cấp quyền Camera cho SK Driver."); return
+        }
+        val fut = ProcessCameraProvider.getInstance(svc)
+        fut.addListener({
+            try {
+                val p = fut.get(); provider = p
+                // giữ tỉ lệ 4:3 để cân chỉnh cũ vẫn đúng
+                @Suppress("DEPRECATION")
+                val an = ImageAnalysis.Builder().setTargetResolution(if (Engine.cfg.tele) Size(1280, 960) else Size(640, 480))
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
+                an.setAnalyzer(exec) { img ->
+                    try {
+                        val camAt = SystemClock.elapsedRealtime()
+                        val plane = img.planes[0]
+                        val rw = plane.rowStride / plane.pixelStride
+                        var r = raw
+                        if (r == null || r.width != rw || r.height != img.height) { r = Bitmap.createBitmap(rw, img.height, Bitmap.Config.ARGB_8888); raw = r }
+                        plane.buffer.rewind(); r!!.copyPixelsFromBuffer(plane.buffer)
+                        val m = Matrix().apply { postRotate(img.imageInfo.rotationDegrees.toFloat()) }
+                        Engine.feed(Bitmap.createBitmap(r, 0, 0, img.width, img.height, m, false), camAt)
+                    } catch (_: Throwable) {} finally { img.close() }
+                }
+                p.unbindAll()
+                p.bindToLifecycle(svc, CameraSelector.DEFAULT_BACK_CAMERA, an)
+                Engine.note("Đang mở camera sau của điện thoại…")
+            } catch (e: Throwable) { Engine.note("Không mở được camera sau: ${e.javaClass.simpleName}") }
+        }, ContextCompat.getMainExecutor(svc))
+    }
+
+    override fun stop() {
+        try { ContextCompat.getMainExecutor(svc).execute { try { provider?.unbindAll() } catch (_: Throwable) {} } } catch (_: Throwable) {}
+        exec.shutdown()
+    }
+}
+
 /**
  * Wi-Fi, luồng MJPEG qua HTTP (nhiều camera hành trình và camera giá rẻ dùng): đọc liên tục, cắt từng ảnh JPEG theo dấu đầu FFD8 và dấu cuối FFD9.
  * Cũng nhận địa chỉ trả về MỘT ảnh JPEG (snapshot): khi đó tải lại liên tục. Địa chỉ có dạng http://tên:mật-khẩu@địa-chỉ/... thì gửi kèm đăng nhập.

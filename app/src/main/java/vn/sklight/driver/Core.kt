@@ -113,8 +113,8 @@ object Ui {
 /** Thông số cân chỉnh và cài đặt, lưu trong SharedPreferences "skdriver". Cân chỉnh (chân trời, hướng, làn, độ cao, góc nhìn) lưu riêng cho từng nguồn hình. */
 class Cfg(c: Context) {
     private val sp: SharedPreferences = c.getSharedPreferences("skdriver", Context.MODE_PRIVATE)
-    @Volatile var src = sp.getInt("src", 3).let { if (it in 1..3) it else 3 }                  // nguồn hình: 1 Wi-Fi MJPEG, 2 Wi-Fi RTSP, 3 camera tích hợp màn hình xe (uCarDvr)
-    @Volatile var auto = sp.getBoolean("auto", true)         // tự chọn camera: uCarDvr nếu máy có, không thì tự dò Wi-Fi camera
+    @Volatile var src = sp.getInt("src", 3).let { if (it in 0..3) it else 3 }                  // nguồn hình: 0 camera sau điện thoại, 1 Wi-Fi MJPEG, 2 Wi-Fi RTSP, 3 camera tích hợp màn hình xe (uCarDvr)
+    @Volatile var auto = sp.getBoolean("auto", true)         // tự chọn camera: uCarDvr nếu máy có, không thì tự dò Wi-Fi camera, không thấy thì dùng camera điện thoại
     @Volatile var url1 = sp.getString("url1", "") ?: ""      // địa chỉ luồng MJPEG
     @Volatile var url2 = sp.getString("url2", "") ?: ""      // địa chỉ luồng RTSP
     @Volatile var ankFmt = sp.getInt("ankFmt", 0)            // camera màn hình xe (uCarDvr): kiểu màu 0 NV21, 1 NV12, 2 I420
@@ -136,6 +136,9 @@ class Cfg(c: Context) {
     fun minDist(kmh: Float): Float = Rules.minDist(kmh, startKmh, gapMode, gapSec)
     @Volatile var startKmh = sp.getInt("startKmh", 40)       // bắt đầu cảnh báo từ tốc độ này
     @Volatile var beep = sp.getBoolean("beep", true)
+    @Volatile var voice = sp.getBoolean("voice", true)       // 0.7.0: đọc cảnh báo bằng giọng tiếng Việt
+    @Volatile var sens = sp.getInt("sens", 1).coerceIn(0, 2) // 0.7.0: mức báo "Gần": 0 sớm, 1 tiêu chuẩn, 2 muộn
+    @Volatile var manLimit = sp.getInt("manLimit", 0)        // 0.7.0: giới hạn tốc độ chọn tay (0 = theo SK Light)
     @Volatile var thermal = sp.getBoolean("thermal", true)
     @Volatile var roi = sp.getBoolean("roi", true)           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
     @Volatile var tele = sp.getBoolean("tele", true)         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
@@ -165,6 +168,7 @@ class Cfg(c: Context) {
         sp.edit().putInt("src", src).putBoolean("auto", auto).putString("url1", url1).putString("url2", url2).putInt("ankFmt", ankFmt)
             .putFloat(k("horizon"), horizon).putFloat(k("vx"), vx).putFloat(k("laneK"), laneK).putFloat(k("camH"), camH).putFloat(k("vfov"), vfov).putFloat(k("front"), front).putBoolean("autoH", autoH)
             .putFloat("gap", gapSec).putInt("gapMode", gapMode).putInt("startKmh", startKmh).putBoolean("beep", beep).putBoolean("thermal", thermal)
+            .putBoolean("voice", voice).putInt("sens", sens).putInt("manLimit", manLimit)
             .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putBoolean("roi", roi).putBoolean("tele", tele).putInt("kinds", kinds or 1).apply()
     }
 }
@@ -189,8 +193,11 @@ object Rules {
         return kmh / 3.6f * gapSec
     }
 
-    /** Ngưỡng "Gần": mức tối thiểu cộng 15% (ít nhất 5 m). */
-    fun nearDist(minD: Float): Float = minD + maxOf(5f, minD * 0.15f)
+    /**
+     * Ngưỡng "Gần": mức tối thiểu cộng thêm một phần theo mức báo [sens] (0.7.0): 0 sớm +30%, 1 tiêu chuẩn +15%, 2 muộn +5%; luôn ít nhất 5 m.
+     * Mức báo chỉ đổi lúc báo "Gần", không đổi mức tối thiểu theo quy định.
+     */
+    fun nearDist(minD: Float, sens: Int = 1): Float = minD + maxOf(5f, minD * when (sens) { 0 -> 0.30f; 2 -> 0.05f; else -> 0.15f })
 
     /** Khoảng cách từ đầu xe mình tới vật: khoảng cách đo từ camera trừ phần từ camera tới đầu xe. Không xuống dưới 0,1 m; -1 giữ nguyên (không có vật). */
     fun fromBumper(distCam: Float, front: Float): Float = if (distCam < 0f) distCam else maxOf(0.1f, distCam - front)
@@ -214,7 +221,7 @@ object Rules {
     fun horizonFromCar(bottom: Float, widthPx: Float, camH: Float): Float = bottom - camH * widthPx / 1.8f
 
     /** Mức cảnh báo: 0 không có vật, 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ / chưa có GPS. [dist] < 0 = không có vật dẫn đầu. */
-    fun level(dist: Float, minD: Float): Int = if (dist < 0f) 0 else if (minD < 0f) 4 else if (dist < minD) 3 else if (dist < nearDist(minD)) 2 else 1
+    fun level(dist: Float, minD: Float, sens: Int = 1): Int = if (dist < 0f) 0 else if (minD < 0f) 4 else if (dist < minD) 3 else if (dist < nearDist(minD, sens)) 2 else 1
 
     /** Tiêu cự tính bằng điểm ảnh từ chiều cao hình và góc nhìn dọc (độ). */
     fun focalPx(imgH: Float, vfovDeg: Float): Float = (imgH / 2f) / kotlin.math.tan(Math.toRadians(vfovDeg / 2.0)).toFloat()
@@ -256,4 +263,6 @@ class Frame(
     val level: Int, val fps: Float, val inferMs: Float, val hy: Float, val vpx: Float, val laneK: Float, val hf: Float,
     val gpu: Boolean, val hot: Boolean, val startKmh: Int,
     val calib: Int = 0, val tele: RectF? = null, // tự kiểm tra cân chỉnh bằng bề ngang ô tô: 0 ổn / chưa đủ dữ liệu, 1 đang báo XA hơn thực tế, 2 đang báo GẦN hơn thực tế, 3 không nạp được bộ nhận diện (chỉ có hình)
+    val limit: Int = 0, val limSrc: Int = 0, val over: Boolean = false, // 0.7.0: giới hạn tốc độ (0 chưa biết), nguồn 1 SK Light / 2 chọn tay, đang quá tốc độ
+    val sens: Int = 1,
 )

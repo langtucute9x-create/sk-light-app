@@ -14,9 +14,21 @@ import android.os.SystemClock
  * Liên kết SK Light: gửi mức cảnh báo và khoảng cách sang app SK Light (vn.sklight.app) trên cùng máy để SK Light nháy đèn.
  * SK Driver nối vào dịch vụ DriverInService của SK Light rồi gửi tin 1. SK Light chỉ nhận khi chứng chỉ ký của SK Driver được tin
  * (bản CH Play mỗi app một khóa nên không dùng quyền chữ ký nữa). SK Driver cũng chỉ gửi khi SK Light có chứng chỉ được tin.
- * SK Light không trả lời lại: SK Driver không biết SK Light đã bật nháy đèn hay đã nối hộp đèn chưa.
+ * SK Light không báo đã nháy đèn hay đã nối hộp đèn chưa.
+ * 0.7.0: tin 1 gắn replyTo; SK Light từ 1.4.214 trả tin 2 (arg1 = giới hạn tốc độ km/h, 0 = chưa biết; arg2 = nguồn) khi số đổi hoặc mỗi 5 giây.
+ * Quá 15 giây không có tin 2 (SK Light bản cũ, SK Light tắt) thì coi như không có giới hạn từ SK Light.
  */
 object Link {
+    @Volatile private var limit = 0
+    @Volatile private var limitAt = 0L
+    private val inbox = Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m ->
+        if (m.what == 2) { limit = m.arg1.coerceIn(0, 200); limitAt = SystemClock.elapsedRealtime() }
+        true
+    })
+
+    /** Giới hạn tốc độ SK Light đang báo (km/h), 0 = không có / đã cũ. */
+    fun limit(now: Long = SystemClock.elapsedRealtime()): Int = if (limitAt != 0L && now - limitAt < 15000) limit else 0
+
     const val PKG = "vn.sklight.app"
     @Volatile var installed = false; private set
     @Volatile var sending = false; private set
@@ -75,6 +87,7 @@ object Link {
         lastLevel = level; lastAt = now
         try {
             m.send(Message.obtain(null, 1).apply {
+                replyTo = inbox
                 data = Bundle().apply {
                     putInt("level", level); putFloat("dist", dist); putLong("cam", camAt); putFloat("min", minD); putLong("sent", SystemClock.elapsedRealtime())
                 }

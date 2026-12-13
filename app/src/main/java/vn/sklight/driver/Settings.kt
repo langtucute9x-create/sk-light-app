@@ -25,8 +25,11 @@ import kotlin.math.roundToInt
  * Kiểu nút đổi dần theo tiến độ tham khảo kho Lucian UX/UI Prompt #004 (MIT License (c) 2026 Seokwoooo, https://lucianlabs.dev/uxui-prompt/).
  */
 object Updater {
-    // 0.6.15 (01/12/2026): kho mã nguồn chuyển riêng tư, file cài nằm ở kho công khai chỉ chứa bản phát hành (tai_apk_sk)
-    private const val BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-driver-latest/"
+    // 0.7.3 (13/12/2026): tải thẳng từ kho công khai sk-light-app (nơi GitHub Actions dựng và phát hành), bỏ kho phụ tai_apk_sk.
+    // Kho mới chưa có bản thì hỏi kho cũ (dùng được tới khi tai_apk_sk bị xoá); tải file từ đúng kho vừa trả lời.
+    private const val BASE = "https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-latest/"
+    private const val OLD_BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-driver-latest/"
+    @Volatile private var from = BASE
 
     private fun open(url: String): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -35,8 +38,12 @@ object Updater {
     }
 
     /** Trả về (mã phiên bản, tên phiên bản) của bản mới nhất; lỗi mạng thì ném ngoại lệ. */
-    fun latest(): Pair<Long, String> {
-        val c = open(BASE + "sk-driver-version.txt")
+    fun latest(): Pair<Long, String> = try { latestAt(BASE).also { from = BASE } } catch (e: Throwable) {
+        try { latestAt(OLD_BASE).also { from = OLD_BASE } } catch (_: Throwable) { throw e }
+    }
+
+    private fun latestAt(base: String): Pair<Long, String> {
+        val c = open(base + "sk-driver-version.txt")
         try {
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
             val s = c.inputStream.bufferedReader().readText().trim().split("|")
@@ -54,7 +61,7 @@ object Updater {
         var err: Throwable? = null
         for (attempt in 1..6) {
             val have = out.length()
-            val c = open(BASE + "sk-driver.apk")
+            val c = open(from + "sk-driver.apk")
             try {
                 if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
                 val code = c.responseCode
@@ -99,6 +106,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
     private lateinit var fmtRow: LinearLayout
     private lateinit var srcSeg: LinearLayout
     private lateinit var manual: LinearLayout
+    private lateinit var wifiRow: LinearLayout
     private lateinit var autoSw: android.widget.Switch
     private val tick = object : Runnable {
         override fun run() {
@@ -112,11 +120,17 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
     fun sync() {
         urlBox.setText(cfg.url)
         manual.visibility = if (cfg.auto) GONE else VISIBLE
-        urlBox.visibility = if (cfg.src == 3) GONE else VISIBLE
+        val wifi = cfg.src == 1 || cfg.src == 2
+        urlBox.visibility = if (wifi) VISIBLE else GONE
+        wifiRow.visibility = if (wifi) VISIBLE else GONE
         srcHint.visibility = VISIBLE
         fmtRow.visibility = if (cfg.src == 3) VISIBLE else GONE
-        srcHint.text = if (cfg.src == 3) "Camera hành trình cắm sẵn vào màn hình xe, lấy hình qua app uCarDvr của hãng. Chỉ dùng được trên màn hình có app đó." else if (cfg.src == 1) "Địa chỉ luồng MJPEG, ví dụ http://192.168.1.1:8080/?action=stream. Máy phải nối Wi-Fi của camera." else "Địa chỉ RTSP, ví dụ rtsp://192.168.1.1:554/live. Máy phải nối Wi-Fi của camera."
-        urlBox.hint = if (cfg.src == 1) "http://…" else "rtsp://…"
+        srcHint.text = when (cfg.src) {
+            0 -> "Camera sau của điện thoại. Gắn máy nằm ngang trên kính lái, ống kính nhìn thẳng ra đường, không bị cần gạt nước che."
+            3 -> "Camera hành trình cắm sẵn vào màn hình Android trên xe, lấy hình qua app uCarDvr của hãng. Chỉ dùng được trên màn hình có app đó."
+            else -> "Camera hành trình phát Wi-Fi. Nối máy vào Wi-Fi của camera, bấm Tự dò camera hoặc Chọn mẫu, hoặc gõ địa chỉ luồng: http://… (MJPEG) hay rtsp://…"
+        }
+        urlBox.hint = "http://… hoặc rtsp://…"
         removeCallbacks(tick); post(tick)
     }
 
@@ -152,15 +166,23 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
             setPadding(d(12f), d(8f), d(12f), d(8f))
         }
         srcStatus = Ui.text(act, "", 13f, Ui.MUTED)
-        val testBtn = Ui.pill(act, "Thử kết nối") {
+        /** Lưu địa chỉ trong ô: rtsp://… là luồng RTSP (nguồn 2), còn lại là MJPEG qua HTTP (nguồn 1). */
+        fun keepUrl() {
+            if (cfg.src != 1 && cfg.src != 2) return
             val t = urlBox.text.toString().trim()
-            if (cfg.src == 1) cfg.url1 = t else if (cfg.src == 2) cfg.url2 = t
-            act.restartSource()
+            if (t.isEmpty()) return
+            if (t.startsWith("rtsp://", true)) { cfg.switchSrc(2); cfg.url2 = t } else { cfg.switchSrc(1); cfg.url1 = t }
         }
-        srcSeg = Ui.seg(act, listOf("MJPEG", "RTSP", "Cam màn hình"), (cfg.src - 1).coerceIn(0, 2)) {
-            val t = urlBox.text.toString().trim()
-            if (cfg.src == 1) cfg.url1 = t else if (cfg.src == 2) cfg.url2 = t
-            cfg.switchSrc(it + 1); act.restartSource(); sync()
+        val testBtn = Ui.pill(act, "Thử kết nối") { keepUrl(); act.restartSource() }
+        // 3 loại camera: Điện thoại (nguồn 0), Màn hình Android / uCarDvr (nguồn 3), Wi-Fi (nguồn 1 MJPEG hoặc 2 RTSP, theo địa chỉ)
+        srcSeg = Ui.seg(act, listOf("Điện thoại", "Màn hình Android", "Wi-Fi"), when (cfg.src) { 0 -> 0; 3 -> 1; else -> 2 }) {
+            keepUrl()
+            when (it) {
+                0 -> { cfg.switchSrc(0); act.askCamera() }   // xin quyền Camera; cấp xong thì app tự mở lại nguồn hình
+                1 -> cfg.switchSrc(3)
+                else -> if (cfg.src != 1 && cfg.src != 2) cfg.switchSrc(if (cfg.url1.isBlank() && cfg.url2.isNotBlank()) 2 else 1)
+            }
+            act.restartSource(); sync()
         }
         srcHint = Ui.text(act, "", 12f, Ui.MUTED)
         fun use(p: Probe.Preset) {
@@ -183,15 +205,19 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         probeRow.addView(listBtn, LayoutParams(-2, d(46f)).apply { leftMargin = d(10f) })
         fmtRow = Ui.row(act, "Màu bị sai?", "Hình ra màu lạ (tím, xanh) thì đổi kiểu màu", Ui.seg(act, listOf("1", "2", "3"), cfg.ankFmt.coerceIn(0, 2)) { cfg.ankFmt = it; cfg.save() })
         manual = LinearLayout(act).apply { orientation = VERTICAL }
-        manual.addView(Ui.row(act, "Chọn tay loại camera", "Cân chỉnh được lưu riêng cho từng loại", null))
+        manual.addView(Ui.row(act, "Loại camera", "Cân chỉnh được lưu riêng cho từng loại", null))
         manual.addView(srcSeg)
-        manual.addView(probeRow); manual.addView(probeMsg)
-        manual.addView(urlBox); manual.addView(srcHint); manual.addView(fmtRow)
+        manual.addView(srcHint)
+        wifiRow = LinearLayout(act).apply { orientation = VERTICAL }
+        wifiRow.addView(probeRow); wifiRow.addView(probeMsg)
+        manual.addView(wifiRow)
+        manual.addView(urlBox); manual.addView(fmtRow)
         manual.addView(Ui.row(act, "Thử kết nối", "", testBtn).also { testBtn.layoutParams = LayoutParams(-2, d(46f)).apply { leftMargin = d(12f) } })
         autoSw = Ui.switch(act, cfg.auto) { cfg.auto = it; cfg.save(); act.restartSource(); sync() }
-        val autoRow = Ui.row(act, "Tự chọn camera", "Máy có camera tích hợp (uCarDvr) thì dùng luôn, không thì tự dò camera qua Wi-Fi", autoSw)
+        val autoRow = Ui.row(act, "Tự chọn camera", "Máy có camera tích hợp (uCarDvr) thì dùng luôn, không thì tự dò camera qua Wi-Fi, không thấy thì dùng camera sau của điện thoại", autoSw)
         val redo = Ui.pill(act, "Dò lại camera") {
             if (cfg.src != 3) { cfg.url1 = ""; cfg.url2 = "" }
+            if (cfg.src == 0) cfg.switchSrc(1)   // đang dùng camera điện thoại: dò lại camera Wi-Fi trước
             cfg.auto = true; cfg.save(); act.restartSource(); sync()
         }
         // Gửi file cài của app uCarDvr (cùng máy) cho SK để đọc cách nối đúng
@@ -220,7 +246,9 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
                 cfg.save()
             },
             Ui.row(act, "Bắt đầu cảnh báo từ", "Dưới tốc độ này chỉ hiện số, không báo",
-                Ui.seg(act, listOf("30", "40", "60 km/h"), starts.indexOf(cfg.startKmh).coerceAtLeast(0)) { cfg.startKmh = starts[it]; cfg.save() }))
+                Ui.seg(act, listOf("30", "40", "60 km/h"), starts.indexOf(cfg.startKmh).coerceAtLeast(0)) { cfg.startKmh = starts[it]; cfg.save() }),
+            Ui.row(act, "Mức báo \"Gần\"", "Báo vàng khi còn cách mức tối thiểu: sớm 30%, tiêu chuẩn 15%, muộn 5% (ít nhất 5 m). Chỉnh nhanh ngay trên màn Lái xe", null),
+            Ui.seg(act, listOf("Sớm", "Tiêu chuẩn", "Muộn"), cfg.sens) { Engine.setSens(it) })
 
         // chọn loại vật thể: bấm để bật tắt, Ô tô luôn bật
         val chips = LinearLayout(act).apply { orientation = HORIZONTAL }
@@ -239,9 +267,12 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         card(left, "Vật thể nhận diện", chips.apply { setPadding(0, d(8f), 0, d(4f)) },
             Ui.text(act, "Cây cối và vật cản lạ: mô hình hiện tại chưa nhận diện được. Người, xe đạp, chó mèo ở xa có thể bị sót.", 12f, Ui.MUTED))
 
+        val voiceSub = if (Voice.missing) "Máy này chưa có giọng đọc tiếng Việt: cài trong Cài đặt máy, mục Chuyển văn bản thành giọng nói. Trong lúc chờ app dùng tiếng bíp"
+            else "Đọc \"Chú ý xe phía trước\", \"Phanh\", \"Quá tốc độ\" khi trạng thái xấu đi; mỗi câu cách nhau ít nhất 8 giây"
         card(right, "Cách báo",
-            Ui.row(act, "Tiếng báo khi quá gần", "Một tiếng bíp ngắn, nhắc lại mỗi 2 giây", Ui.switch(act, cfg.beep) { cfg.beep = it; cfg.save() }),
-            Ui.row(act, "Gửi tín hiệu sang SK Light", "Chọn màu, khu vực và bật nháy đèn trong SK Light, trang Khoảng cách", Ui.switch(act, cfg.link) { cfg.link = it; cfg.save() }),
+            Ui.row(act, "Đọc cảnh báo bằng giọng nói", voiceSub, Ui.switch(act, cfg.voice) { cfg.voice = it; cfg.save(); if (it) Voice.init(act) }),
+            Ui.row(act, "Tiếng báo khi quá gần", "Một tiếng bíp ngắn, nhắc lại mỗi 2 giây (có giọng đọc thì bíp sau câu đọc)", Ui.switch(act, cfg.beep) { cfg.beep = it; cfg.save() }),
+            Ui.row(act, "Gửi tín hiệu sang SK Light", "Chọn màu, khu vực và bật nháy đèn trong SK Light, trang Khoảng cách. SK Light 1.4.214 trở lên gửi lại giới hạn tốc độ để hiện biển", Ui.switch(act, cfg.link) { cfg.link = it; cfg.save() }),
             Ui.row(act, "Cửa sổ nổi trên app bản đồ", "Hiện số mét khi đang mở app khác", Ui.soon(act)))
 
         upBtn = Ui.pill(act, "Kiểm tra") { onUpdateClick() }
