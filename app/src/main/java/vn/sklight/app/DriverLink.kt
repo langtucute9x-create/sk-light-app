@@ -73,7 +73,7 @@ object DriverLink {
     }
     /**
      * Máy chưa cài SK Driver: SK Light cài từ CH Play thì mở trang SK Driver trên CH Play (chính sách Play không cho app dẫn tải file cài ngoài Play);
-     * bản cài thẳng mở link tải file cài ở kho tai_apk_sk.
+     * bản cài thẳng mở link tải file cài ở kho công khai sk-light-app (1.4.216; trước là tai_apk_sk).
      */
     /** SK Light này được cài từ CH Play (nhánh sk-light không có cờ phân biệt bản Play nên nhận theo nguồn cài). */
     fun fromStore(c: Context): Boolean = try {
@@ -85,7 +85,7 @@ object DriverLink {
         fun view(u: String) = c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             if (fromStore(c)) { try { view("market://details?id=$PKG") } catch (_: Throwable) { view("https://play.google.com/store/apps/details?id=$PKG") } }
-            else view("https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-driver-latest/sk-driver.apk")
+            else view("https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-latest/sk-driver.apk")
         } catch (_: Throwable) {}
     }
     fun open(c: Context) { try { c.packageManager.getLaunchIntentForPackage(PKG)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Throwable) {} }

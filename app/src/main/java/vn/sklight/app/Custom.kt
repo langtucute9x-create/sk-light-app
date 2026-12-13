@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,8 +113,9 @@ fun stopChase() {
 // ===================== THỬ CHẾ ĐỘ TỰ TẠO (bản thử) =====================
 @Composable
 fun CustomTestPage() {
+    if (!S.dev.value) { LaunchedEffect(Unit) { S.subPage.intValue = 0 }; return }      // trang thử: chỉ chế độ nghiên cứu
     DisposableEffect(Unit) { onDispose { SeqTest.stop() } }
-    BackToSettings()
+    BackRow(20, "Khu kiểm tra")
     Card {
         GroupTitle(Icons.Filled.Science, "Thử chế độ tự tạo", 16)
         Spacer(Modifier.height(6.dp))

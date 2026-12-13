@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Search
@@ -49,6 +50,19 @@ private fun parseAdv(b: ByteArray): List<String> {
     return out
 }
 
+/** Lấy tên đầy đủ (hoặc tên ngắn) trong gói quảng bá. */
+private fun advName(b: ByteArray): String? {
+    var i = 0
+    while (i < b.size) {
+        val len = b[i].toInt() and 0xFF
+        if (len == 0 || i + len > b.size - 1) break
+        val t = b[i + 1].toInt() and 0xFF
+        if (t == 0x09 || t == 0x08) return String(b, i + 2, len - 1, Charsets.UTF_8)
+        i += len + 1
+    }
+    return null
+}
+
 @Composable
 fun SerialPage() {
     val ctx = LocalContext.current
@@ -64,7 +78,9 @@ fun SerialPage() {
     var cBusy by remember { mutableStateOf(false) }
     var cLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var aLines by remember { mutableStateOf<List<String>>(emptyList()) }
-    BackRow(0, "Cài đặt")
+    var nBusy by remember { mutableStateOf(false) }
+    var nLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    BackRow(20, "Khu kiểm tra")
     Card {
         GroupTitle(Icons.Filled.Fingerprint, "Tìm số seri hộp", 16)
         Spacer(Modifier.height(6.dp))
@@ -116,6 +132,63 @@ fun SerialPage() {
             }
             Spacer(Modifier.height(8.dp))
             Hint("Bấm Sao chép rồi gửi kết quả cho kỹ thuật. Muốn so sánh, làm lại với một hộp khác: mã nào khác nhau giữa hai hộp mới là mã riêng.", 12)
+        }
+    }
+    // ----- Thử đổi tên Bluetooth của hộp Pocket Link (để iPhone nhận ra từng hộp qua tên) -----
+    if (!S.txt.value) Card {
+        GroupTitle(Icons.Filled.Edit, "Thử đổi tên hộp (Pocket Link)", 16)
+        Spacer(Modifier.height(6.dp))
+        Hint("Thử xem hộp có giữ được tên mới không, để sau này mỗi hộp có tên riêng cho iPhone nhận ra. Chỉ đổi tên Bluetooth, không đụng firmware hay cài đặt đèn. Cách thử: bấm Ghi tên thử, tắt nguồn hộp rồi bật lại, bấm Chọn lại để quét, vào lại đây bấm Đọc tên. Xong bấm Trả về tên cũ.", 12)
+        Spacer(Modifier.height(10.dp))
+        val prefs = ctx.getSharedPreferences("doiten", Context.MODE_PRIVATE)
+        val mac = S.savedMac
+        val runN = { m: Int ->
+            if (!nBusy) {
+                if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn."))
+                else {
+                    val old = prefs.getString(mac, null)
+                    val head = listOf("SK Light ${S.VER} · ${S.devName.value} · ID $mac")
+                    if (m == 2 && old == null) nLines = head + "Chưa có tên cũ để trả về (chưa ghi tên thử trên hộp này bằng máy này)."
+                    else {
+                        nBusy = true
+                        // đọc trước để biết tên gốc, rồi mới ghi
+                        S.ble.gapName(null) { l0, cur ->
+                            if (m == 0 || cur == null) {
+                                val adv = S.ble.adv[mac]?.let { advName(it) }
+                                nLines = head + l0 + listOf("Tên hộp đang phát khi quét: ${adv ?: "chưa có (bấm Chọn lại để quét)"}") + (if (old != null) listOf("Tên cũ đã lưu: $old") else emptyList())
+                                nBusy = false
+                            } else {
+                                if (m == 1 && old == null) prefs.edit().putString(mac, cur).apply()
+                                val base = old ?: cur
+                                // tên thử = tên gốc + "-T"; giữ tối đa 22 byte để tên vẫn vừa gói quảng bá
+                                val target = if (m == 1) base.take(20) + "-T" else base
+                                S.ble.gapName(target) { l, after ->
+                                    nLines = head + l
+                                    if (m == 2 && after == base) prefs.edit().remove(mac).apply()
+                                    nBusy = false
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FillBtn("Đọc tên", Icons.Filled.Search, Pink, Modifier.weight(1f)) { runN(0) }
+            FillBtn("Ghi tên thử", Icons.Filled.Edit, Color(0xFFFE9700), Modifier.weight(1f)) { runN(1) }
+            FillBtn("Trả về tên cũ", Icons.Filled.Edit, Color(0xFF607D8B), Modifier.weight(1f)) { runN(2) }
+        }
+        if (nLines.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(8))).background(ChipBg).padding(10.dp)) {
+                for (x in nLines) T(x, 11, color = Txt)
+            }
+            Spacer(Modifier.height(8.dp))
+            FillBtn("Sao chép", Icons.Filled.ContentCopy, Color(0xFFFE9700), Modifier.fillMaxWidth()) {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("ten", nLines.joinToString("\n")))
+                Notice.show(ctx, L.tr("Đã sao chép"))
+            }
         }
     }
     // ----- Thử đọc ID hộp qua kênh riêng của chip Bluetooth (để iPhone nhận ra từng hộp) -----

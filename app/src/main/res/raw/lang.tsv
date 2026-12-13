@@ -1173,6 +1173,59 @@ Xem các câu lệnh	View commands
 Gọi “SK ơi” để hỏi trợ lý AI	Say “SK ơi” to ask the AI assistant
 Nói tiếp	Continue
 Nói lại	Try again
+Trợ lý AI	AI assistant					
+Dịu đêm	Night dim					
+Cả hai	Both					
+Bối cảnh	Scene					
++ Lưu	+ Save					
+Của tôi	Mine					
+Kiểu	Style					
+kiểu	styles					
+Hướng	Direction					
+Tốc độ	Speed					
+Kiểu chuyển	Transition					
+Chưa chọn	Not selected					
+Màu tự chọn	Custom color					
+Đang nối lại	Reconnecting					
+Chưa kích hoạt	Not activated					
+hộp đang bật	boxes on					
+Nền	Background					
+Bố cục	Layout					
+Chạm để về trang điều khiển	Tap to return to controls					
+Đang nghe…	Listening…					
+Bật Nhịp nhạc	Music rhythm on					
+Bật Theo nhạc	Follow music on					
+Vào vòng xuyến	Enter roundabout					
+Theo chỉ dẫn	Follow the route					
+Cả hai khu vực	Both zones					
+Theo màu đèn	Match light color					
+Đen	Black					
+Đêm sao	Starry night					
+Lưới neon	Neon grid					
+Đã lưu vào Của tôi	Saved to Mine					
+Đã lưu bối cảnh yêu thích	Favorite scene saved					
+Tự dịu đèn ban đêm: bật	Auto night dim: on					
+Tự dịu đèn ban đêm: tắt	Auto night dim: off					
+Giảm nửa độ sáng ban đêm: bật	Half brightness at night: on					
+Giảm nửa độ sáng ban đêm: tắt	Half brightness at night: off					
+Hướng chạy: thuận	Flow direction: forward					
+Hướng chạy: ngược	Flow direction: reverse					
+Đã bật Theo nhạc	Follow music is on					
+Đã bật Nhịp nhạc	Music rhythm is on					
+Mở SK Light trên điện thoại để cấp quyền micro trước.	Open SK Light on the phone and allow the microphone first.					
+Chưa mở được Trợ lý AI.	Could not open the AI assistant.					
+Chưa có chỉ đường. Mở app bản đồ và bắt đầu dẫn đường.	No route yet. Open a map app and start navigation.					
+Bấm Nói tiếp rồi nói câu lệnh, ví dụ: đổi sang màu đỏ.	Tap Speak, then say a command, for example: change to red.					
+Chủ đề mùa	Seasons					
+Điện thoại đang nối lại hộp đèn.	The phone is reconnecting to the light box.					
+Bấm "Hộp và nhóm" để chọn hộp khác.	Tap "Boxes and groups" to pick another box.					
+Hộp này chưa kích hoạt.	This box is not activated.					
+Mở SK Light trên điện thoại để nhập mã kích hoạt.	Open SK Light on the phone to enter the activation code.					
+Chưa có chỉ đường.	No route yet.					
+Thử đổi tên hộp (Pocket Link)	Try renaming the box (Pocket Link)	ボックス名の変更を試す（Pocket Link）	박스 이름 변경 시도 (Pocket Link)	ลองเปลี่ยนชื่อกล่อง (Pocket Link)	សាកល្បងប្តូរឈ្មោះប្រអប់ (Pocket Link)	ລອງປ່ຽນຊື່ກ່ອງ (Pocket Link)
+Đọc tên	Read name	名前を読む	이름 읽기	อ่านชื่อ	អានឈ្មោះ	ອ່ານຊື່
+Ghi tên thử	Write test name	テスト名を書き込む	테스트 이름 쓰기	เขียนชื่อทดสอบ	សរសេរឈ្មោះសាកល្បង	ຂຽນຊື່ທົດລອງ
+Trả về tên cũ	Restore old name	元の名前に戻す	이전 이름으로 복원	คืนชื่อเดิม	ត្រឡប់ឈ្មោះចាស់	ຄືນຊື່ເດີມ
 Dùng thử không cần hộp đèn (Demo)	Try without an LED controller (Demo)
 Dùng thử (Demo)	Try demo
 Chế độ demo	Demo mode

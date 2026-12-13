@@ -173,6 +173,21 @@ class BleLed(private val ctx: Context) {
     /** Đang nối hoặc đang thử nối lại một hộp. */
     val wants: Boolean get() = wantMac != null
 
+    /** Nối lại để nạp phần mềm CAN (app gốc LAMP&FRGN IapUpgradeViewModel.connectByMcu: ngắt, chờ 0,5 giây, nối lại, không bắt tay). */
+    @Volatile var rawNext = false
+    /** Thuộc tính kênh ghi AE01 (bit 0x04 ghi không xác nhận, 0x08 ghi có xác nhận). */
+    val wProps: Int get() = wch?.properties ?: 0
+    /** Kiểu ghi khi nạp: như app gốc (RxAndroidBle dùng kiểu mặc định Android của kênh): kênh có "ghi không xác nhận" thì dùng, không thì ghi có xác nhận. */
+    private fun iapType(c: BluetoothGattCharacteristic) =
+        if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    fun reconnectRaw(): Boolean {
+        val m = gatt?.device?.address ?: wantMac ?: return false
+        rawNext = true
+        Group.stop(); closeGatt(); S.connected.value = false; S.conn.value = "Nối lại để nạp…"
+        main.postDelayed({ connect(m) }, 500)
+        return true
+    }
+
     fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
@@ -522,6 +537,8 @@ class BleLed(private val ctx: Context) {
             S.txt.value = txt
             Group.remember(g.device.address, nm, txt)
             if (txt) { main.postDelayed({ Tx.onConnected() }, 800); return@post }
+            // Nối lại để nạp phần mềm CAN: như app gốc, không gửi gói mở app / lệnh hỏi nào, để Iap bắt đầu trên kết nối "trần".
+            if (rawNext) { rawNext = false; main.postDelayed({ Iap.begin() }, 800); return@post }
             // Gói mở app + độ sáng trước; các lệnh hỏi gửi sau 700 ms để câu trả lời không rơi vào khoảng "vừa gửi lệnh" bị bỏ qua.
             main.postDelayed({
                 val init = Protocol.init()
@@ -692,6 +709,73 @@ class BleLed(private val ctx: Context) {
         }.start()
     }
 
+    /** Kết nối ưu tiên cao (khoảng nối ngắn) khi nạp phần mềm CAN, như app gốc; xong thì về cân bằng. */
+    fun priority(high: Boolean): Boolean = try {
+        gatt?.requestConnectionPriority(if (high) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED) ?: false
+    } catch (_: Exception) { false }
+
+    /** Ghi ngay một khung (dùng khi nạp phần mềm CAN). Máy báo bận thì đưa vào hàng đợi như thường. */
+    private fun writeNow(f: ByteArray) {
+        val g = gatt; val c = wch
+        val ok = g != null && c != null && try {
+            synchronized(this) {
+                val t = iapType(c)
+                if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, f, t) == 0
+                else { c.writeType = t; c.value = f; g.writeCharacteristic(c) }
+            }
+        } catch (_: Exception) { false }
+        if (!ok) main.post { put(f) }
+    }
+
+    // ---------------- thử đổi tên Bluetooth của hộp (ô chuẩn 1800/2a00): hộp có giữ tên mới sau khi tắt nguồn không ----------------
+    /** Đọc tên hộp; [newName] khác null thì ghi tên đó rồi đọc lại. Chỉ đụng ô tên 2a00, không gửi lệnh đèn. Trả về (dòng kết quả, tên đọc được sau cùng). */
+    fun gapName(newName: String?, done: (List<String>, String?) -> Unit) {
+        val g = gatt ?: run { done(listOf("Chưa kết nối hộp đèn."), null); return }
+        val ch = g.getService(u("1800"))?.getCharacteristic(u("2a00")) ?: run { done(listOf("Hộp không có ô tên (2a00)."), null); return }
+        val canWrite = ch.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        if (newName != null && !canWrite) { done(listOf("Ô tên của hộp này chỉ đọc, không đổi tên được."), null); return }
+        paused = true
+        Thread {
+            val out = ArrayList<String>(); var last: String? = null
+            try {
+                fun rd(): String? {
+                    val q = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+                    readDone = { v -> q.offer(v ?: ByteArray(0)) }
+                    val ok = try { g.readCharacteristic(ch) } catch (_: Exception) { false }
+                    val v = if (ok) q.poll(2, java.util.concurrent.TimeUnit.SECONDS) else null
+                    readDone = null
+                    return if (v == null || v.isEmpty()) null else String(v, Charsets.UTF_8)
+                }
+                Thread.sleep(300)
+                val before = rd(); last = before
+                out.add("Tên trong hộp: ${before ?: "không đọc được"}")
+                if (newName != null) {
+                    val data = newName.toByteArray(Charsets.UTF_8)
+                    val type = if (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                    out.add("→ ghi tên: $newName (${data.size} byte)")
+                    val ok = try {
+                        if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(ch, data, type) == 0
+                        else { ch.writeType = type; ch.value = data; g.writeCharacteristic(ch) }
+                    } catch (_: Exception) { false }
+                    if (!ok) out.add("Máy không gửi được lệnh ghi.")
+                    Thread.sleep(700)
+                    val after = rd(); last = after
+                    out.add("Tên đọc lại: ${after ?: "không đọc được"}")
+                    out.add(when {
+                        after == newName -> "HỘP NHẬN TÊN MỚI. Bây giờ tắt nguồn hộp, bật lại, bấm Chọn lại để quét, rồi bấm Đọc tên để xem hộp còn giữ không."
+                        after != null && after == before -> "KHÔNG ĐỔI: hộp không nhận tên mới."
+                        else -> "Hộp trả tên khác với tên vừa ghi (có thể chỉ nhận một phần)."
+                    })
+                }
+            } catch (e: Exception) {
+                out.add("Lỗi: ${e.message}")
+            } finally {
+                readDone = null; paused = false
+            }
+            main.post { done(out, last) }
+        }.start()
+    }
+
     // ---------------- gửi ----------------
     /** key >= 0: lệnh cùng key chưa gửi sẽ bị thay bằng lệnh mới (kéo thanh trượt không dồn hàng đợi). */
     fun send(data: ByteArray, key: Int = -1, isSet: Boolean = false) {
@@ -724,14 +808,19 @@ class BleLed(private val ctx: Context) {
         if (!pumping) { pumping = true; main.post(pump) }
     }
 
+    private var retryItem: Item? = null             // gói ghi chưa đi được (máy báo bận), thử lại trước gói khác
     private val pump = object : Runnable {
         override fun run() {
             if (paused) { main.postDelayed(this, 120); return }
-            val it = q.poll(); val g = gatt; val c = wch
+            val it = retryItem ?: q.poll(); retryItem = null
+            val g = gatt; val c = wch
             if (it == null || g == null || c == null) { pumping = false; return }
             try {
-                if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, it.data, wType)
-                else { c.writeType = wType; c.value = it.data; g.writeCharacteristic(c) }
+                synchronized(this@BleLed) {
+                    val t = if (Iap.busy && !txt) iapType(c) else wType
+                    if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, it.data, t)
+                    else { c.writeType = t; c.value = it.data; g.writeCharacteristic(c) }
+                }
             } catch (_: Exception) {}
             main.postDelayed(this, if (txt) 80 else 40)
         }
@@ -740,6 +829,8 @@ class BleLed(private val ctx: Context) {
     // ---------------- nhận ----------------
     /** Một lần báo có thể chứa nhiều khung dính nhau (danh sách loại xe, chẩn đoán): tách theo byte độ dài. */
     private fun rx(raw: ByteArray) {
+        if (!Iap.busy && Iap.sniffing()) { val c = raw.copyOf(); main.post { Iap.rawRx(c) } }      // nhật ký nâng cấp (không ghi khi đang nạp): mọi byte hộp gửi về, không lọc
+        if (X.recOn) { val c = raw.copyOf(); main.post { X.rec(c) } }
         // 1 byte: FF = hộp đã nhận, F0 sai tổng kiểm, F3 không hỗ trợ, FC đang bận. FF có thể dính ngay trước khung dữ liệu.
         if (raw.size == 1) { val b = raw[0].toInt() and 0xFF; main.post { X.onNack(b) }; return }
         val all = if (raw.size > 4 && (raw[0].toInt() and 0xFF) == 0xFF && (raw[1].toInt() and 0xFF) == 0x2E) raw.copyOfRange(1, raw.size) else raw
@@ -758,10 +849,14 @@ class BleLed(private val ctx: Context) {
         if (X.snapOn) { val c = d.copyOf(); main.post { X.onSnapFrame(c) } }
         if (d.size >= 5 && (d[0].toInt() and 0xFF) == 0x2E) {
             val t = d[1].toInt() and 0xFF
-            if (t == 0xD9) { val c = d.copyOf(); main.post { Iap.onFrame(c) }; return }
+            // nâng cấp CAN: hộp trả lời bằng mã 69 (theo mã firmware hộp) hoặc D9, cùng bố cục
+            if (t == 0xD9 || t == 0x69) {
+                if (Iap.busy) Iap.chunk(d)?.let { writeNow(it) }        // đang nạp: trả đoạn dữ liệu ngay trên luồng này, không qua luồng chính
+                val c = d.copyOf(); main.post { Iap.onFrame(c) }; return
+            }
             if (t == 0x8C) { main.post { X.onCarFrame(d) }; return }
             if (t == 0xAC) { main.post { X.onDiagFrame(d) }; return }
-            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; main.post { X.onSup(b1, b2) }; return }
+            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; val f = if ((d[2].toInt() and 0xFF) >= 5 && d.size >= 9 && (d[6].toInt() and 0xFF) == 0x4D) d[7].toInt() and 0xFF else 0; main.post { X.onSup(b1, b2, f) }; return }
             if (t == 0x7C && (d[3].toInt() and 0xFF) == 0x04) { main.post { X.onDoorRaw(d) }; return }
             val sb = d[3].toInt() and 0xFF
             if (t == 0x7C && (sb == 0x8F || sb == 0x90) && d.size >= 6) {

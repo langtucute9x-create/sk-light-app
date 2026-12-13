@@ -23,6 +23,11 @@ import androidx.compose.runtime.setValue
 object Iap {
     private val h = Handler(Looper.getMainLooper())
     @Volatile var busy = false                     // đang nạp: BleLed chặn mọi lệnh khác
+        set(v) {
+            // 11/12/2026: app cũ LAMP&FRGN xin kết nối ưu tiên cao (requestConnectionPriority HIGH), nạp hết 3 phút; SK Light không xin, mất 13–15 phút.
+            // Bật khi bắt đầu nạp, trả về cân bằng khi xong / dừng / lỗi.
+            if (field != v) { field = v; val ok = S.ble.priority(v); if (v) add("Xin kết nối ưu tiên cao: " + if (ok) "được" else "máy không nhận") }
+        }
     var status by mutableStateOf("")
     var iapVer by mutableStateOf("")
     var appVer by mutableStateOf("")
@@ -30,11 +35,50 @@ object Iap {
     val log = mutableStateListOf<String>()
     var fileName by mutableStateOf("")
     private var file: ByteArray? = null
-    private var lastRx = 0L
-    private var chunks = 0
+    @Volatile private var lastRx = 0L
+    @Volatile private var chunks = 0
+    /** Thử nạp nhanh (chưa kiểm trên hộp thật): hộp hỏi lại cùng một đoạn 3 lần cách nhau ~0,15 giây; bật thì đoạn vừa trả lời
+     *  không trả lời lại trong 0,4 giây. Quá 0,4 giây hộp vẫn hỏi đoạn đó thì trả lời lại như thường. Mặc định tắt = cách cũ đã nạp thành công. */
+    var fast by mutableStateOf(false)
+    @Volatile private var lastOff = -1
+    @Volatile private var lastOffMs = 0L
+    @Volatile private var skipped = 0
+    private var startMs = 0L
 
-    private fun add(s: String) { log.add(0, s); while (log.size > 60) log.removeAt(log.size - 1) }
+    @Volatile private var lastLogged = -1
+
+    /**
+     * Gọi trên luồng Bluetooth ngay khi hộp xin dữ liệu (loại 02): trả khung 2E D9 83 … để BleLed ghi luôn, không chờ luồng chính.
+     * 11/12/2026: trước đây trả lời đi qua luồng chính cùng lúc ghi nhật ký từng khung, nên hộp phải hỏi lại 3 lần mỗi đoạn (13–15 phút).
+     * App cũ trả lời ngay, nạp 3 phút. Trả null nếu không phải lúc trả lời.
+     */
+    fun chunk(d: ByteArray): ByteArray? {
+        val f = file
+        if (!busy || f == null || d.size < 9 || (d[3].toInt() and 0xFF) != 0x02) return null
+        val len = d[4].toInt() and 0xFF
+        val off = ((d[5].toInt() and 0xFF) shl 16) or ((d[6].toInt() and 0xFF) shl 8) or (d[7].toInt() and 0xFF)
+        if (len > S.ble.mtu - 3 - 8) return null
+        val now = System.currentTimeMillis()
+        lastRx = now
+        if (fast && off == lastOff && now - lastOffMs < 400) { skipped++; return null }      // hộp hỏi lại đoạn vừa gửi
+        lastOff = off; lastOffMs = now
+        val out = IntArray(4 + len)
+        out[0] = 0x83; out[1] = (off shr 16) and 0xFF; out[2] = (off shr 8) and 0xFF; out[3] = off and 0xFF
+        for (i in 0 until len) out[4 + i] = if (off + i < f.size) f[off + i].toInt() and 0xFF else 0      // app gốc: đọc quá cuối tệp thì là 0
+        chunks++
+        return Protocol.frame(0xD9, *out)
+    }
+
+    private val tf = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
+    private fun add(s: String) { log.add(0, tf.format(java.util.Date()) + "  " + s); while (log.size > 300) log.removeAt(log.size - 1) }
     private fun hex(b: ByteArray, n: Int = 12) = b.take(n).joinToString(" ") { "%02X".format(it) } + if (b.size > n) " …" else ""
+
+    /** Ghi khung thô hộp gửi về (mọi loại, không lọc) trong lúc nâng cấp và 30 giây sau khi hỏi phiên bản / bắt đầu. Gọi trên luồng chính. */
+    @Volatile private var sniffUntil = 0L
+    fun sniffing() = busy || System.currentTimeMillis() < sniffUntil
+    fun rawRx(d: ByteArray) { if (!busy && sniffing()) add("← " + hex(d, 40)) }      // đang nạp: không ghi từng khung (3 khung / đoạn làm nghẽn màn hình)
+    /** Gửi một khung và ghi vào nhật ký (khung dữ liệu 83 chỉ ghi thưa, xem onFrame). */
+    private fun tx(f: ByteArray, logIt: Boolean = true, key: Int = -1) { if (logIt) add("→ " + hex(f, 40)); S.ble.send(f, key) }
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
@@ -42,18 +86,35 @@ object Iap {
     /** Hỏi phiên bản bộ nạp và phiên bản phần mềm CAN (chỉ đọc). */
     fun askVersions() {
         if (!S.connected.value) return
-        S.ble.send(Protocol.frame(0xD9, 0x06)); S.ble.send(Protocol.frame(0xD9, 0x07))
-        add("Đã hỏi phiên bản")
+        sniffUntil = System.currentTimeMillis() + 30000
+        add("Hỏi phiên bản (06, 07)")
+        tx(Protocol.frame(0xD9, 0x06)); tx(Protocol.frame(0xD9, 0x07))
     }
 
+    /** Bấm Bắt đầu: như app gốc, ngắt Bluetooth rồi nối lại không bắt tay (hộp xóa hộp phụ, dồn sức cho việc nạp), xong mới xin nâng cấp. */
     fun start() {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
-        busy = true; progress.intValue = 0; chunks = 0; lastRx = System.currentTimeMillis()
+        if (!S.ble.reconnectRaw()) { begin(); return }
+        status = "Đang nối lại hộp để nạp…"; add("Ngắt rồi nối lại Bluetooth (như app gốc)")
+        h.postDelayed({ if (S.ble.rawNext) { S.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
+    }
+
+    fun begin() {
+        val f = file
+        if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
+        if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
+        busy = true; progress.intValue = 0; chunks = 0; skipped = 0; lastOff = -1; lastRx = System.currentTimeMillis(); startMs = lastRx
         status = "Đã gửi yêu cầu nâng cấp, chờ hộp trả lời…"
-        add("Bắt đầu: $fileName (${f.size} byte), MTU ${S.ble.mtu}")
-        S.ble.send(Protocol.frame(0xD9, 0x01, 0x5E, 0x6A, 0xEA, 0x87))
+        val wp = S.ble.wProps
+        add("Kênh ghi: thuộc tính 0x%02X, khi nạp ghi ".format(wp) + if (wp and 0x04 != 0) "không chờ xác nhận" else "có xác nhận")
+        add("Bắt đầu: $fileName (${f.size} byte), MTU ${S.ble.mtu}" + if (fast) ", nạp nhanh (thử)" else "")
+        sniffUntil = System.currentTimeMillis() + 30000
+        // Đúng thứ tự app gốc LAMPFRGN 1.2.7 (IapUpgradeViewModel.startOtaByMcu, đối chiếu lại 09/12/2026 từ APK): hỏi 06, hỏi 07, rồi mới xin nâng cấp.
+        // App gốc không có bước nào khác trước lệnh này: cùng dịch vụ AE30, ghi AE01, nghe AE02, cùng khung 2E D9.
+        tx(Protocol.frame(0xD9, 0x06)); tx(Protocol.frame(0xD9, 0x07))
+        tx(Protocol.frame(0xD9, 0x01, 0x5E, 0x6A, 0xEA, 0x87))
         h.removeCallbacks(watch); h.postDelayed(watch, 3000)
     }
 
@@ -79,7 +140,7 @@ object Iap {
         3, 4, 6, 7, 8, 9, 10, 13 -> "dữ liệu tệp lỗi (mã $c)"; 11, 12 -> "hộp ghi bộ nhớ thất bại (mã $c)"; 14 -> "địa chỉ ngoài phạm vi"; else -> "mã $c"
     }
 
-    /** Khung D9 hộp gửi về (gọi trên luồng chính). */
+    /** Khung nâng cấp hộp gửi về (gọi trên luồng chính). Hộp trả lời bằng mã lệnh 69 (theo mã firmware hộp) hoặc D9: nhận cả hai, cùng bố cục. */
     fun onFrame(d: ByteArray) {
         if (d.size < 5) return
         val n = minOf((d[2].toInt() and 0xFF), d.size - 4)
@@ -91,24 +152,20 @@ object Iap {
             0x86 -> { iapVer = text(); add("Phiên bản bộ nạp: $iapVer") }
             0x87 -> { appVer = text(); add("Phiên bản phần mềm CAN: $appVer") }
             0x01 -> {
-                if (busy && hasFile()) { S.ble.send(Protocol.frame(0xD9, 0x81)); status = "Hộp nhận yêu cầu, đang chờ hộp xin dữ liệu…"; add("Hộp: yêu cầu nâng cấp → trả lời sẵn sàng") }
+                if (busy && hasFile()) { tx(Protocol.frame(0xD9, 0x81)); status = "Hộp nhận yêu cầu, đang chờ hộp xin dữ liệu…"; add("Hộp: yêu cầu nâng cấp → trả lời sẵn sàng") }
                 else add("Hộp đang chờ nâng cấp (chưa bấm Bắt đầu nên app không trả lời)")
             }
             0x81 -> add("Hộp: có thể nâng cấp")
             0x82 -> { add("Hộp: không thể nâng cấp"); if (busy) { status = "Hộp báo không thể nâng cấp."; busy = false } }
             0x02 -> {
+                // khung trả lời đã gửi thẳng từ luồng Bluetooth (BleLed gọi chunk()); ở đây chỉ cập nhật màn hình, thưa
                 val f = file
                 if (!busy || f == null || n < 5) return
                 val len = p[1]; val off = (p[2] shl 16) or (p[3] shl 8) or p[4]
-                val max = S.ble.mtu - 3 - 8          // khung = 2E D9 dài 83 + 3 byte vị trí + dữ liệu + ck
-                if (len > max) { status = "Hộp xin $len byte mỗi lần nhưng kết nối chỉ gửi được $max byte. Đã dừng, chưa ghi gì thêm."; add("Đoạn quá dài so với MTU ${S.ble.mtu}"); busy = false; return }
-                val out = IntArray(4 + len)
-                out[0] = 0x83; out[1] = (off shr 16) and 0xFF; out[2] = (off shr 8) and 0xFF; out[3] = off and 0xFF
-                for (i in 0 until len) out[4 + i] = if (off + i < f.size) f[off + i].toInt() and 0xFF else 0      // app gốc: đọc quá cuối tệp thì là 0
-                S.ble.send(Protocol.frame(0xD9, *out))
-                chunks++
-                if (progress.intValue < 0 || chunks % 8 == 1) status = "Đang gửi dữ liệu: ${minOf(off + len, f.size)} / ${f.size} byte"
-                if (chunks % 40 == 1) add("Hộp xin $len byte tại $off")
+                if (len > S.ble.mtu - 3 - 8) { status = "Hộp xin $len byte mỗi lần nhưng kết nối chỉ gửi được ${S.ble.mtu - 11} byte. Đã dừng, chưa ghi gì thêm."; add("Đoạn quá dài so với MTU ${S.ble.mtu}"); busy = false; return }
+                val c = chunks
+                if (progress.intValue < 0 || c % 8 == 1) status = "Đang gửi dữ liệu: ${minOf(off + len, f.size)} / ${f.size} byte"
+                if (c % 40 == 1 && c != lastLogged) { lastLogged = c; add("Hộp xin $len byte tại $off (đã trả $c đoạn)") }
             }
             0x83 -> { if (n >= 2) { progress.intValue = p[1].coerceIn(0, 100); status = "Đang nâng cấp ${progress.intValue}%" } }
             0x84 -> {
@@ -117,7 +174,8 @@ object Iap {
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
                 add(status); busy = false; h.removeCallbacks(watch)
             }
-            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth."; add("Hộp: nâng cấp xong"); busy = false; h.removeCallbacks(watch) }
+            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; h.removeCallbacks(watch) }
+            0xB0 -> CarLive.on(p)              // trả lời câu hỏi trạng thái xe (firmware MG5 v4)
             else -> add("Hộp: " + hex(d))
         }
     }

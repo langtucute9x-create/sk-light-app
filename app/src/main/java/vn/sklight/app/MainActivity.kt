@@ -916,7 +916,6 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
     if (S.dev.value) Card {
         GroupTitle(Icons.Filled.Navigation, "Đọc app dẫn đường", 16)
         Spacer(Modifier.height(8.dp))
-        var open by remember { mutableStateOf(false) }
         Kv("Quyền đọc thông báo", if (granted) "Đã cấp" else "Chưa cấp")
         Kv("Quyền Hỗ trợ tiếp cận", if (accOn) "Đã bật" else "Chưa bật")
         if (!granted || !accOn) {
@@ -927,69 +926,6 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
             }
         }
         SwitchRow("Tự đọc khi dùng Gofa và app bản đồ", "Cho app dẫn đường không có thông báo. Chỉ đọc màn hình của app bản đồ, cần quyền Hỗ trợ tiếp cận.", S.screenAuto.value) { S.screenAuto.value = it; S.saveSettings() }
-        Divider()
-        Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-            T("Kiểm tra (dành cho kỹ thuật)", 14, FontWeight.Bold, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = SubTxt, modifier = Modifier.size(22.dp))
-        }
-        if (open) {
-            // thông báo của app dẫn đường
-            T("Thông báo của app dẫn đường", 13, FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Kv("Biển báo tốc độ thấy được", if (S.signSeen.value.isEmpty()) "Chưa thấy" else S.signSeen.value)
-            if (S.navLog.isEmpty()) T("Chưa ghi được thông báo nào.", 12, color = Grey)
-            for (line in S.navLog) {
-                Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
-            }
-            T("Thông báo thô đủ trường", 12, FontWeight.Bold, color = SubTxt)
-            if (S.navDump.isEmpty()) T("Chưa có thông báo nào từ app bản đồ (nếu đã cấp quyền đọc thông báo thì app này không đẩy thông báo).", 12, color = Grey)
-            for (line in S.navDump) {
-                Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
-            }
-            OutlineBtn("Sao chép thông báo để gửi", Modifier.fillMaxWidth()) {
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, thông báo app dẫn đường:\n" + S.navLog.joinToString("\n") + "\n--- thô đủ trường ---\n" + S.navDump.joinToString("\n")))
-                Notice.show(ctx, L.tr("Đã sao chép ${S.navLog.size} dòng."))
-            }
-            Divider(12.dp, 10.dp)
-            // đọc chữ trên màn hình
-            T("Đọc chữ trên màn hình", 13, FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Hint("Bấm Bắt đầu, mở app dẫn đường vài giây rồi quay lại đây. Chữ chỉ đọc trên máy, không gửi đi đâu, tự tắt sau 5 phút.", 12)
-            Kv("Đang đọc thử", if (S.screenOn.value) "Có" else "Không")
-            Kv("Đọc được", if (S.screenInfo.value.isEmpty()) "Chưa có" else S.screenInfo.value)
-            Kv("App đọc gần nhất", if (S.screenPkg.value.isEmpty()) "Chưa có" else S.screenPkg.value)
-            if (S.screenLines.isEmpty()) T("Chưa đọc được chữ nào.", 12, color = Grey)
-            for (line in S.screenLines.take(80)) {
-                Box(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 5.dp)) { T(line, 11, color = SubTxt) }
-            }
-            Divider()
-            LaunchedEffect(Unit) { Samples.refresh(ctx) }
-            SwitchRow("Chụp mẫu màn hình bản đồ", "Mỗi khi thấy biển hoặc dải chỉ đường, lưu ảnh cửa sổ app bản đồ kèm kết quả app đọc được, để gửi cho người sửa. Ảnh chỉ nằm trong máy.", Samples.on.value) { Samples.on.value = it }
-            Kv("Số ảnh mẫu đã chụp", "${Samples.count.intValue}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineBtn("Gửi mẫu", Modifier.weight(1f)) { if (Samples.count.intValue == 0) Notice.show(ctx, L.tr("Chưa có ảnh mẫu nào.")) else if (!Samples.share(ctx)) Notice.show(ctx, L.tr("Máy này không mở được bảng chia sẻ. Hãy dùng Lưu vào thư viện ảnh.")) }
-                OutlineBtn("Lưu vào thư viện ảnh", Modifier.weight(1.3f)) { val n = Samples.toGallery(ctx); Notice.show(ctx, if (n > 0) "Đã lưu $n ảnh vào Pictures/SKLight" else L.tr("Chưa lưu được ảnh nào.")) }
-                OutlineBtn("Xóa", Modifier.weight(0.6f)) { Samples.clear(ctx) }
-            }
-            OutlineBtn("Sao chép ghi chú mẫu", Modifier.fillMaxWidth()) {
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("SK Light", Samples.notes(ctx)))
-                Notice.show(ctx, L.tr("Đã sao chép"))
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlineBtn(if (S.screenOn.value) "Dừng đọc" else "Bắt đầu đọc", Modifier.weight(1f)) {
-                    if (S.screenOn.value) S.screenOn.value = false
-                    else { S.screenUntil = System.currentTimeMillis() + 300_000; S.screenLines.clear(); S.screenOn.value = true }
-                }
-                OutlineBtn("Sao chép để gửi", Modifier.weight(1f)) {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, chữ trên màn hình (${S.screenPkg.value}):\n" + S.screenLines.joinToString("\n")))
-                    Notice.show(ctx, L.tr("Đã sao chép ${S.screenLines.size} dòng."))
-                }
-            }
-        }
     }
 
     // ---- tra giới hạn tốc độ theo vị trí (cách 2), luôn ở cuối màn hình dẫn đường ----
@@ -998,6 +934,71 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
         if (S.limitOsm.value) {
             T(if (S.limitNote.value.isEmpty()) "Chưa tra lần nào (cần xe chạy trên 5 km/h và có GPS)." else S.limitNote.value, 11, color = Grey)
             if (S.uiStarted && Limit.source == 2) T("Biển nổi OSM đang bị ẩn vì SK Light đang hiện trên màn hình (kể cả khi chia đôi màn hình).", 11, color = Grey)
+        }
+    }
+}
+
+// ===================== KIỂM TRA ĐỌC APP DẪN ĐƯỜNG (Khu kiểm tra) =====================
+@Composable
+fun NavTestPage() {
+    val ctx = LocalContext.current
+    BackRow(20, "Khu kiểm tra")
+    Card {
+        // thông báo của app dẫn đường
+        T("Thông báo của app dẫn đường", 13, FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Kv("Biển báo tốc độ thấy được", if (S.signSeen.value.isEmpty()) "Chưa thấy" else S.signSeen.value)
+        if (S.navLog.isEmpty()) T("Chưa ghi được thông báo nào.", 12, color = Grey)
+        for (line in S.navLog) {
+            Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
+        }
+        T("Thông báo thô đủ trường", 12, FontWeight.Bold, color = SubTxt)
+        if (S.navDump.isEmpty()) T("Chưa có thông báo nào từ app bản đồ (nếu đã cấp quyền đọc thông báo thì app này không đẩy thông báo).", 12, color = Grey)
+        for (line in S.navDump) {
+            Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
+        }
+        OutlineBtn("Sao chép thông báo để gửi", Modifier.fillMaxWidth()) {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, thông báo app dẫn đường:\n" + S.navLog.joinToString("\n") + "\n--- thô đủ trường ---\n" + S.navDump.joinToString("\n")))
+            Notice.show(ctx, L.tr("Đã sao chép ${S.navLog.size} dòng."))
+        }
+        Divider(12.dp, 10.dp)
+        // đọc chữ trên màn hình
+        T("Đọc chữ trên màn hình", 13, FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Hint("Bấm Bắt đầu, mở app dẫn đường vài giây rồi quay lại đây. Chữ chỉ đọc trên máy, không gửi đi đâu, tự tắt sau 5 phút.", 12)
+        Kv("Đang đọc thử", if (S.screenOn.value) "Có" else "Không")
+        Kv("Đọc được", if (S.screenInfo.value.isEmpty()) "Chưa có" else S.screenInfo.value)
+        Kv("App đọc gần nhất", if (S.screenPkg.value.isEmpty()) "Chưa có" else S.screenPkg.value)
+        if (S.screenLines.isEmpty()) T("Chưa đọc được chữ nào.", 12, color = Grey)
+        for (line in S.screenLines.take(80)) {
+            Box(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 5.dp)) { T(line, 11, color = SubTxt) }
+        }
+        Divider()
+        LaunchedEffect(Unit) { Samples.refresh(ctx) }
+        SwitchRow("Chụp mẫu màn hình bản đồ", "Mỗi khi thấy biển hoặc dải chỉ đường, lưu ảnh cửa sổ app bản đồ kèm kết quả app đọc được, để gửi cho người sửa. Ảnh chỉ nằm trong máy.", Samples.on.value) { Samples.on.value = it }
+        Kv("Số ảnh mẫu đã chụp", "${Samples.count.intValue}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineBtn("Gửi mẫu", Modifier.weight(1f)) { if (Samples.count.intValue == 0) Notice.show(ctx, L.tr("Chưa có ảnh mẫu nào.")) else if (!Samples.share(ctx)) Notice.show(ctx, L.tr("Máy này không mở được bảng chia sẻ. Hãy dùng Lưu vào thư viện ảnh.")) }
+            OutlineBtn("Lưu vào thư viện ảnh", Modifier.weight(1.3f)) { val n = Samples.toGallery(ctx); Notice.show(ctx, if (n > 0) "Đã lưu $n ảnh vào Pictures/SKLight" else L.tr("Chưa lưu được ảnh nào.")) }
+            OutlineBtn("Xóa", Modifier.weight(0.6f)) { Samples.clear(ctx) }
+        }
+        OutlineBtn("Sao chép ghi chú mẫu", Modifier.fillMaxWidth()) {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("SK Light", Samples.notes(ctx)))
+            Notice.show(ctx, L.tr("Đã sao chép"))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlineBtn(if (S.screenOn.value) "Dừng đọc" else "Bắt đầu đọc", Modifier.weight(1f)) {
+                if (S.screenOn.value) S.screenOn.value = false
+                else { S.screenUntil = System.currentTimeMillis() + 300_000; S.screenLines.clear(); S.screenOn.value = true }
+            }
+            OutlineBtn("Sao chép để gửi", Modifier.weight(1f)) {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, chữ trên màn hình (${S.screenPkg.value}):\n" + S.screenLines.joinToString("\n")))
+                Notice.show(ctx, L.tr("Đã sao chép ${S.screenLines.size} dòng."))
+            }
         }
     }
 }
@@ -1036,7 +1037,6 @@ fun SettingsFeatures() {
         Feature(Icons.Outlined.Palette, "Cài đặt giao diện", "") { S.subPage.intValue = 1 }
         Feature(Icons.Filled.Language, "Cài đặt ngôn ngữ", L.NAMES[L.cur.intValue]) { S.subPage.intValue = 2 }
         Feature(Icons.Filled.MenuBook, "Cẩm nang sử dụng", "") { S.subPage.intValue = 12 }
-        if (!S.txt.value) Feature(Icons.Filled.BugReport, "Kiểm tra lỗi", "Phần mềm, thử đèn, chụp ảnh") { S.subPage.intValue = 19 }      // 1.4.208: thử đèn dùng lệnh hộp Pocket Link
         Feature(Icons.Filled.RecordVoiceOver, "Lời chào", "") { S.subPage.intValue = 18 }
         RunModeRow()
     }
@@ -1049,16 +1049,9 @@ fun SettingsFeatures() {
         if (!S.txt.value) Feature(Icons.Filled.ArrowForward, "Hướng ánh sáng chạy", "") { S.subPage.intValue = 6 }
         Feature(Icons.Filled.Build, "Cài đặt nhà máy", "") { S.subPage.intValue = 8 }
     }
-    if (!Act.ok.value && S.dev.value) Card {
-        SetTitle(Icons.Filled.Science, "Nghiên cứu")
-        Feature(Icons.Filled.DirectionsCar, "Chọn loại xe", "") { S.subPage.intValue = 11 }
-    }
+    // mọi trang thử nghiệm gom vào một chỗ, chỉ có ở chế độ nghiên cứu (chạm 7 lần vào dòng phiên bản)
     if (S.dev.value) Card {
-        SetTitle(Icons.Filled.Science, "Kiểm tra")
-        Feature(Icons.Filled.PhotoCamera, "Chụp trạng thái hộp", "") { S.subPage.intValue = 15 }
-        Feature(Icons.Filled.Fingerprint, "Tìm số seri hộp", "") { S.subPage.intValue = 14 }
-        Feature(Icons.Filled.BluetoothSearching, "Thử hộp phụ", "") { S.subPage.intValue = 16 }
-        Feature(Icons.Filled.Science, "Thử chế độ tự tạo", "") { S.subPage.intValue = 3 }
+        Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp, nâng cấp CAN") { S.subPage.intValue = 20 }
     }
     Card {
         Feature(Icons.Filled.SystemUpdate, "Kiểm tra cập nhật", if (Updater.checking.value) "Đang kiểm tra…" else if (Updater.info.value != null) "Có bản mới ${Updater.info.value?.name}" else "Đang dùng ${S.VER}") { Updater.check(ctx, true) }

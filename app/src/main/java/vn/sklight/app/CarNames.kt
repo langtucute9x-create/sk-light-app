@@ -18,7 +18,7 @@ object CarNames {
         "捷途" to "Jetour", "星途" to "Exeed",
         // Toyota
         "RAV4荣放" to "RAV4", "荣放RAV4" to "RAV4", "亚洲龙" to "Avalon", "亚洲狮" to "Allion", "凯美瑞" to "Camry", "卡罗拉锐放" to "Corolla Cross", "卡罗拉" to "Corolla", "雷凌" to "Levin", "凌尚" to "Levin GT",
-        "汉兰达" to "Highlander", "皇冠陆放" to "Crown Kluger", "皇冠" to "Crown", "荣放" to "RAV4", "威兰达" to "Wildlander", "锋兰达" to "Frontlander",
+        "汉兰达" to "Highlander", "皇冠陆放" to "Crown Kluger", "皇冠" to "Crown", "荣放" to "RAV4", "威兰达" to "Wildlander", "锋兰达" to "Frontlander", "峰兰达" to "Frontlander", "陆放" to "Crown Kluger", "锐放" to "Corolla Cross", "塞那" to "Sienna", "酷路泽" to "Land Cruiser",
         "赛那" to "Sienna", "塞纳" to "Sienna", "格瑞维亚" to "Granvia", "普拉多" to "Prado", "霸道" to "Prado", "兰德酷路泽" to "Land Cruiser", "陆地巡洋舰" to "Land Cruiser",
         "埃尔法" to "Alphard", "威尔法" to "Vellfire", "威驰" to "Vios", "致炫" to "Yaris L", "致享" to "Yaris L Sedan", "雅力士" to "Yaris", "奕泽" to "IZOA",
         "锐志" to "Reiz", "海狮" to "Hiace", "考斯特" to "Coaster", "柯斯达" to "Coaster", "普锐斯" to "Prius", "凌放" to "Harrier", "红杉" to "Sequoia", "坦途" to "Tundra",
@@ -39,7 +39,7 @@ object CarNames {
         // Hyundai, Kia
         "伊兰特" to "Elantra", "领动" to "Elantra (Lingdong)", "悦动" to "Elantra (Yuedong)", "朗动" to "Elantra (Langdong)", "索纳塔" to "Sonata", "途胜" to "Tucson",
         "胜达" to "Santa Fe", "名图" to "Mistra", "库斯途" to "Custo", "菲斯塔" to "Lafesta", "昂希诺" to "Encino", "瑞纳" to "Verna", "悦纳" to "Verna", "帕里斯帝" to "Palisade",
-        "沐飒" to "Mufasa", "智跑" to "Sportage", "狮铂拓界" to "Sportage", "狮铂" to "Sportage", "索兰托" to "Sorento", "嘉华" to "Carnival", "奕跑" to "KX1", "傲跑" to "KX3",
+        "沐飒" to "Mufasa", "智跑" to "Sportage", "狮铂拓界" to "Sportage", "狮铂" to "Sportage", "狮跑" to "Sportage", "索兰托" to "Sorento", "嘉华" to "Carnival", "奕跑" to "KX1", "傲跑" to "KX3",
         "赛图斯" to "Seltos", "福瑞迪" to "Forte", "凯酷" to "K5", "焕驰" to "Pegas",
         // Ford, Lincoln
         "福克斯" to "Focus", "蒙迪欧" to "Mondeo", "锐界" to "Edge", "探险者" to "Explorer", "翼虎" to "Kuga", "锐际" to "Escape", "领界" to "Territory", "福睿斯" to "Escort",
@@ -65,6 +65,7 @@ object CarNames {
         Triple("以前", "trở về trước", "and earlier"), Triple("之前", "trở về trước", "and earlier"), Triple("新款", "đời mới", "new"), Triple("老款", "đời cũ", "old"),
         Triple("不带", "không có", "without"), Triple("带", "có", "with"), Triple("原车", "nguyên bản", "factory"), Triple("氛围灯", "đèn viền", "ambient light"),
         Triple("液晶仪表", "đồng hồ LCD", "LCD cluster"), Triple("仪表", "đồng hồ", "cluster"), Triple("大屏", "màn hình lớn", "large screen"), Triple("小屏", "màn hình nhỏ", "small screen"),
+        Triple("主机", "màn hình gốc", "head unit"), Triple("开通", "bật", "enable"), Triple("取消", "tắt", "disable"), Triple("色", " màu", " colors"),
         Triple("、", ", ", ", "), Triple("，", ", ", ", "), Triple("（", " (", " ("), Triple("）", ") ", ") ")
     )
     private val NUM = mapOf("十二" to 12, "十一" to 11, "十" to 10, "九" to 9, "八" to 8, "七" to 7, "六" to 6, "五" to 5, "四" to 4, "三" to 3, "二" to 2, "一" to 1)

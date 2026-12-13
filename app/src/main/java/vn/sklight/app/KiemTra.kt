@@ -93,7 +93,7 @@ fun FaultCheckPage() {
     val checks = softChecks(ctx)
     val bad = checks.count { it.bad }
 
-    BackRow(0, "Cài đặt")
+    BackRow(20, "Khu kiểm tra")
     Card {
         GroupTitle(Icons.Filled.BugReport, "Kiểm tra lỗi", 16)
         Spacer(Modifier.height(8.dp))

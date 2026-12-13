@@ -45,10 +45,10 @@ import java.security.MessageDigest
 
 /** Kiểm tra bản mới trên GitHub (file version.json cạnh file APK), tải về và mở trình cài của máy. */
 object Updater {
-    // 1.4.185 (01/12/2026): file cài chuyển sang kho công khai chỉ chứa bản phát hành (tai_apk_sk), để khoá kho mã nguồn.
-    // Hỏi kho mới trước; chưa có gì ở đó thì hỏi kho cũ (còn dùng được tới khi kho mã nguồn chuyển riêng tư).
-    private const val BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-light-latest/"
-    private const val OLD_BASE = "https://github.com/langtucute9x-create/sk-link-android/releases/download/sk-light-latest/"
+    // 1.4.216 (13/12/2026): tải thẳng từ kho công khai sk-light-app (nơi GitHub Actions dựng và phát hành bản mới), bỏ kho phụ tai_apk_sk.
+    // Kho cũ chỉ hỏi khi kho mới lỗi, còn dùng được tới khi anh Sơn xoá tai_apk_sk.
+    private const val BASE = "https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-light-latest/"
+    private const val OLD_BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-light-latest/"
     private const val INFO_URL = BASE + "version.json"
     private val main = Handler(Looper.getMainLooper())
 
