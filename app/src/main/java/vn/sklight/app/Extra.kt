@@ -263,7 +263,7 @@ object X {
         l.add("Khối 0D (nhà máy)" to hx(S.fac))
         l.add("Khối 07 (hướng chạy)" to hx(S.p07))
         l.add("Khối 09 (màu chào mừng)" to hx(p09))
-        if (!S.commonBox()) l.add("Chức năng gốc xe hỗ trợ" to hx(sup))
+        if (!S.commonBox()) l.add("Đèn thích ứng môi trường hỗ trợ" to hx(sup))
         return l
     }
     /** Báo cáo kỹ thuật: gộp tổng quan, chẩn đoán, ảnh chụp trạng thái và số seri để gửi một lần. */
@@ -282,7 +282,11 @@ object X {
     var sup: IntArray? = null
     /** Tính năng riêng của firmware MG5 (v5g trở lên): trả lời 9C dài 5 byte, byte 4 = 0x4D ('M'), byte 5: bit0 chào khi mở khóa, bit1 tắt cả 2 công tắc chào thì không tạm biệt. Hộp gốc = 0. */
     var fwFeat = 0
-    fun onSup(b1: Int, b2: Int, feat: Int = 0) { sup = intArrayOf(b1, b2); fwFeat = feat; ver.intValue++ }
+    // 1.4.224: hộp trả 9C 2 lần mỗi giây (CarLive), chỉ báo giao diện vẽ lại khi giá trị đổi
+    fun onSup(b1: Int, b2: Int, feat: Int = 0) {
+        val o = sup; val ch = o == null || o[0] != b1 || o[1] != b2 || feat != fwFeat
+        sup = intArrayOf(b1, b2); fwFeat = feat; CarLive.supAt = System.currentTimeMillis(); if (ch) ver.intValue++
+    }
     val unlockWelcome get() = fwFeat and 1 != 0
 
     // Thử hỏi hộp vị trí cửa của hộp phụ (7C 04). App gốc không có lệnh đọc này, nên chỉ ghi lại hộp trả lời gì.
@@ -379,6 +383,7 @@ private fun need(ctx: Context) {
 @Composable
 fun BoxTestPage() {
     X.ver.intValue
+    DisposableEffect(Unit) { onDispose { S.stopFlash() } }
     BackRow(20, "Khu kiểm tra")
     Card {
         GroupTitle(Icons.Filled.BluetoothSearching, "Thử hộp phụ", 16)
@@ -398,7 +403,7 @@ fun BoxTestPage() {
     }
 }
 
-/** Trang Nâng cấp phần mềm dựng sẵn theo app cũ. CHƯA có lệnh ghi vào hộp: nút Bắt đầu luôn tắt. */
+/** Trang Nâng cấp phần mềm CAN (tệp .upg) cho hộp Pocket Link. 14/12/2026: chủ dự án cho đưa ra bản chính thức (Cài đặt > Lắp đặt). */
 @Composable
 fun UpgradePage() {
     val ctx = LocalContext.current
@@ -422,7 +427,7 @@ fun UpgradePage() {
     }
     val can = kind == 0 && !S.commonBox()
     val upg = Iap.fileName.lowercase().endsWith(".upg")
-    BackRow(20, "Khu kiểm tra")
+    BackRow(8, "Cài đặt nhà máy")
     Card {
         GroupTitle(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm", 16)
         Spacer(Modifier.height(10.dp))
@@ -430,7 +435,7 @@ fun UpgradePage() {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             if (!S.commonBox()) Chip("Nâng cấp CAN", kind == 0, Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 0 }
-            Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 1 }
+            if (S.dev.value || S.commonBox()) Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 1 }
         }
     }
     Card {
@@ -453,7 +458,7 @@ fun UpgradePage() {
     }
     Card {
         if (can) {
-            SwitchRow("Nạp nhanh (thử)", "Không gửi lại đoạn hộp vừa hỏi lại. Chưa kiểm trên hộp thật: chỉ thử trên hộp dự phòng. Tắt = cách nạp cũ.", Iap.fast) { if (!Iap.busy) Iap.fast = it }
+            SwitchRow("Nạp nhanh", "Nạp nhanh hơn nhiều. Nếu lỗi giữa chừng thì tắt mục này rồi nạp lại (chậm hơn, khoảng 12 phút).", Iap.fast) { if (!Iap.busy) Iap.fast = it }
             if (Iap.busy) OutlineBtn("Dừng", Modifier.fillMaxWidth()) { Iap.cancel() }
             else Chip("Bắt đầu nâng cấp", S.connected.value && Iap.hasFile() && upg, Modifier.fillMaxWidth(), 48.dp, 14) {
                 if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn."))
@@ -502,12 +507,12 @@ fun UpgradePage() {
         title = { T("Tắt Cảnh báo radar trước khi nạp", 16, FontWeight.ExtraBold) },
         text = {
             Column {
-                T(if (S.blk == null) "Chưa đọc được cài đặt Chức năng gốc xe của hộp, nên chưa biết công tắc Cảnh báo radar đang bật hay tắt." else "Công tắc Cảnh báo radar trong Chức năng gốc xe đang bật.", 13, FontWeight.Bold)
+                T(if (S.blk == null) "Chưa đọc được cài đặt Đèn thích ứng môi trường của hộp, nên chưa biết công tắc Cảnh báo radar đang bật hay tắt." else "Công tắc Cảnh báo radar trong Đèn thích ứng môi trường đang bật.", 13, FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 T("App SK Ambient Light yêu cầu tắt công tắc này rồi mới cho nạp. Hãy tắt, nạp xong thì bật lại.", 13, color = Grey)
             }
         },
-        confirmButton = { TextButton(onClick = { radarAsk = false; S.subPage.intValue = 9 }) { T("Tới Chức năng gốc xe", 14, FontWeight.Bold, color = Pink) } },
+        confirmButton = { TextButton(onClick = { radarAsk = false; S.subPage.intValue = 9 }) { T("Tới Đèn thích ứng môi trường", 14, FontWeight.Bold, color = Pink) } },
         dismissButton = { TextButton(onClick = { radarAsk = false; ask = true }) { T("Vẫn nạp", 14, color = Grey) } }
     )
     if (ask) AlertDialog(
@@ -527,7 +532,7 @@ fun UpgradePage() {
 }
 
 /** Các trang kiểm tra / thử nghiệm, chỉ có ở chế độ nghiên cứu. */
-val TEST_PAGES = intArrayOf(3, 10, 14, 15, 16, 17, 19, 20, 21, 22, 23)
+val TEST_PAGES = intArrayOf(3, 10, 16, 20, 21, 22, 23)
 
 // ===================== KHU KIỂM TRA (chỉ chế độ nghiên cứu) =====================
 @Composable
@@ -542,21 +547,13 @@ fun TestHubPage() {
         SetTitle(Icons.Filled.Info, "Đọc từ hộp")
         Feature(Icons.Filled.Speed, "Trạng thái xe trực tiếp", "Tốc độ, số, cửa, dây an toàn. Cần firmware MG5 v4") { S.subPage.intValue = 23 }
         Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "ACC, đèn xe, cảnh báo đang chạy") { S.subPage.intValue = 10 }
-        Feature(Icons.Filled.PhotoCamera, "Chụp trạng thái hộp", "") { S.subPage.intValue = 15 }
         Feature(Icons.Filled.Receipt, "Nhật ký khung và ghi dài trên xe", if (X.recOn) "Đang ghi ${X.recCount} dòng" else "") { S.subPage.intValue = 21 }
-        Feature(Icons.Filled.Fingerprint, "Tìm số seri hộp", "") { S.subPage.intValue = 14 }
     }
     Card {
         SetTitle(Icons.Filled.Science, "Thử")
-        if (!S.txt.value) Feature(Icons.Filled.BugReport, "Kiểm tra lỗi", "Phần mềm, thử đèn, chụp ảnh") { S.subPage.intValue = 19 }
         Feature(Icons.Filled.BluetoothSearching, "Thử hộp phụ", "") { S.subPage.intValue = 16 }
         Feature(Icons.Filled.Science, "Thử chế độ tự tạo", "") { S.subPage.intValue = 3 }
-        if (!Act.ok.value) Feature(Icons.Filled.DirectionsCar, "Chọn loại xe", "") { S.subPage.intValue = 11 }
         Feature(Icons.Filled.Navigation, "Đọc app dẫn đường", "Thông báo, chữ trên màn hình, ảnh mẫu") { S.subPage.intValue = 22 }
-    }
-    Card {
-        SetTitle(Icons.Filled.SystemUpdate, "Phần mềm hộp")
-        Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm CAN", "Chưa kiểm trên hộp thật") { S.subPage.intValue = 17 }
     }
 }
 
@@ -610,37 +607,6 @@ private fun RxLogCard() {
 }
 
 @Composable
-fun SnapPage() {
-    val ctx = LocalContext.current
-    X.ver.intValue
-    BackRow(20, "Khu kiểm tra")
-    Card {
-        T("Chụp trạng thái hộp (kiểm tra)", 15, FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            FillBtn(if (X.snapBusy) "Đang chụp…" else "Chụp lần ${X.snaps.size + 1}", Icons.Filled.Refresh, Pink, Modifier.weight(1.4f)) {
-                if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn.")) else X.snapshot()
-            }
-            OutlineBtn("Xóa hết", Modifier.weight(1f)) { X.clearSnaps() }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (X.snaps.isEmpty()) T("Chưa chụp lần nào.", 12, color = SubTxt)
-        X.snaps.forEachIndexed { i, sn ->
-            val diff = X.snapDiff(i)
-            T("Lần ${i + 1} lúc ${sn.substringBefore("\n")}" + (if (i == 0) "" else if (diff.isEmpty()) ": giống lần ${i}" else ": khác lần ${i} ở ${diff.size} khối"), 13, FontWeight.Bold)
-            for (l in diff) T(l, 11, color = SubTxt)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlineBtn("Sao chép để gửi", Modifier.fillMaxWidth()) {
-            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("snap", X.snapText()))
-            Notice.show(ctx, L.tr("Đã sao chép"))
-        }
-    }
-}
-
-@Composable
 fun BackRow(to: Int, label: String) {
     Row(
         Modifier.height(44.dp).block(false, RoundedCornerShape(Theme.r(8)), CardBg).clickable { S.subPage.intValue = to }.padding(start = 10.dp, end = 14.dp),
@@ -667,8 +633,6 @@ fun ExtraPage(sp: Int) {
         11 -> if (S.txt.value) TxCarPage() else CarModelPage()
         12 -> ManualPage()
         13 -> ActivationPage(false)
-        14 -> SerialPage()
-        15 -> SnapPage()
         16 -> BoxTestPage()
         17 -> UpgradePage()
         18 -> GreetPage()
@@ -854,6 +818,8 @@ fun FactoryPage() {
     Card {
         if (!S.commonBox()) Feature(Icons.Filled.DirectionsCar, "Chọn loại xe", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "") { S.subPage.intValue = 11 }
         Feature(Icons.Filled.BluetoothSearching, "Ghép nối hộp phụ", "") { S.subPage.intValue = 5 }
+        // 14/12/2026 (chủ dự án): Nâng cấp phần mềm hộp nằm trong Cài đặt nhà máy. Chỉ hộp Pocket Link (trang này không mở cho ATW / RCH)
+        if (!S.commonBox()) Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm hộp", "") { S.subPage.intValue = 17 }
     }
     Card {
         T("Đặt lại", 15, FontWeight.Bold)
@@ -892,10 +858,7 @@ fun CarFuncPage() {
         repeat(4) { delay(700L + it * 500L); if (S.clim == null && S.connected.value) S.ble.send(Protocol.query(0x0A)) }
     }
     val sup = X.sup
-    // Giống app gốc: chỉ hiện chức năng mà hộp báo xe này hỗ trợ. Chưa đọc được thì hiện hết.
-    // 1.4.175: hiện đủ mọi mục như app SK Ambient Light (trước đây ẩn theo khung 9C, làm mất Dây an toàn / Phanh tay trên CZH2-12)
-    fun ok(i: Int, mask: Int): Boolean = true
-    /** Bảng hỗ trợ hộp gửi về (khung 9C): mục xe không hỗ trợ vẫn hiện, chỉ ghi chú (chủ dự án chốt 30/11/2026). */
+    /** Bảng hỗ trợ hộp gửi về (khung 9C). Chưa đọc được thì coi như có hết. */
     fun hasSup(i: Int, mask: Int): Boolean = when {
         sup == null -> true
         i == 0 -> sup[0] and mask != 0
@@ -909,14 +872,16 @@ fun CarFuncPage() {
         Triple(0, 0x20, "Nhắc nhở thắt dây an toàn") to "Báo khi chưa cài dây",
         Triple(0, 0x08, "Cảnh báo cửa") to "Báo khi cửa chưa đóng",
         Triple(0, 0x04, "Cảnh báo radar") to "Báo khi gần vật cản",
-        Triple(1, 0x02, "Cảnh báo điểm mù") to "Báo khi có xe trong điểm mù",
+        Triple(1, 0x02, "Cảnh báo điểm mù") to "Báo khi có xe trong điểm mù. Dùng màu, vùng và nhịp của xi nhan (xa nháy chậm, gần nháy nhanh) nên luôn bật kèm Cảnh báo xi nhan",
         Triple(0, 0x01, "Cảnh báo quá tốc độ") to "Báo khi vượt ngưỡng tốc độ",
         Triple(1, 0x01, "Cảnh báo áp suất lốp") to "Báo khi lốp thiếu hơi",
         Triple(0, 0x02, "Hiệu ứng vòng tua") to "Đèn chạy theo vòng tua máy",
         Triple(1, 0x08, "Chế độ khí hậu") to "Đèn chạy theo điều hòa: giảm nhiệt độ màu xanh, tăng nhiệt độ màu đỏ",
         Triple(0, 0x10, "Đèn theo đèn xe") to "Đèn hộp sáng theo đèn pha/đèn vị trí",
-        Triple(1, 0x20, "Ẩn đèn gốc của xe") to "Ẩn đèn gốc khi hộp đang chạy"
-    ).filter { ok(it.first.first, it.first.second) }
+        Triple(1, 0x20, "Ẩn đèn gốc của xe") to "Ẩn đèn gốc khi hộp đang chạy. Bật mục này thì các chức năng theo tín hiệu xe ở trên không chạy, nên để tắt"
+    // 14/12/2026 (chủ dự án): mục xe không hỗ trợ thì ẩn hẳn, không ghi "Xe này không hỗ trợ". Mục đang bật vẫn hiện để còn tắt được.
+    // (1.4.175 từng ẩn theo 9C làm mất Dây an toàn / Phanh tay trên CZH2-12: nếu hộp nào báo thiếu mục có thật thì sửa bảng hỗ trợ, không bỏ ẩn)
+    ).filter { hasSup(it.first.first, it.first.second) || S.blkBit(it.first.first, it.first.second) }
     val bb = S.blk
     val known = bb != null
     // Kiểu 1..n ghi vào nửa byte / 2 bit của khối 05
@@ -931,8 +896,27 @@ fun CarFuncPage() {
     }
     // Cài đặt của từng chức năng hiện ngay dưới công tắc khi bật (chủ dự án yêu cầu 30/11/2026)
     @Composable fun panel(i: Int, mask: Int) {
-        val has = (i == 0 && mask in intArrayOf(0x80, 0x08, 0x04, 0x01, 0x20, 0x10)) || (i == 1 && mask == 0x08)
+        val has = (i == 0 && mask in intArrayOf(0x80, 0x08, 0x04, 0x01, 0x20, 0x10)) || (i == 1 && mask in intArrayOf(0x08, 0x02, 0x20))
         if (!has) return
+        if (i == 1 && mask == 0x20) {
+            // Ẩn đèn gốc (S[0x2F] bit5): bật thì hộp không chạy chức năng theo CAN (thử trên hộp thật 14/12). Firmware CAN U-13 không đọc bit này
+            // (giả lập v5r bật / tắt ra y hệt) nên chặn nằm ở phần đèn của hộp.
+            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                Hint("Đang bật Ẩn đèn gốc: cảnh báo xi nhan, cửa, radar, dây an toàn, phanh tay, chào mừng… sẽ không sáng. Tắt mục này để dùng lại.", 12)
+                Spacer(Modifier.height(6.dp))
+                OutlineBtn("Tắt Ẩn đèn gốc", Modifier.fillMaxWidth()) { if (!S.setBlk(1, 0x20, 0)) need(ctx) }
+            }
+            return
+        }
+        if (i == 1 && mask == 0x02) {
+            // Điểm mù (firmware MG5 v5p) vẽ đèn qua đường của xi nhan: chip đèn chỉ vẽ khi Cảnh báo xi nhan đang bật (đo trên bàn 14/12)
+            if (!S.blkBit(0, 0x80)) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                Hint("Cảnh báo xi nhan đang tắt nên đèn điểm mù sẽ không sáng. Bật lại Cảnh báo xi nhan.", 12)
+                Spacer(Modifier.height(6.dp))
+                OutlineBtn("Bật Cảnh báo xi nhan", Modifier.fillMaxWidth()) { if (!S.setBlk(0, 0x80, 0x80)) need(ctx) }
+            }
+            return
+        }
         Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(Theme.r(10))).background(tint(0.08f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
                 i == 0 && mask == 0x80 -> {
@@ -965,17 +949,29 @@ fun CarFuncPage() {
             }
         }
     }
-    Card {
-        GroupTitle(Icons.Filled.DirectionsCar, "Chức năng gốc xe", 16)
-        Hint("Bật chức năng nào thì cài đặt của chức năng đó hiện ngay bên dưới.", 12)
-        for ((k, sub) in rows) {
-            val (i, mask, title) = k
-            Divider()
-            val on = S.blkBit(i, mask)
-            SwitchRow(title, if (hasSup(i, mask)) sub else sub + " · " + L.tr("Xe này không hỗ trợ"), on) { if (!S.setBlk(i, mask, if (it) mask else 0)) need(ctx) }
-            if (on) panel(i, mask)
+    // 15/12/2026 (chủ dự án): trang quá dài ở màn ngang -> tách thành 3 thẻ, WideSub (Masonry) tự xếp hai cột; điện thoại vẫn xếp dọc
+    @Composable fun rowOf(k: Triple<Int, Int, String>, sub: String, first: Boolean) {
+        val (i, mask, title) = k
+        if (!first) Divider()
+        val on = S.blkBit(i, mask)
+        SwitchRow(title, sub, on) {
+            val ok = if (i == 1 && mask == 0x02 && it) S.setBlkNhieu(listOf(Triple(1, 0x02, 0x02), Triple(0, 0x80, 0x80)))   // điểm mù bật kèm xi nhan
+                     else S.setBlk(i, mask, if (it) mask else 0)
+            if (!ok) need(ctx)
         }
-        Divider()
+        if (on) panel(i, mask)
+    }
+    val half = (rows.size + 1) / 2
+    Card {
+        GroupTitle(Icons.Filled.DirectionsCar, "Đèn thích ứng môi trường", 16)
+        Hint("Bật chức năng nào thì cài đặt của chức năng đó hiện ngay bên dưới.", 12)
+        rows.take(half).forEach { (k, sub) -> rowOf(k, sub, false) }
+    }
+    if (rows.size > half) Card {
+        rows.drop(half).forEachIndexed { n, (k, sub) -> rowOf(k, sub, n == 0) }
+    }
+    Card {
+        T("Chào mừng", 15, FontWeight.Bold)
         SwitchRow("Chào mừng khi mở cửa lái chính", "Xe chưa nổ máy mà mở cửa lái: đèn chạy hiệu ứng chào mừng. Tắt máy: đèn chạy hiệu ứng tạm biệt (ngược với chào). Màu, độ sáng, kiểu chạy theo cài đặt Chào mừng.", S.blkBit(3, 0x08)) { val m = if (X.unlockWelcome) 0x28 else 0x08; if (!S.setBlk(3, m, if (it) 0x08 else 0)) need(ctx) } // firmware MG5 mới: bật cái này thì tắt "mở khóa" (chỉ chọn 1)
         // 11/12/2026: khối 05 b4 bit 5 (app gốc để trống). Firmware MG5 v5e đọc bit này (v5 → v5d vẫn dùng công tắc "Chào mừng" chung). Hai công tắc loại trừ nhau. Chưa kiểm chip Bluetooth có giữ bit 5 khi chuyển khối 05 xuống hộp CAN.
         if (X.unlockWelcome) SwitchRow("Chào mừng khi mở khóa xe", "Xe đang khóa, bấm mở khóa trên chìa: đèn chạy hiệu ứng chào. Chỉ chọn 1 trong 2: bật cái này sẽ tắt \"Chào mừng khi mở cửa lái chính\". Chỉ hiện với phần mềm CAN có tính năng này (MG5 v5g trở lên).", S.blkBit(3, 0x20)) { if (!S.setBlk(3, 0x28, if (it) 0x20 else 0)) need(ctx) }

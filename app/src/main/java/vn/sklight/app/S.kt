@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = "1.4.216"
+    const val VER = "1.4.232"
     private var inited = false
     lateinit var app: Context
     lateinit var ble: BleLed
@@ -218,7 +218,11 @@ object S {
      * số trên Vietmap thì sai và trễ, nên không dùng tốc độ của app bản đồ nữa (app bản đồ chỉ còn cho biển báo và báo rẽ).
      * GPS im quá 5 giây (mất sóng, bị tắt) thì coi như chưa biết tốc độ = 0, không giữ số cũ kẻo cảnh báo quá tốc độ kẹt lại.
      */
-    fun carSpeed(): Int = if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else 0
+    fun carSpeed(): Int = CarLive.speedNow() ?: gpsSpeed()
+    /** 1.4.224: hộp CAN báo tốc độ (firmware MG5 v5j trở lên, đang nối, ACC bật) thì dùng tốc độ xe; không thì GPS như trên. */
+    fun gpsSpeed(): Int = if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else 0
+    /** Nguồn tốc độ đang dùng, để hiện cho người dùng. */
+    fun speedSrc(): String = if (CarLive.speedNow() != null) "xe" else "GPS"
     val song = mutableStateOf("")
     val placeVer = mutableIntStateOf(0)
     var lat = Double.NaN
@@ -245,6 +249,7 @@ object S {
         Crash.install(app)
         Act.init(app)
         Group.init(app)
+        CarLive.start()                  // 1.4.224: đọc trạng thái xe ngầm khi hộp có firmware CAN báo được
         detectCar(app)
         sp = app.getSharedPreferences("sklight", Context.MODE_PRIVATE)
         invert.value = sp.getBoolean("invert2", false)        // khóa mới từ 0.5.28, bỏ giá trị "invert" cũ (mặc định sai)
@@ -570,9 +575,12 @@ object S {
     fun blkBit(i: Int, mask: Int): Boolean = (blk?.get(i) ?: 0) and mask != 0
 
     /** Trả về false nếu chưa đọc được khối cài đặt từ hộp (không gửi mò). */
-    fun setBlk(i: Int, mask: Int, value: Int): Boolean {
+    fun setBlk(i: Int, mask: Int, value: Int): Boolean = setBlkNhieu(listOf(Triple(i, mask, value)))
+
+    /** Ghi nhiều bit ở nhiều byte của khối 05 trong một lần gửi (ví dụ bật điểm mù kèm xi nhan). */
+    fun setBlkNhieu(cac: List<Triple<Int, Int, Int>>): Boolean {
         val b = blk?.copyOf() ?: return false
-        b[i] = (b[i] and mask.inv()) or (value and mask)
+        for ((i, mask, value) in cac) b[i] = (b[i] and mask.inv()) or (value and mask)
         blk = b; blkVer.intValue++
         ble.send(Protocol.block05(b), 10, true)
         return true
@@ -582,7 +590,10 @@ object S {
         var d1 = 0
         for (s in 0 until 6) if (wDir[s]) d1 = d1 or (1 shl dirBit[s])
         ble.send(Protocol.block08(d1, wSpeed.intValue, wStart.intValue, w08d3), 21, true)
+        // đọc lại khối 08 sau khi ghi: màn hình hiện đúng tốc độ / vị trí hộp đang giữ, không chỉ số vừa bấm
+        main.removeCallbacks(reread08); main.postDelayed(reread08, 1200)
     }
+    private val reread08 = Runnable { if (connected.value) ble.send(Protocol.query(0x08)) }
 
     fun setWSpeed(v: Int) { wSpeed.intValue = v; send08() }
     fun setWStart(code: Int) { wStart.intValue = code; send08() }
@@ -596,9 +607,24 @@ object S {
 
     /** Chạm hộp phụ: hộp đó nháy để biết đang gắn ở cửa nào. */
     fun flashBox(n: Int) {
-        if (pickBox.intValue == n) { pickBox.intValue = 0; return }
+        if (pickBox.intValue == n) { stopFlash(); return }
+        stopFlash()
         pickBox.intValue = n
         ble.send(Protocol.door(n, 0))
+    }
+
+    /**
+     * 15/12/2026 (anh Sơn báo): chạm hộp phụ cho nháy rồi rời trang / bỏ chọn mà không gán cửa thì hộp cứ nháy học cửa,
+     * không chạy theo chế độ đèn. Lệnh nháy (04, mã 0) đưa hộp vào chế độ học; chỉ lệnh gán vị trí mới đưa hộp ra.
+     * Nên bỏ chọn / đổi hộp / rời trang thì gửi lại vị trí cũ: đã gán trong app thì đúng vị trí đó, "Khác" = 0,
+     * chưa biết ("Theo hộp") thì gán mặc định hộp n = vị trí n (CHƯA kiểm thứ tự mặc định của hộp).
+     */
+    fun stopFlash() {
+        val n = pickBox.intValue
+        if (n == 0) return
+        pickBox.intValue = 0
+        val p = boxPos[n - 1]
+        ble.send(Protocol.door(n, when { p >= 2 -> p - 1; p == 0 -> 0; else -> n }))
     }
 
     /** Gán hộp đang nháy vào đoạn [seg] (2..7), hoặc 0 = Khác. Mã vị trí gửi đi: trước trái 1, trước phải 2, sau trái 3, sau phải 4, đuôi trái 5, đuôi phải 6 (5, 6 chưa kiểm chứng). */

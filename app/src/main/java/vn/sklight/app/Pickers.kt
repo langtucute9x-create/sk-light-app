@@ -118,6 +118,16 @@ fun DevDialog(onClose: () -> Unit) {
                         2 -> "Bật Bluetooth trong Cài đặt của máy, rồi bấm tìm lại."
                         else -> "Kiểm tra hộp đã có điện, Bluetooth và vị trí của máy đang bật, và không có máy khác đang nối với hộp."
                     }, 12, color = Grey, align = TextAlign.Center)
+                    // Chẩn đoán: phân biệt "máy không quét được Bluetooth LE" (màn hình xe dùng module Bluetooth riêng cho gọi điện) với "không có hộp ở gần"
+                    val err = S.ble.scanErr.value; val n = S.ble.seenAll.value
+                    if (bt == 0 && (err.isNotEmpty() || (!S.scanning.value && n >= 0))) {
+                        Spacer(Modifier.height(8.dp))
+                        T(when {
+                            err.isNotEmpty() -> err
+                            n == 0 -> "Lần quét vừa rồi không thấy thiết bị Bluetooth nào. Máy này có thể không quét được Bluetooth LE (nhiều màn hình xe chỉ có Bluetooth gọi điện). Hãy dùng điện thoại."
+                            else -> "Máy quét thấy $n thiết bị Bluetooth nhưng không có hộp đèn SK."
+                        }, 12, FontWeight.SemiBold, align = TextAlign.Center)
+                    }
                 }
             }
             if (list.isNotEmpty() && mine > 0) Hint(L.tr("Đã ẩn # hộp có sẵn trong Hộp của tôi.").replace("#", "$mine"), 11)

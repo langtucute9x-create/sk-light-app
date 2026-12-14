@@ -647,6 +647,7 @@ fun WelcomeTop() {
 /** Sơ đồ xe: ghép hộp phụ, số LED, hướng chạy. */
 @Composable
 fun WelcomeDiagram() {
+    DisposableEffect(Unit) { onDispose { S.stopFlash() } }      // rời trang khi hộp phụ đang nháy học cửa -> trả hộp về vị trí cũ
     Card {
         GroupTitle(Icons.Filled.MeetingRoom, "Sơ đồ xe", 16)
         Spacer(Modifier.height(8.dp))
@@ -1040,18 +1041,24 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.RecordVoiceOver, "Lời chào", "") { S.subPage.intValue = 18 }
         RunModeRow()
     }
-    if ((S.connected.value && Act.ok.value) || S.dev.value) Card {
+    // 14/12/2026: Kiểm tra lỗi cho người dùng thật, luôn hiện (cả khi chưa nối / chưa kích hoạt: bước 1 của trang chỉ cách sửa)
+    val inst = (S.connected.value && Act.ok.value) || S.dev.value
+    if (inst || !S.txt.value) Card {
         SetTitle(Icons.Filled.Build, "Lắp đặt")
+        if (inst) {
         // Chức năng gốc xe chưa kiểm chứng xong trên xe thật nhưng chủ dự án yêu cầu luôn hiện (sẽ hoàn thiện sau)
         // 1.4.208: hộp ATW / RCH có Chức năng gốc xe riêng (thẻ ngay trên trang Cài đặt); trang này là của hộp Pocket Link
-        if (!S.commonBox() && !S.txt.value) Feature(Icons.Filled.DirectionsCar, "Chức năng gốc xe", "") { S.subPage.intValue = 9 }
+        if (!S.commonBox() && !S.txt.value) Feature(Icons.Filled.DirectionsCar, "Đèn thích ứng môi trường", "") { S.subPage.intValue = 9 }
         Feature(Icons.Filled.Mic, "Trợ lý SK Light (AI)", "") { S.subPage.intValue = 4 }
         if (!S.txt.value) Feature(Icons.Filled.ArrowForward, "Hướng ánh sáng chạy", "") { S.subPage.intValue = 6 }
         Feature(Icons.Filled.Build, "Cài đặt nhà máy", "") { S.subPage.intValue = 8 }
+        }
+        // 14/12/2026 (chủ dự án): Kiểm tra lỗi ra bản chính thức, nằm ở Lắp đặt
+        if (!S.txt.value) Feature(Icons.Filled.BugReport, "Kiểm tra lỗi", "Phần mềm, thử đèn, chụp ảnh") { S.subPage.intValue = 19 }
     }
     // mọi trang thử nghiệm gom vào một chỗ, chỉ có ở chế độ nghiên cứu (chạm 7 lần vào dòng phiên bản)
     if (S.dev.value) Card {
-        Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp, nâng cấp CAN") { S.subPage.intValue = 20 }
+        Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp") { S.subPage.intValue = 20 }
     }
     Card {
         Feature(Icons.Filled.SystemUpdate, "Kiểm tra cập nhật", if (Updater.checking.value) "Đang kiểm tra…" else if (Updater.info.value != null) "Có bản mới ${Updater.info.value?.name}" else "Đang dùng ${S.VER}") { Updater.check(ctx, true) }

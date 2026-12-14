@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,11 +78,29 @@ fun FaultCheckPage() {
     val ans = remember { mutableStateMapOf<Int, String>() }
     val photos = remember { mutableStateListOf<Bitmap>() }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> if (b != null && photos.size < 3) photos.add(b) }
+    // 14/12/2026: quay 1 video tối đa 30 giây (đèn nháy loạn, lúc sáng lúc không ảnh không thấy được). Lưu ở cache/update (FileProvider của trình cập nhật)
+    val vidFile = remember { java.io.File(java.io.File(ctx.cacheDir, "update").apply { mkdirs() }, "kiem-tra-loi-video.mp4") }
+    var hasVid by remember { mutableStateOf(false) }
+    val vidCam = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        hasVid = r.resultCode == android.app.Activity.RESULT_OK && vidFile.exists() && vidFile.length() > 0
+    }
+    fun recordVideo() {
+        try {
+            vidFile.delete()
+            val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", vidFile)
+            val i = Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, u)
+                .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 30)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            i.clipData = android.content.ClipData.newRawUri("video", u)
+            vidCam.launch(i)
+        } catch (e: Exception) { Notice.show(ctx, L.tr("Máy không mở được camera quay video.")) }
+    }
     // lưu màu đang dùng để trả lại khi rời trang
+    val tested = remember { booleanArrayOf(false) }
     val keep = remember { intArrayOf(S.col[0], S.col[1], S.col[2], S.czone.intValue, S.mode.intValue) }
     DisposableEffect(Unit) {
         onDispose {
-            if (step == 2 && S.connected.value) {
+            if (tested[0] && S.connected.value) {        // đã thử đèn thì luôn trả màu cũ khi rời trang (trước chỉ trả nếu còn ở bước 2)
                 for (i in 0..2) S.col[i] = keep[i]
                 S.czone.intValue = keep[3]
                 if (keep[4] != S.mode.intValue) { S.mode.intValue = keep[4]; S.sendEffect() }
@@ -89,16 +108,16 @@ fun FaultCheckPage() {
             }
         }
     }
-    fun light() { if (S.connected.value) { S.setColorZone(place); S.setColor(COLS[col].second) } }
+    fun light() { if (S.connected.value) { tested[0] = true; S.setColorZone(place); S.setColor(COLS[col].second) } }
     val checks = softChecks(ctx)
     val bad = checks.count { it.bad }
 
-    BackRow(20, "Khu kiểm tra")
+    BackRow(0, "Cài đặt")
     Card {
         GroupTitle(Icons.Filled.BugReport, "Kiểm tra lỗi", 16)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("1 Phần mềm", "2 Thử đèn", "3 Chụp ảnh", "4 Kết quả").forEachIndexed { i, n -> Pill(n, step == i + 1, Modifier.weight(1f)) { step = i + 1; if (step == 2) light() } }
+            listOf("1 Phần mềm", "2 Thử đèn", "3 Ảnh, video", "4 Kết quả").forEachIndexed { i, n -> Pill(n, step == i + 1, Modifier.weight(1f)) { step = i + 1; if (step == 2) light() } }
         }
     }
     when (step) {
@@ -142,7 +161,7 @@ fun FaultCheckPage() {
             }
         }
         3 -> Card {
-            T("Chụp 1 đến 3 ảnh chỗ đèn lỗi để đưa gara xem. AI đọc ảnh sắp có; hiện tại ảnh chỉ nằm trong báo cáo ở máy này.", 13, color = SubTxt)
+            T("Chụp 1 đến 3 ảnh và quay 1 video (tối đa 30 giây) chỗ đèn lỗi. Ảnh và video được gửi kèm báo cáo cho gara ở bước Kết quả.", 13, color = SubTxt)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in 0..2) Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Bd, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -152,6 +171,13 @@ fun FaultCheckPage() {
             Spacer(Modifier.height(10.dp))
             OutlineBtn(if (photos.size >= 3) "Đã đủ 3 ảnh" else "Chụp ảnh", Modifier.fillMaxWidth()) { if (photos.size < 3) cam.launch(null) }
             if (photos.isNotEmpty()) { Spacer(Modifier.height(6.dp)); OutlineBtn("Xóa ảnh", Modifier.fillMaxWidth()) { photos.clear() } }
+            Spacer(Modifier.height(14.dp))
+            T("VIDEO", 11, FontWeight.Bold, Grey)
+            Spacer(Modifier.height(4.dp))
+            T(if (hasVid) "Đã quay 1 video (${(vidFile.length() + 524287) / 1048576} MB)." else "Chưa quay video. Quay khi đèn nháy loạn hoặc lúc sáng lúc không.", 13, color = if (hasVid) Txt else SubTxt)
+            Spacer(Modifier.height(6.dp))
+            OutlineBtn(if (hasVid) "Quay lại video" else "Quay video", Modifier.fillMaxWidth()) { recordVideo() }
+            if (hasVid) { Spacer(Modifier.height(6.dp)); OutlineBtn("Xóa video", Modifier.fillMaxWidth()) { vidFile.delete(); hasVid = false } }
         }
         else -> {
             val unpaired = S.boxPos.any { it == -1 }
@@ -173,15 +199,56 @@ fun FaultCheckPage() {
                 }
             }
             if (hasHw) Card {
-                T("Lỗi này nằm ở phần cứng. Vui lòng quay lại gara đã lắp đặt để được kiểm tra cụ thể. Mang theo báo cáo để gara sửa nhanh hơn.", 14)
+                T("Lỗi này nằm ở phần cứng. Vui lòng quay lại gara đã lắp đặt để được kiểm tra cụ thể. Gửi báo cáo bên dưới để gara sửa nhanh hơn.", 14)
+            }
+            // 14/12/2026 (chủ dự án): nút chia sẻ luôn có ở bước Kết quả, gửi trạng thái lỗi + ảnh vào Zalo cho gara lắp đặt
+            Card {
+                T("Gửi kết quả cho gara", 15, FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                T(if (photos.isEmpty() && !hasVid) "Gửi nội dung kiểm tra. Muốn gửi kèm ảnh, video thì quay lại bước Ảnh, video." else "Gửi nội dung kiểm tra kèm" + (if (photos.isNotEmpty()) " ${photos.size} ảnh" else "") + (if (photos.isNotEmpty() && hasVid) " và" else "") + (if (hasVid) " 1 video" else "") + ".", 12, color = SubTxt)
                 Spacer(Modifier.height(8.dp))
-                OutlineBtn("Lưu báo cáo cho gara", Modifier.fillMaxWidth()) {
-                    val sb = StringBuilder("Báo cáo kiểm tra lỗi SK Light ${S.VER}\n")
+                fun report(): String {
+                    val sb = StringBuilder("Báo cáo kiểm tra lỗi đèn SK Light ${S.VER}\n")
+                    if (S.devName.value.isNotEmpty()) sb.append("Hộp: ${S.devName.value}\n")
                     checks.forEach { sb.append("- ${it.name}: ${it.note}${if (it.bad) " (CẦN XEM)" else ""}\n") }
+                    if (faults.isEmpty()) sb.append("- Thử đèn: không thấy lỗi\n")
                     faults.forEach { (w, a, sw) -> sb.append("- $w: ${a.title} (${if (sw) "phần mềm" else "phần cứng"}). Nguyên nhân thường gặp: ${a.cause}\n") }
-                    sb.append("Số ảnh đã chụp: ${photos.size} (ảnh nằm trong app trên máy khách)\n")
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, sb.toString()), "Gửi báo cáo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (photos.isNotEmpty()) sb.append("Kèm ${photos.size} ảnh chỗ lỗi\n")
+                    if (hasVid) sb.append("Kèm 1 video chỗ lỗi\n")
+                    return sb.toString()
                 }
+                fun share(zalo: Boolean) {
+                    val txt = report()
+                    // Zalo hay bỏ chữ khi gửi kèm ảnh: chép sẵn nội dung để khách dán vào ô chat
+                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("kiem-tra-loi", txt))
+                    // ảnh lưu tạm vào cache/update (đường FileProvider có sẵn của trình cập nhật)
+                    val uris = ArrayList<android.net.Uri>()
+                    try {
+                        val dir = java.io.File(ctx.cacheDir, "update").apply { mkdirs() }
+                        photos.forEachIndexed { i, b ->
+                            val f = java.io.File(dir, "kiem-tra-loi-${i + 1}.jpg")
+                            f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                            uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f))
+                        }
+                    } catch (_: Exception) { uris.clear() }
+                    val nImg = uris.size
+                    if (hasVid && vidFile.exists()) try { uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", vidFile)) } catch (_: Exception) {}
+                    val mime = if (uris.size > nImg) (if (nImg == 0) "video/mp4" else "*/*") else "image/jpeg"
+                    val send = when {
+                        uris.isEmpty() -> Intent(Intent.ACTION_SEND).setType("text/plain")
+                        uris.size == 1 -> Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uris[0])
+                        else -> Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                    }.putExtra(Intent.EXTRA_TEXT, txt).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val ok = if (zalo) try { ctx.startActivity(Intent(send).setPackage("com.zing.zalo")); true } catch (_: Exception) { false } else false
+                    if (!ok) {
+                        if (zalo) Notice.show(ctx, L.tr("Máy chưa cài Zalo, chọn ứng dụng khác."))
+                        ctx.startActivity(Intent.createChooser(send, "Gửi báo cáo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    if (uris.isNotEmpty()) Notice.show(ctx, L.tr("Đã chép nội dung báo cáo. Nếu Zalo chỉ gửi ảnh, video thì dán nội dung vào ô chat."))
+                }
+                FillBtn("Gửi qua Zalo", Icons.Filled.Share, Color(0xFF0068FF), Modifier.fillMaxWidth()) { share(true) }
+                Spacer(Modifier.height(8.dp))
+                OutlineBtn("Chia sẻ ứng dụng khác", Modifier.fillMaxWidth()) { share(false) }
             }
         }
     }

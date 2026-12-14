@@ -65,7 +65,7 @@ private fun ValueRow(label: String, value: String) {
 @Composable
 fun AlertsCard() {
     Card {
-        FoldTitle(Icons.Filled.NotificationsNone, "Cảnh báo", S.alertsFold.value) { S.setFold(false, !S.alertsFold.value) }
+        FoldTitle(Icons.Filled.NotificationsNone, "Cảnh báo dẫn đường", S.alertsFold.value) { S.setFold(false, !S.alertsFold.value) }
         Spacer(Modifier.height(4.dp))
 
         AlertItem("Báo rẽ", "Đèn chạy theo hướng rẽ.", S.warnOn.value, { S.warnOn.value = it; S.saveSettings(); S.syncService() }) {

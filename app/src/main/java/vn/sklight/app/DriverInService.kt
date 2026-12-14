@@ -13,10 +13,14 @@ import android.os.Messenger
  * nên bản CH Play (mỗi app một khóa) và bản tải ngoài (khóa sklink) đều nối được với nhau.
  * 1.4.214: SK Driver 0.7.0 gắn replyTo vào tin 1; SK Light trả tin 2 (arg1 = giới hạn tốc độ đang biết, km/h, 0 = chưa biết; arg2 = nguồn:
  * 1 app bản đồ, 2 bản đồ mở) khi số đổi hoặc mỗi 5 giây, để SK Driver hiện biển và đọc "quá tốc độ". SK Driver bản cũ không gắn replyTo thì không trả.
+ * 1.4.224: khi hộp CAN báo trạng thái xe (CarLive), tin 2 có thêm data: kmh (tốc độ xe, -1 = không có), gear (1 P, 2 R, 3 N, 4 D, 0 không rõ),
+ * turn (bit0 xi nhan trái, bit1 phải), acc; gửi mỗi 1 giây hoặc khi số / xi nhan đổi. Mất dữ liệu xe thì gửi một lần kmh = -1, gear = 0.
+ * SK Driver từ 0.7.4 dùng tốc độ xe thay GPS và tạm dừng cảnh báo khi vào số R; bản cũ chỉ đọc arg1/arg2.
  */
 class DriverInService : Service() {
     private var sentLimit = -1
     private var sentAt = 0L
+    private var sentSig = -1                               // số/xi nhan/ACC đã gửi gần nhất, -1 = không có dữ liệu xe
     private val h = Handler(Looper.getMainLooper()) { m ->
         if (m.what == 1 && Trust.uidOk(this, m.sendingUid, "vn.sklight.driver")) {
             try {
@@ -26,8 +30,17 @@ class DriverInService : Service() {
                 val to = m.replyTo
                 val lim = S.speedLimit.intValue
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (to != null && (lim != sentLimit || now - sentAt > 5000)) {
-                    try { to.send(android.os.Message.obtain(null, 2, lim, Limit.source)); sentLimit = lim; sentAt = now } catch (_: Throwable) { sentLimit = -1 }
+                // 1.4.224: có dữ liệu xe từ hộp CAN thì gửi kèm Bundle (kmh, gear, turn, acc) mỗi 1 giây hoặc khi số / xi nhan đổi
+                val car = CarLive.fresh()
+                val sig = if (car) (CarLive.gearCode() shl 8) or (CarLive.turn() shl 4) or (if (CarLive.acc == true) 1 else 0) else -1
+                if (to != null && (lim != sentLimit || now - sentAt > 5000 || (car && (sig != sentSig || now - sentAt > 1000)) || (!car && sentSig != -1))) {
+                    try {
+                        val msg = android.os.Message.obtain(null, 2, lim, Limit.source)
+                        if (car || sentSig != -1) msg.data = android.os.Bundle().apply {
+                            putInt("kmh", CarLive.speedNow() ?: -1); putInt("gear", CarLive.gearCode()); putInt("turn", CarLive.turn()); putBoolean("acc", CarLive.acc == true)
+                        }
+                        to.send(msg); sentLimit = lim; sentAt = now; sentSig = sig
+                    } catch (_: Throwable) { sentLimit = -1 }
                 }
             } catch (_: Throwable) {}
         }

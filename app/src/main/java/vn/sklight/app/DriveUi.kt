@@ -253,7 +253,7 @@ fun DriveCard() {
         SwitchRow("Màn hình chờ khi xe chạy", "", S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
         if (S.idleOn.value) {
             val v = S.carSpeed()
-            T("Tốc độ đang đọc được: $v km/h. Màn hình chờ chỉ tự mở khi xe chạy từ 10 km/h; xe đứng yên thì không mở.", 11, color = Grey)
+            T("Tốc độ đang đọc được: $v km/h (từ ${S.speedSrc()}). Màn hình chờ chỉ tự mở khi xe chạy từ 10 km/h; xe đứng yên thì không mở.", 11, color = Grey)
         }
         Divider()
         SwitchRow("Nút nổi trên màn hình", "", S.floatOn.value) {

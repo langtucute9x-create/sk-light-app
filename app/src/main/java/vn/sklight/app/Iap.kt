@@ -37,8 +37,8 @@ object Iap {
     private var file: ByteArray? = null
     @Volatile private var lastRx = 0L
     @Volatile private var chunks = 0
-    /** Thử nạp nhanh (chưa kiểm trên hộp thật): hộp hỏi lại cùng một đoạn 3 lần cách nhau ~0,15 giây; bật thì đoạn vừa trả lời
-     *  không trả lời lại trong 0,4 giây. Quá 0,4 giây hộp vẫn hỏi đoạn đó thì trả lời lại như thường. Mặc định tắt = cách cũ đã nạp thành công. */
+    /** Nạp nhanh như app gốc (13/12): mỗi khung hộp gửi -> báo nhận 1 byte FF, 20 ms sau mới gửi đoạn dữ liệu.
+     *  Chưa kiểm trên hộp thật. Tắt = cách cũ (chậm ~12 phút nhưng đã nạp thành công). Hỏng giữa chừng thì hộp vẫn ở bộ nạp: tắt rồi nạp lại. */
     var fast by mutableStateOf(false)
     @Volatile private var lastOff = -1
     @Volatile private var lastOffMs = 0L
@@ -52,6 +52,9 @@ object Iap {
      * 11/12/2026: trước đây trả lời đi qua luồng chính cùng lúc ghi nhật ký từng khung, nên hộp phải hỏi lại 3 lần mỗi đoạn (13–15 phút).
      * App cũ trả lời ngay, nạp 3 phút. Trả null nếu không phải lúc trả lời.
      */
+    /** Khung hộp hỏi dữ liệu nạp (2E 69/D9 .. 02 len off3 ck). */
+    fun isAsk(d: ByteArray) = file != null && d.size >= 9 && (d[3].toInt() and 0xFF) == 0x02
+
     fun chunk(d: ByteArray): ByteArray? {
         val f = file
         if (!busy || f == null || d.size < 9 || (d[3].toInt() and 0xFF) != 0x02) return null
@@ -60,7 +63,7 @@ object Iap {
         if (len > S.ble.mtu - 3 - 8) return null
         val now = System.currentTimeMillis()
         lastRx = now
-        if (fast && off == lastOff && now - lastOffMs < 400) { skipped++; return null }      // hộp hỏi lại đoạn vừa gửi
+        if (fast && off == lastOff && now - lastOffMs < 150) { skipped++; return null }      // nạp nhanh: hộp đã được báo nhận nên chỉ bỏ khung hỏi trùng sát nhau
         lastOff = off; lastOffMs = now
         val out = IntArray(4 + len)
         out[0] = 0x83; out[1] = (off shr 16) and 0xFF; out[2] = (off shr 8) and 0xFF; out[3] = off and 0xFF

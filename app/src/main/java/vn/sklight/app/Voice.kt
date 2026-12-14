@@ -179,6 +179,8 @@ object Voice {
 
     private fun results(c: Context, list: List<String>) {
         val ai = System.currentTimeMillis() < aiUntil; aiUntil = 0L
+        // 15/12/2026: hội thoại cảnh báo / giới thiệu tính năng chạy trên máy, không cần Chuyên sâu (Hoi.kt). Đi trước AI để câu trả lời "kiểu 2" không bị gửi lên AI.
+        Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(c, list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
         for (s in list) { val q = wake(s); if (q != null) { askAi(c, s, q); return } }
         if (ai && list.isNotEmpty()) { askAi(c, list[0], list[0]); return }
         // 1.4.207: đang trong hội thoại AI (10 phút) mà nói tiếp thì vẫn hỏi AI, không bắt gọi "SK ơi" lại. Câu hỏi / câu dài đi thẳng tới AI
@@ -987,7 +989,8 @@ private val CMD_SECS = listOf(
         CmdGroup("Chào mừng", listOf("bật hiệu ứng chào mừng", "tắt hiệu ứng chào mừng", "chào mừng chế độ 5", "tốc độ chào mừng 2", "bật chào xung quanh xe")),
         CmdGroup("Mở trang", listOf("mở trang đèn", "mở trang chào mừng", "mở trang dẫn đường", "mở cài đặt", "mở lời chào", "mở cài đặt giao diện")),
         CmdGroup("Màn chờ", listOf("mở màn hình chờ", "đóng màn hình chờ", "bật tự mở màn hình chờ", "màn hình chờ đồng hồ neon", "màn hình chờ nền đêm sao")),
-        CmdGroup("Cảnh báo", listOf("tắt báo rẽ", "tắt báo quá tốc độ", "tắt báo camera", "tắt báo camera vượt đèn đỏ", "tắt báo biển cấm", "tắt hết cảnh báo"), false, "Đổi “tắt” thành “bật” để bật."),
+        CmdGroup("Hỏi tính năng & cảnh báo", listOf("có những tính năng đèn gì hay", "có những tính năng an toàn nào", "bật cảnh báo mở cửa", "cảnh báo điểm mù là gì", "bật cảnh báo quá tốc độ", "tắt cảnh báo khoảng cách", "đang bật những cảnh báo nào"), false, "Cảnh báo có nhiều kiểu thì em hỏi lại kiểu mấy. Không cần bật Chuyên sâu."),
+        CmdGroup("Cảnh báo dẫn đường", listOf("tắt báo rẽ", "tắt báo quá tốc độ dẫn đường", "tắt báo camera", "tắt báo camera vượt đèn đỏ", "tắt báo biển cấm", "tắt hết cảnh báo"), false, "Đổi “tắt” thành “bật” để bật."),
         CmdGroup("Ban đêm", listOf("bật tự dịu đèn ban đêm", "độ sáng ban đêm 40")),
         CmdGroup("Khác", listOf("tắt nút nổi", "tắt lời chào", "bật lời chào xuống xe"))
     ), false)

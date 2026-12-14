@@ -482,7 +482,7 @@ private val ACT_COLS = listOf("Màu cửa" to listOf(0xFF0000, 0xFFFF00, 0xFF00F
 @Composable
 fun TxCarCard() {
     Card {
-        TxHeadKind("Chức năng gốc xe")
+        TxHeadKind("Đèn thích ứng môi trường")
         if (Tx.act.all { it < 0 }) Hint(L.tr("Hộp này chưa đọc được tín hiệu xe (chưa nối CAN hoặc xe không hỗ trợ)."), 12)
         ACT_NAMES.forEachIndexed { i, n -> SwitchRow(L.tr(n), "", Tx.act[i] == 1, Tx.act[i] >= 0) { Tx.setAct(i, it) } }
         ACT_COLS.forEachIndexed { r, (n, cs) ->

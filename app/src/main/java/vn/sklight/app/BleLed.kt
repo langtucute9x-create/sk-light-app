@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.util.UUID
+import androidx.compose.runtime.mutableStateOf
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class Dev(val name: String, val mac: String, val rssi: Int)
@@ -16,6 +17,7 @@ class Dev(val name: String, val mac: String, val rssi: Int)
 @Suppress("DEPRECATION")
 class BleLed(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
+    private val iapH by lazy { android.os.HandlerThread("iap").also { it.start() }.let { Handler(it.looper) } }
     private val adapter: BluetoothAdapter? =
         (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     private var gatt: BluetoothGatt? = null
@@ -112,6 +114,10 @@ class BleLed(private val ctx: Context) {
     }
 
     // ---------------- quét ----------------
+    /** Chẩn đoán lần quét gần nhất (màn hình xe Android không thấy hộp, 14/12): số địa chỉ Bluetooth LE bất kỳ thấy được, mã lỗi quét. */
+    val seenAll = mutableStateOf(-1)
+    val scanErr = mutableStateOf("")
+    private val seenMacs = java.util.Collections.synchronizedSet(HashSet<String>())
     private val scanCb = object : ScanCallback() {
         override fun onScanResult(type: Int, r: ScanResult) {
             val name = listOf(r.scanRecord?.deviceName, r.device.name).firstOrNull { goodName(it, r.device.address) } ?: return
@@ -129,7 +135,7 @@ class BleLed(private val ctx: Context) {
         val sc = adapter?.bluetoothLeScanner ?: run { val no = btState == 1; S.conn.value = if (no) "Máy này không có Bluetooth" else "Bluetooth đang tắt"; Speaker.err(ctx, if (no) "Máy này không có Bluetooth, không nối được hộp đèn." else "Bluetooth đang tắt. Hãy bật Bluetooth rồi thử lại."); return }
         if (scanning) return
         scanning = true; S.devices.clear(); S.scanning.value = true
-        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; return }
+        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; return }      // 15/12: trả về đúng như 1.4.216 (bỏ phần chẩn đoán quét)
         main.postDelayed({ stopScan() }, 7000)
     }
 
@@ -153,6 +159,7 @@ class BleLed(private val ctx: Context) {
         val had = gatt != null
         closeGatt()
         S.conn.value = "Đang kết nối…"
+        advName[mac.uppercase()]?.let { S.devName.value = it }       // tên của hộp đang nối (trước còn hiện tên hộp cũ)
         // Màn xe Android 10 trở xuống: vừa đóng kết nối cũ mà mở ngay kết nối mới thì hay lỗi 133 hoặc treo không trả lời (lỗi chuyển hộp 29/11/2026).
         // Chờ một chút sau khi đóng, và có hẹn giờ: 12 giây chưa nối được thì đóng rồi thử lại.
         val wait = if (Build.VERSION.SDK_INT <= 29 && (had || System.currentTimeMillis() - closedAt < 1000)) 900L else 0L
@@ -163,11 +170,12 @@ class BleLed(private val ctx: Context) {
             gatt = g
             if (g == null) { main.postDelayed({ if (token == connTok && wantMac == mac && gatt == null) connect(mac) }, 1500); return@postDelayed }
             main.postDelayed({
-                if (token == connTok && gatt === g && !S.connected.value && wantMac == mac) { closeGatt(); S.conn.value = "Nối lại…"; connect(mac) }
+                if (token == connTok && gatt === g && !S.connected.value && wantMac == mac) { tries12++; closeGatt(); S.conn.value = "Nối lại… (hộp không trả lời 12 giây, lần $tries12)"; connect(mac) }
             }, 12000)
         }, wait)
     }
     private var connTok = 0
+    private var tries12 = 0
     private var closedAt = 0L
 
     /** Đang nối hoặc đang thử nối lại một hộp. */
@@ -222,8 +230,9 @@ class BleLed(private val ctx: Context) {
                     if (gatt != null && gatt !== g) { try { g.close() } catch (_: Exception) {}; return@post }      // báo trễ của kết nối cũ (đã chuyển sang hộp khác): bỏ qua
                     val wasConn = S.connected.value
                     if (wasConn) S.lostAt = System.currentTimeMillis()
-                    S.connected.value = false
-                    S.conn.value = "Mất kết nối"
+                    S.connected.value = false; android.util.Log.i("SKBT", "MAT")
+                    // 15/12/2026: màn hình xe không nối được Pocket Link (ATW / RCH vẫn được): hiện mã lỗi Android và số lần thử để chẩn đoán
+                    S.conn.value = if (wasConn) "Mất kết nối" else "Không nối được (mã $status, lần ${retry + 1})"
                     val bye = S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))
                     if (!bye && wantMac != null && !lostSpoken && S.appVisible && !S.userOff) { lostSpoken = true; Speaker.err(ctx, "Mất kết nối với hộp đèn.", 60000L) }
                     wch = null
@@ -519,7 +528,7 @@ class BleLed(private val ctx: Context) {
 
     private fun ready2(g: BluetoothGatt) {
         main.post {
-            S.connected.value = true
+            S.connected.value = true; android.util.Log.i("SKBT", "NOI"); tries12 = 0
             connAt = System.currentTimeMillis(); S.rssi.intValue = 0
             val nm = nameOf(g.device)
             S.devName.value = nm
@@ -851,12 +860,28 @@ class BleLed(private val ctx: Context) {
             val t = d[1].toInt() and 0xFF
             // nâng cấp CAN: hộp trả lời bằng mã 69 (theo mã firmware hộp) hoặc D9, cùng bố cục
             if (t == 0xD9 || t == 0x69) {
-                if (Iap.busy) Iap.chunk(d)?.let { writeNow(it) }        // đang nạp: trả đoạn dữ liệu ngay trên luồng này, không qua luồng chính
+                // đang nạp: trả đoạn dữ liệu ngay trên luồng này, không qua luồng chính.
+                // 13/12/2026 (nhật ký Bluetooth app cũ): sau mỗi khung hộp hỏi dữ liệu, app cũ ghi ngay 1 byte (báo đã nhận, FF như hộp báo app)
+                // rồi mới ghi 72 byte dữ liệu -> 0,06 s/đoạn. Không báo nhận thì hộp hỏi lại mỗi 150 ms, 3 lần mới nhận (0,45 s/đoạn).
+                // 13/12 tối (đọc mã app gốc BleConnector\$listenerData: "回复ACK"): app gốc nhận khung nâng cấp nào của hộp
+                // (không phải ACK/NACK 1 byte) cũng ghi lại 1 byte FF qua kênh thường, ghi xong (~15 ms) mới ghi đoạn dữ liệu.
+                // 1.4.219 ghi FF và đoạn dữ liệu dính liền -> hộp báo lỗi 84. Nạp nhanh: FF trước, đoạn dữ liệu sau 20 ms.
+                if (Iap.busy && Iap.fast) {
+                    writeNow(byteArrayOf(0xFF.toByte()))
+                    Iap.chunk(d)?.let { c -> iapH.postDelayed({ writeNow(c) }, 20) }
+                } else if (Iap.busy) Iap.chunk(d)?.let { writeNow(it) }
                 val c = d.copyOf(); main.post { Iap.onFrame(c) }; return
             }
             if (t == 0x8C) { main.post { X.onCarFrame(d) }; return }
             if (t == 0xAC) { main.post { X.onDiagFrame(d) }; return }
-            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; val f = if ((d[2].toInt() and 0xFF) >= 5 && d.size >= 9 && (d[6].toInt() and 0xFF) == 0x4D) d[7].toInt() and 0xFF else 0; main.post { X.onSup(b1, b2, f) }; return }
+            // v5r: sau trả lời 9C chính hộp gửi thêm khung 9C phụ 20 byte (độ dài 0x10; v5s 0x15 = thêm 5 byte dữ liệu xe, byte tính năng bit3) = khung vẽ đèn; không ghi đè X.sup / fwFeat
+            if (t == 0x9C && d.size >= 19 && ((d[2].toInt() and 0xFF) == 0x10 || (d[2].toInt() and 0xFF) == 0x15) && (d[6].toInt() and 0xFF) == 0x4D && (d[7].toInt() and 0x08) != 0) {
+                val c = d.copyOf(); main.post { CarLive.onFx(c) }; android.util.Log.i("SKBT", "9C " + d.joinToString(" ") { "%02X".format(it) }); return }
+            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; val f = if ((d[2].toInt() and 0xFF) >= 5 && d.size >= 9 && (d[6].toInt() and 0xFF) == 0x4D) d[7].toInt() and 0xFF else 0; main.post { X.onSup(b1, b2, f) }
+                // firmware MG5 v5j: byte tính năng bit 2 = sau 4D và byte tính năng có 12 ô trạng thái xe + 6 ô cài đặt (cùng thứ tự trả lời D9 B0)
+                if (f and 4 != 0 && d.size >= 8 + 18) { val p = IntArray(20) { when (it) { 0 -> 0xB0; 1 -> 1; else -> d[6 + it].toInt() and 0xFF } }; main.post { CarLive.on(p) } }
+                android.util.Log.i("SKBT", "9C " + d.joinToString(" ") { "%02X".format(it) })   // bàn thử: máy tính đọc qua adb logcat -s SKBT
+                return }
             if (t == 0x7C && (d[3].toInt() and 0xFF) == 0x04) { main.post { X.onDoorRaw(d) }; return }
             val sb = d[3].toInt() and 0xFF
             if (t == 0x7C && (sb == 0x8F || sb == 0x90) && d.size >= 6) {

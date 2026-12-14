@@ -92,6 +92,8 @@ object AlertBridge {
     val PAL_SHOW = intArrayOf(0xFFC400, 0xFF8A00, 0xFF2D2D, 0x22C55E, 0x3B82F6, 0xA855F7, 0xFFFFFF)
     fun showOf(k: Int): Int = PAL_SHOW[S.alertCol[k.coerceIn(0, 9)].coerceIn(0, PAL_SHOW.size - 1)]
     val PAL_NAMES = listOf("Vàng", "Cam", "Đỏ", "Xanh lá", "Xanh dương", "Tím", "Trắng")
+    /** Khu nháy của loại cảnh báo [k]: 0 cả xe, 1, 2. */
+    fun zoneOf(k: Int): Int = S.alertZone[k.coerceIn(0, 9)]
     fun colorOf(k: Int): Int = PAL[S.alertCol[k.coerceIn(0, 9)].coerceIn(0, PAL.size - 1)]
     private var evKind = 0
     private var evUntil = 0L
@@ -142,7 +144,8 @@ object AlertBridge {
             val v = S.carSpeed()
             if (v > (if (kind == 3) lim else lim + 3)) return 3
         }
-        return dk
+        if (dk != 0) return dk
+        return 0
     }
 
     private fun evaluate() {
@@ -169,7 +172,7 @@ object AlertBridge {
         // Nháy bằng lệnh màu. Cảnh báo có khu vực 1 thì đưa hộp về Đơn sắc trước. Cảnh báo CHỈ ở khu vực 2 mà hộp đang chạy hiệu ứng thường (1..99,
         // không phải loại chạy đuổi) thì giữ nguyên hiệu ứng: hộp vẫn cho khu vực 2 nhận màu riêng, khu vực 1 chạy tiếp chế độ đang để.
         val m = S.mode.intValue
-        keptFx = S.alertZone[k.coerceIn(0, 9)] == 2 && m in 1..99 && m !in CHASE
+        keptFx = zoneOf(k) == 2 && m in 1..99 && m !in CHASE
         if (m != 0 && !keptFx) S.ble.send(Protocol.effect(S.sens.intValue, S.m1, 0, 0, S.speed.intValue), 3)
         S.alertPhase.value = false
         h.post(tick)
@@ -229,7 +232,7 @@ object AlertBridge {
         try {
             if (!S.connected.value || !S.on.value) return
             if (keptFx && kind >= 3) return          // kiểu nháy bằng độ sáng khu vực 2: nhịp nháy tự gửi mức sáng
-            val z = if (kind >= 3) S.alertZone[kind.coerceIn(0, 9)] else 0          // khu chạy cảnh báo: 0 cả xe, 1, 2 (báo rẽ luôn là cả xe)
+            val z = if (kind >= 3) zoneOf(kind) else 0          // khu chạy cảnh báo: 0 cả xe, 1, 2 (báo rẽ luôn là cả xe)
             val b1 = if (S.zone.intValue == 0) S.bri[0] else S.bri[1]
             S.ble.send(Protocol.bright(true, false, if (z == 2) b1 else (b1 + BOOST).coerceAtMost(100), 100), 1, true)
         } catch (_: Exception) {}
@@ -261,7 +264,7 @@ object AlertBridge {
             // SK Driver (8, 9) cũng tự xét lại theo nhịp: mất tín hiệu hoặc đổi mức thì dừng / đổi ngay
             if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
             // kiểu Thở (chỉ loại 8, 9): màu sáng dần rồi tối dần theo 14 nấc, mỗi nấc 130 ms
-            val breathe = kind >= 8 && S.drvStyle[kind - 8] == 1
+            val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
             var f = 1f
             if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
             val on = if (breathe) f >= 0.5f else !S.alertPhase.value
@@ -272,7 +275,7 @@ object AlertBridge {
             val uni = S.czone.intValue == 0
             val b1 = if (uni) S.col[0] else S.col[1]
             val b2 = if (uni) S.col[0] else S.col[2]
-            val z = S.alertZone[kind.coerceIn(0, 9)]
+            val z = zoneOf(kind)
             val c1 = if (z == 0 || z == 1) v else b1
             val c2 = if (z == 0 || z == 2) v else b2
             if (keptFx) {
@@ -316,7 +319,7 @@ object AlertBridge {
         override fun run() {
             if (!txOn || kind < 3) return
             if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
-            val breathe = kind >= 8 && S.drvStyle[kind - 8] == 1
+            val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
             var f = 1f
             if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
             val on = if (breathe) f >= 0.5f else !S.alertPhase.value
