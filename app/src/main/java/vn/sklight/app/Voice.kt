@@ -990,6 +990,7 @@ private val CMD_SECS = listOf(
         CmdGroup("Mở trang", listOf("mở trang đèn", "mở trang chào mừng", "mở trang dẫn đường", "mở cài đặt", "mở lời chào", "mở cài đặt giao diện")),
         CmdGroup("Màn chờ", listOf("mở màn hình chờ", "đóng màn hình chờ", "bật tự mở màn hình chờ", "màn hình chờ đồng hồ neon", "màn hình chờ nền đêm sao")),
         CmdGroup("Hỏi tính năng & cảnh báo", listOf("có những tính năng đèn gì hay", "có những tính năng an toàn nào", "bật cảnh báo mở cửa", "cảnh báo điểm mù là gì", "bật cảnh báo quá tốc độ", "tắt cảnh báo khoảng cách", "đang bật những cảnh báo nào"), false, "Cảnh báo có nhiều kiểu thì em hỏi lại kiểu mấy. Không cần bật Chuyên sâu."),
+        CmdGroup("Chỉnh sâu cảnh báo", listOf("chỉnh cảnh báo camera", "cảnh báo camera màu tím nháy khu vực 2", "báo rẽ trước 200 mét", "báo rẽ trong 5 giây", "tốc độ đèn báo rẽ 7", "ngưỡng quá tốc độ 100", "báo camera khi còn 250 mét", "cảnh báo khoảng cách mức quá gần màu đỏ", "cảnh báo khoảng cách kiểu thở", "cảnh báo biển cấm đang để thế nào"), false, "Nói “chỉnh cảnh báo …” để em hỏi lần lượt từng mục."),
         CmdGroup("Cảnh báo dẫn đường", listOf("tắt báo rẽ", "tắt báo quá tốc độ dẫn đường", "tắt báo camera", "tắt báo camera vượt đèn đỏ", "tắt báo biển cấm", "tắt hết cảnh báo"), false, "Đổi “tắt” thành “bật” để bật."),
         CmdGroup("Ban đêm", listOf("bật tự dịu đèn ban đêm", "độ sáng ban đêm 40")),
         CmdGroup("Khác", listOf("tắt nút nổi", "tắt lời chào", "bật lời chào xuống xe"))

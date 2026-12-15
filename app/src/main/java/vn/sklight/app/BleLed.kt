@@ -548,6 +548,7 @@ class BleLed(private val ctx: Context) {
             if (txt) { main.postDelayed({ Tx.onConnected() }, 800); return@post }
             // Nối lại để nạp phần mềm CAN: như app gốc, không gửi gói mở app / lệnh hỏi nào, để Iap bắt đầu trên kết nối "trần".
             if (rawNext) { rawNext = false; main.postDelayed({ Iap.begin() }, 800); return@post }
+            X.onConnect(g.device.address)
             // Gói mở app + độ sáng trước; các lệnh hỏi gửi sau 700 ms để câu trả lời không rơi vào khoảng "vừa gửi lệnh" bị bỏ qua.
             main.postDelayed({
                 val init = Protocol.init()

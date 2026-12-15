@@ -38,8 +38,8 @@ object Iap {
     @Volatile private var lastRx = 0L
     @Volatile private var chunks = 0
     /** Nạp nhanh như app gốc (13/12): mỗi khung hộp gửi -> báo nhận 1 byte FF, 20 ms sau mới gửi đoạn dữ liệu.
-     *  Chưa kiểm trên hộp thật. Tắt = cách cũ (chậm ~12 phút nhưng đã nạp thành công). Hỏng giữa chừng thì hộp vẫn ở bộ nạp: tắt rồi nạp lại. */
-    var fast by mutableStateOf(false)
+     *  Anh Sơn đã nạp thành công trên hộp thật nên để mặc định. Tắt = cách cũ (chậm ~12 phút). Hỏng giữa chừng thì hộp vẫn ở bộ nạp: chọn nạp kiểu cũ rồi nạp lại. */
+    var fast by mutableStateOf(true)
     @Volatile private var lastOff = -1
     @Volatile private var lastOffMs = 0L
     @Volatile private var skipped = 0
@@ -112,7 +112,7 @@ object Iap {
         status = "Đã gửi yêu cầu nâng cấp, chờ hộp trả lời…"
         val wp = S.ble.wProps
         add("Kênh ghi: thuộc tính 0x%02X, khi nạp ghi ".format(wp) + if (wp and 0x04 != 0) "không chờ xác nhận" else "có xác nhận")
-        add("Bắt đầu: $fileName (${f.size} byte), MTU ${S.ble.mtu}" + if (fast) ", nạp nhanh (thử)" else "")
+        add("Bắt đầu: $fileName (${f.size} byte), MTU ${S.ble.mtu}" + if (fast) ", nạp nhanh" else ", nạp kiểu cũ")
         sniffUntil = System.currentTimeMillis() + 30000
         // Đúng thứ tự app gốc LAMPFRGN 1.2.7 (IapUpgradeViewModel.startOtaByMcu, đối chiếu lại 09/12/2026 từ APK): hỏi 06, hỏi 07, rồi mới xin nâng cấp.
         // App gốc không có bước nào khác trước lệnh này: cùng dịch vụ AE30, ghi AE01, nghe AE02, cùng khung 2E D9.
@@ -177,7 +177,7 @@ object Iap {
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
                 add(status); busy = false; h.removeCallbacks(watch)
             }
-            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; h.removeCallbacks(watch) }
+            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth. App sẽ tự đặt lại loại xe như trước khi nạp."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); h.removeCallbacks(watch) }
             0xB0 -> CarLive.on(p)              // trả lời câu hỏi trạng thái xe (firmware MG5 v4)
             else -> add("Hộp: " + hex(d))
         }

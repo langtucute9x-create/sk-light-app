@@ -136,7 +136,40 @@ object X {
         for ((k, p) in carParts) cars.add(Triple(k shr 8, k and 0xFF, text(p)))
         carTick++
     }
-    fun onCarCur(series: Int, model: Int) { carCur = (series shl 8) or model; ver.intValue++ }
+    fun onCarCur(series: Int, model: Int) { carCur = (series shl 8) or model; ver.intValue++; keepCar() }
+
+    // ---- Giữ loại xe qua lần nạp CAN (nạp xong hộp về Volkswagen 01 01): nhớ theo MAC hộp, nối lại sau khi nạp thì tự đặt lại.
+    private var curMac = ""
+    private var restoreTries = 0
+    private fun carPrefs() = S.app.getSharedPreferences("carkeep", Context.MODE_PRIVATE)
+    /** Gọi khi nối xong hộp Pocket Link (không phải kết nối trần để nạp). Hỏi loại xe đang đặt để nhớ / đặt lại. */
+    fun onConnect(mac: String) {
+        curMac = mac.uppercase(); restoreTries = 0
+        h.postDelayed({ if (S.connected.value && !S.txt.value && !S.commonBox() && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 3000)
+    }
+    /** Hộp báo nạp CAN xong: lần nối sau đặt lại loại xe đã nhớ. */
+    fun onIapDone() {
+        val mac = curMac; if (mac.isEmpty() || !carPrefs().contains("car_$mac")) return
+        carPrefs().edit().putBoolean("pend_$mac", true).apply()
+    }
+    private fun keepCar() {
+        val mac = curMac; val cur = carCur; if (mac.isEmpty() || cur < 0 || Iap.busy) return
+        val p = carPrefs()
+        if (p.getBoolean("pend_$mac", false)) {
+            val keep = p.getInt("car_$mac", -1)
+            val name = p.getString("name_$mac", "") ?: ""
+            when {
+                keep < 0 -> p.edit().remove("pend_$mac").apply()
+                cur == keep -> { p.edit().remove("pend_$mac").apply(); if (restoreTries > 0) Notice.show(S.app, L.tr("Đã đặt lại loại xe sau khi nạp CAN") + if (name.isNotEmpty()) ": $name" else "") }
+                restoreTries < 2 -> { restoreTries++; setCar(keep shr 8, keep and 0xFF) }
+                else -> { p.edit().remove("pend_$mac").apply(); Notice.show(S.app, L.tr("Chưa đặt lại được loại xe. Vào Cài đặt nhà máy > Chọn loại xe để chọn.")) }
+            }
+            return
+        }
+        val e = p.edit().putInt("car_$mac", cur)
+        if (cars.isNotEmpty()) e.putString("name_$mac", carName(cur))
+        e.apply()
+    }
     fun readCars() {
         cars.clear(); carRaw.clear(); carParts.clear(); carLoading = true; carTick++
         S.ble.send(Protocol.frame(Protocol.T_READ, 0x8C, 0x00))
@@ -458,7 +491,7 @@ fun UpgradePage() {
     }
     Card {
         if (can) {
-            SwitchRow("Nạp nhanh", "Nạp nhanh hơn nhiều. Nếu lỗi giữa chừng thì tắt mục này rồi nạp lại (chậm hơn, khoảng 12 phút).", Iap.fast) { if (!Iap.busy) Iap.fast = it }
+            SwitchRow("Nạp kiểu cũ (chậm)", "Mặc định app nạp nhanh. Chỉ bật mục này khi nạp nhanh bị lỗi giữa chừng, rồi nạp lại (khoảng 12 phút).", !Iap.fast) { if (!Iap.busy) Iap.fast = !it }
             if (Iap.busy) OutlineBtn("Dừng", Modifier.fillMaxWidth()) { Iap.cancel() }
             else Chip("Bắt đầu nâng cấp", S.connected.value && Iap.hasFile() && upg, Modifier.fillMaxWidth(), 48.dp, 14) {
                 if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn."))

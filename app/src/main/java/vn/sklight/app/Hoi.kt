@@ -20,6 +20,7 @@ object Hoi {
     class Feat(
         val name: String, val keys: List<String>, val group: Int /* 0 theo xe, 1 dẫn đường, 2 khoảng cách, 3 cho vui */, val safe: Boolean,
         val about: String, val avail: () -> Boolean, val on: () -> Boolean?, val set: (Boolean) -> String?, val opt: Opt? = null,
+        val kinds: IntArray = IntArray(0) /* loại cảnh báo app (AlertBridge) để chỉnh màu / khu nháy: 3..7 dẫn đường, 8 quá gần, 9 gần */,
     )
 
     // ----- trợ giúp khối 05 (Chức năng xe) -----
@@ -36,8 +37,8 @@ object Hoi {
         Opt(ask, names, { S.blk?.getOrNull(idx)?.let { (it and mask) shr shift } }, { v -> S.setBlk(idx, mask, v shl shift) })
     private fun two(word: String) = listOf("$word 1", "$word 2")
 
-    private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, opt: Opt? = null) =
-        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); S.syncService(); null }, opt)
+    private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, opt: Opt? = null, kind: Int = -1) =
+        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); S.syncService(); null }, opt, if (kind >= 0) intArrayOf(kind) else IntArray(0))
 
     val FEATS: List<Feat> by lazy {
         listOf(
@@ -70,16 +71,16 @@ object Hoi {
             nav("cảnh báo rẽ dẫn đường", listOf("bao re", "bao queo", "canh bao re"), "sắp tới chỗ rẽ trên bản đồ thì đèn chạy về phía rẽ", S.warnOn,
                 Opt("Anh muốn để báo rẽ kiểu mấy, có kiểu 1, kiểu 2 và kiểu 3", listOf("kiểu 1", "kiểu 2", "kiểu 3"),
                     { when (S.turnFx.intValue) { 1 -> 0; 2 -> 1; else -> 2 } }, { v -> S.turnFx.intValue = listOf(1, 2, 0)[v]; S.saveSettings(); true })),
-            nav("cảnh báo quá tốc độ dẫn đường", listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do"), "vượt tốc độ giới hạn của đường thì đèn báo, tốc độ lấy theo GPS", S.speedWarn),
-            nav("báo camera vượt đèn đỏ", listOf("camera vuot den do", "camera den do", "vuot den do"), "sắp tới camera vượt đèn đỏ thì đèn báo", S.redCamWarn),
-            nav("báo camera phạt nguội", listOf("camera phat nguoi", "phat nguoi", "camera", "ca me ra"), "sắp tới camera phạt nguội, camera đo tốc độ thì đèn báo", S.camWarn),
-            nav("báo biển cấm", listOf("bien cam", "cam vuot"), "sắp tới biển cấm vượt thì đèn báo", S.banWarn),
-            nav("báo giới hạn tốc độ giảm", listOf("gioi han giam", "gioi han toc do giam"), "đường phía trước giảm tốc độ giới hạn thì đèn báo", S.limitChgWarn),
+            nav("cảnh báo quá tốc độ dẫn đường", listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do"), "vượt tốc độ giới hạn của đường thì đèn báo, tốc độ lấy theo GPS", S.speedWarn, kind = 3),
+            nav("báo camera vượt đèn đỏ", listOf("camera vuot den do", "camera den do", "vuot den do"), "sắp tới camera vượt đèn đỏ thì đèn báo", S.redCamWarn, kind = 5),
+            nav("báo camera phạt nguội", listOf("camera phat nguoi", "phat nguoi", "camera", "ca me ra"), "sắp tới camera phạt nguội, camera đo tốc độ thì đèn báo", S.camWarn, kind = 4),
+            nav("báo biển cấm", listOf("bien cam", "cam vuot"), "sắp tới biển cấm vượt thì đèn báo", S.banWarn, kind = 6),
+            nav("báo giới hạn tốc độ giảm", listOf("gioi han giam", "gioi han toc do giam"), "đường phía trước giảm tốc độ giới hạn thì đèn báo", S.limitChgWarn, kind = 7),
             Feat("cảnh báo khoảng cách", listOf("canh bao khoang cach", "bao khoang cach", "khoang cach", "sk driver"), 2, true,
                 "SK Driver đo khoảng cách xe phía trước bằng camera, gần quá thì đèn nháy", { true }, { S.drvOn.value },
                 { v -> S.drvOn.value = v; S.saveSettings(); DriverLink.changed(); null },
                 Opt("Anh muốn đèn cảnh báo khoảng cách nháy kiểu chớp hay kiểu thở", listOf("chớp", "thở"),
-                    { S.drvStyle[0] }, { v -> S.drvStyle[0] = v; S.drvStyle[1] = v; S.saveSettings(); true })),
+                    { S.drvStyle[0] }, { v -> S.drvStyle[0] = v; S.drvStyle[1] = v; S.saveSettings(); true }), intArrayOf(8, 9)),
         )
     }
 
@@ -193,6 +194,137 @@ object Hoi {
      * Gọi trước mọi xử lý khác của trợ lý. Trả về câu trả lời, hoặc null nếu câu này không phải việc của phần hội thoại.
      * Câu trả lời có hỏi lại thì đặt Voice.after = 1 để nghe tiếp.
      */
+
+    // ======================= CHỈNH SÂU (15/12/2026, anh Sơn chọn "Chỉnh sâu cảnh báo") =======================
+    // Màu / khu nháy của cảnh báo dẫn đường và khoảng cách; ngưỡng quá tốc độ theo xe; báo rẽ: tốc độ chạy, báo trước bao nhiêu mét, báo trong bao lâu;
+    // camera: báo khi còn bao nhiêu mét. Màu của cảnh báo theo xe do firmware hộp quyết định, app chưa đổi được.
+    private fun hasRaw(t: String, vararg w: String) = w.any { Regex("(^|\\s)" + Regex.escape(it) + "(\\s|$)").containsMatchIn(t) }
+    private fun rawOf(x: String) = x.lowercase().replace(Regex("[.,!?]"), " ").replace(Regex("\\s+"), " ").trim()
+    private val COLS = listOf(
+        listOf("xanh lá", "xanh lục", "lá cây") to 3, listOf("xanh dương", "xanh lam", "xanh biển", "xanh nước biển", "xanh da trời") to 4,
+        listOf("vàng") to 0, listOf("cam") to 1, listOf("đỏ") to 2, listOf("tím") to 5, listOf("trắng") to 6,
+    )
+    /** -1 không nói màu, -2 nói "xanh" chưa rõ, còn lại chỉ số trong AlertBridge.PAL. */
+    private fun colorIn(raw: String): Int {
+        // bỏ "đèn đỏ" (camera vượt đèn đỏ) cho khỏi hiểu thành màu đỏ; câu có chữ "màu" thì chỉ xét phần sau chữ đó
+        var t = rawOf(raw).replace(Regex("(vượt )?đèn đỏ"), " ")
+        if (hasRaw(t, "màu")) t = t.substringAfter("màu")
+        for ((ws, i) in COLS) if (hasRaw(t, *ws.toTypedArray())) return i
+        return if (hasRaw(t, "xanh")) -2 else -1
+    }
+    private fun zoneIn(f: String): Int = when {
+        Regex("(khu vuc|khu|vung) (so )?(1|mot)( |$)").containsMatchIn(f) || has(f, "tap lo") -> 1
+        Regex("(khu vuc|khu|vung) (so )?(2|hai)( |$)").containsMatchIn(f) || has(f, "gam chan", "duoi chan", "san xe") -> 2
+        has(f, "ca xe", "toan xe", "toan bo xe", "het xe") -> 0
+        else -> -1
+    }
+    private fun zoneName(z: Int) = when (z) { 1 -> "khu vực 1"; 2 -> "khu vực 2"; else -> "cả xe" }
+    private fun numBefore(f: String, unit: String): Int? = Regex("(\\d+) ?($unit)( |$)").find(f)?.groupValues?.get(1)?.toIntOrNull()
+    private fun levels(ft: Feat, f: String): IntArray =
+        if (ft.kinds.size < 2) ft.kinds else if (has(f, "qua gan", "rat gan", "muc qua gan")) intArrayOf(8) else if (has(f, "muc gan", "gan")) intArrayOf(9) else ft.kinds
+    private fun lvName(ks: IntArray) = if (ks.size == 1 && ks[0] == 8) " mức quá gần" else if (ks.size == 1 && ks[0] == 9) " mức gần" else ""
+
+    /** Áp mọi thông số nói trong câu cho [ft]. null = câu không có thông số nào. */
+    private fun tune(ft: Feat, raw: String, f: String): String? {
+        val out = ArrayList<String>()
+        val ks = levels(ft, f)
+        val col = colorIn(raw)
+        if (col != -1) {
+            if (ks.isEmpty()) out.add("Màu của ${ft.name} do hộp đèn tự chọn, app chưa đổi được ạ")
+            else if (col == -2) return ask("Anh muốn xanh lá hay xanh dương ạ?") { r2, g -> colorIn(r2).takeIf { it >= 0 }?.let { c -> for (k in ks) S.alertCol[k] = c; S.saveSettings(); done("Em đã đổi màu ${ft.name}${lvName(ks)} sang ${AlertBridge.PAL_NAMES[c].lowercase()} rồi") } }
+            else { for (k in ks) S.alertCol[k] = col; out.add("màu ${AlertBridge.PAL_NAMES[col].lowercase()}") }
+        }
+        val z = zoneIn(f)
+        if (z >= 0 && (has(f, "khu", "vung", "ca xe", "toan xe", "tap lo", "gam chan", "duoi chan", "nhay", "sang") )) {
+            if (ks.isEmpty()) out.add("Vùng nháy của ${ft.name} do hộp đèn tự chọn ạ") else { for (k in ks) S.alertZone[k] = z; out.add("nháy ${zoneName(z)}") }
+        }
+        when (ft.name) {
+            "cảnh báo quá tốc độ theo xe" -> (numBefore(f, "km|ki lo met|kilomet|km h|cay") ?: if (has(f, "nguong", "vuot", "tren", "qua")) Regex("\\d+").find(f)?.value?.toIntOrNull() else null)?.let { n ->
+                val v = ((n.coerceIn(30, 180) + 5) / 10) * 10
+                box()?.let { return done(it) }
+                out.add(if (S.setBlk(4, 0xFF, v)) "ngưỡng $v ki lô mét giờ" else "chưa ghi được ngưỡng vào hộp")
+            }
+            "cảnh báo rẽ dẫn đường" -> {
+                numBefore(f, "m|met")?.let { n -> S.alertDist.intValue = ((n.coerceIn(50, 300) + 25) / 50) * 50; out.add("báo trước ${S.alertDist.intValue} mét") }
+                if (has(f, "den khi re xong", "toi khi re xong", "cho den khi re", "re xong")) { S.alertMaxSec.intValue = 0; out.add("báo tới khi rẽ xong") }
+                else numBefore(f, "giay|s")?.let { n -> S.alertMaxSec.intValue = n.coerceIn(1, 20); out.add("báo trong ${S.alertMaxSec.intValue} giây") }
+                Regex("toc do[^0-9]{0,24}?(\\d+)").find(f)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
+                    val i = S.turnFx.intValue.coerceIn(0, 2); S.turnSpd[i] = n.coerceIn(1, 10); out.add("tốc độ đèn chạy ${S.turnSpd[i]}")
+                } ?: run {
+                    val i = S.turnFx.intValue.coerceIn(0, 2)
+                    if (has(f, "chay nhanh hon", "nhanh hon", "nhanh len")) { S.turnSpd[i] = (S.turnSpd[i] + 2).coerceAtMost(10); out.add("tốc độ đèn chạy ${S.turnSpd[i]}") }
+                    else if (has(f, "chay cham hon", "cham hon", "cham lai")) { S.turnSpd[i] = (S.turnSpd[i] - 2).coerceAtLeast(1); out.add("tốc độ đèn chạy ${S.turnSpd[i]}") }
+                }
+            }
+            "báo camera phạt nguội" -> numBefore(f, "m|met")?.let { n -> S.camDist.intValue = ((n.coerceIn(100, 300) + 25) / 50) * 50; out.add("báo khi còn ${S.camDist.intValue} mét") }
+            "cảnh báo khoảng cách" -> {
+                val st = if (has(f, "chop", "nhay chop")) 0 else if (has(f, "tho", "nhay tho")) 1 else -1
+                if (st >= 0) { for (k in ks) S.drvStyle[k - 8] = st; out.add("nháy kiểu ${if (st == 0) "chớp" else "thở"}") }
+            }
+        }
+        if (out.isEmpty()) return null
+        S.saveSettings()
+        val notes = out.filter { it.first().isUpperCase() }
+        val sets = out.filter { !it.first().isUpperCase() }
+        if (sets.isNotEmpty() && ft.on() == false && !has(f, "tat")) ft.set(true)
+        val said = (if (sets.isNotEmpty()) "Em đã để ${ft.name}${lvName(ks)} ${sets.joinToString(", ")}" else "") +
+            (if (notes.isNotEmpty()) (if (sets.isNotEmpty()) ". " else "") + notes.joinToString(". ") else "")
+        return said
+    }
+
+    /** Cài đặt hiện tại của [ft], đọc lên khi hỏi "đang để thế nào". */
+    private fun summary(ft: Feat): String {
+        val l = ArrayList<String>()
+        l.add(when (ft.on()) { true -> "đang bật"; false -> "đang tắt"; null -> "chưa đọc được từ hộp" })
+        ft.opt?.let { o -> o.cur()?.let { o.names.getOrNull(it) }?.let { l.add(it) } }
+        for (k in ft.kinds) {
+            val lv = if (ft.kinds.size > 1) (if (k == 8) "mức quá gần " else "mức gần ") else ""
+            l.add("${lv}màu ${AlertBridge.PAL_NAMES[S.alertCol[k].coerceIn(0, 6)].lowercase()}, nháy ${zoneName(S.alertZone[k])}" + (if (k >= 8) ", kiểu ${if (S.drvStyle[k - 8] == 1) "thở" else "chớp"}" else ""))
+        }
+        when (ft.name) {
+            "cảnh báo quá tốc độ theo xe" -> S.blk?.getOrNull(4)?.let { l.add("ngưỡng $it ki lô mét giờ") }
+            "cảnh báo rẽ dẫn đường" -> { l.add("báo trước ${S.alertDist.intValue} mét"); l.add(if (S.alertMaxSec.intValue == 0) "báo tới khi rẽ xong" else "báo trong ${S.alertMaxSec.intValue} giây"); l.add("tốc độ đèn chạy ${S.turnSpd[S.turnFx.intValue.coerceIn(0, 2)]}") }
+            "báo camera phạt nguội" -> l.add("báo khi còn ${S.camDist.intValue} mét")
+        }
+        return "${ft.name.replaceFirstChar { it.uppercase() }} ${l.joinToString(", ")}"
+    }
+
+    /** Những gì chỉnh được của [ft], để hỏi lại "anh muốn chỉnh gì". */
+    private fun menu(ft: Feat): List<String> {
+        val m = ArrayList<String>()
+        ft.opt?.let { m.add("kiểu") }
+        if (ft.kinds.isNotEmpty()) { m.add("màu"); m.add("khu nháy") }
+        when (ft.name) {
+            "cảnh báo quá tốc độ theo xe" -> m.add("ngưỡng tốc độ")
+            "cảnh báo rẽ dẫn đường" -> { m.add("báo trước bao nhiêu mét"); m.add("báo trong bao lâu"); m.add("tốc độ đèn chạy") }
+            "báo camera phạt nguội" -> m.add("báo khi còn bao nhiêu mét")
+        }
+        return m
+    }
+    private fun askTune(ft: Feat, lead: String): String {
+        val m = menu(ft)
+        if (m.isEmpty()) return done("$lead${ft.name.replaceFirstChar { it.uppercase() }} chỉ bật tắt được, không có gì để chỉnh thêm ạ")
+        return ask("$lead${summary(ft)}. Anh muốn chỉnh ${m.joinToString(", ")}?", tuneLoop(ft))
+    }
+    /** Lượt trả lời trong lúc đang chỉnh một cảnh báo: chỉnh xong hỏi "chỉnh gì nữa không", tới khi anh nói thôi / xong. */
+    private fun tuneLoop(ft: Feat): (String, String) -> String? = { r2, g ->
+        val o = ft.opt
+        fun sub(q: String, pre: String) = ask(q) { r3, g3 -> (tune(ft, r3, "$pre $g3"))?.let { ask("$it. Anh muốn chỉnh gì nữa không?", tuneLoop(ft)) } ?: if (stop(g3)) done("Dạ vâng") else null }
+        val r = if (stop(g) || has(g, "xong", "du roi", "het roi")) null else tune(ft, r2, g) ?: (if (o != null && has(g, "kieu", "che do", "muc", "chop", "tho", "1", "2", "3", "4", "mot", "hai", "ba", "bon")) optReply(ft, o, g) else null)
+        when {
+            r != null -> if (Voice.after == 1 && pending != null && r.endsWith("?")) r else ask("$r. Anh muốn chỉnh gì nữa không?", tuneLoop(ft))
+            stop(g) || has(g, "xong", "du roi", "het roi") -> done("Dạ vâng")
+            has(g, "mau") -> sub("Anh muốn màu gì: vàng, cam, đỏ, xanh lá, xanh dương, tím hay trắng?", "")
+            has(g, "khu", "vung", "cho nhay", "nhay o dau") -> sub("Anh muốn nháy khu vực 1, khu vực 2 hay cả xe?", "khu")
+            has(g, "nguong", "toc do bao") && ft.name == "cảnh báo quá tốc độ theo xe" -> sub("Anh muốn báo khi vượt bao nhiêu ki lô mét giờ?", "nguong")
+            has(g, "bao truoc", "bao nhieu met", "met") -> sub("Anh muốn báo trước bao nhiêu mét?", "")
+            has(g, "bao lau", "giay", "thoi gian") -> sub("Anh muốn báo trong bao nhiêu giây, hay tới khi rẽ xong?", "")
+            has(g, "toc do") && ft.name == "cảnh báo rẽ dẫn đường" -> sub("Anh muốn tốc độ đèn chạy mấy, từ 1 đến 10?", "toc do")
+            has(g, "kieu") && o != null -> ask(o.ask + "?") { _, g3 -> optReply(ft, o, g3)?.let { ask("$it. Anh muốn chỉnh gì nữa không?", tuneLoop(ft)) } ?: if (stop(g3)) done("Dạ vâng") else null }
+            else -> null
+        }
+    }
+
     fun handle(list: List<String>): Pair<String, String>? {
         val p = pending
         if (p != null) {
@@ -260,8 +392,23 @@ object Hoi {
             }
         }
 
-        // ----- bật / tắt / chỉnh kiểu -----
+        // ----- chỉnh sâu: màu, khu nháy, ngưỡng, mét, giây… -----
         val speedAmb = has(f, "qua toc do", "vuot toc do") && fs.none { it.name.startsWith("cảnh báo quá tốc độ") }
+        val target: Feat? = if (fs.size == 1) fs[0] else if (fs.isEmpty() && speedAmb) {
+            // ngưỡng chỉ có ở quá tốc độ theo xe; màu / khu nháy chỉ có ở quá tốc độ dẫn đường
+            if (Regex("\\d").containsMatchIn(f) && has(f, "nguong", "vuot", "tren", "km")) FEATS.first { it.name == "cảnh báo quá tốc độ theo xe" }
+            else if (colorIn(raw) != -1 || zoneIn(f) >= 0) FEATS.first { it.name == "cảnh báo quá tốc độ dẫn đường" } else null
+        } else null
+        if (target != null) {
+            if (askW && has(f, "dang", "the nao", "ra sao", "mau gi", "cai dat")) return done(summary(target) + "ạ")
+            if (!offW) tune(target, raw, f)?.let { return if (pending != null && Voice.after == 1) it else done(it) }
+            if (!onW && !offW && has(f, "chinh", "cai dat", "tuy chinh", "thay doi", "sua")) return askTune(target, "")
+        }
+
+        if (fs.isEmpty() && !speedAmb && has(f, "canh bao") && has(f, "chinh", "cai dat", "tuy chinh") && !onW && !offW)
+            return ask("Anh muốn chỉnh cảnh báo nào ạ?") { _, g -> findFeats(g).singleOrNull()?.let { askTune(it, "") } ?: if (stop(g)) done("Dạ vâng") else null }
+
+        // ----- bật / tắt / chỉnh kiểu -----
         if (!onW && !offW && !has(f, "kieu", "che do", "muc", "chinh", "doi", "de")) return null
         if (speedAmb && (onW || offW)) {
             val v = !offW
