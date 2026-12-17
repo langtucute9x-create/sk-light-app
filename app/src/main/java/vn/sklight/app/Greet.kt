@@ -28,8 +28,9 @@ object Greet {
     private var doneThisSession = false
     private var openDone = false
     private var pendingConnect = false
+    private var bootPending = false
     /** 1.4.205: đang phát lời chào (hoặc lời chào mở máy đang chờ phát) thì báo thời tiết phải chờ. */
-    fun playing(): Boolean = pendingConnect || try { mp?.isPlaying == true } catch (_: Exception) { false }
+    fun playing(): Boolean = pendingConnect || bootPending || try { mp?.isPlaying == true } catch (_: Exception) { false }
     private var lastDown = 0L
 
     private fun sp(c: Context) = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
@@ -90,6 +91,20 @@ object Greet {
         h.postDelayed({ play(c, 1, false) }, 800)
     }
 
+    /** 1.4.235: box mất nguồn khi tắt máy, nổ máy mới khởi động lại. Trước đây lời chào "Lên xe" chỉ phát khi giao diện app mở,
+     *  mà lúc box khởi động app thường chỉ chạy nền (chưa bật "Tự mở app" hoặc thiếu quyền Hiện trên ứng dụng khác) nên không chào.
+     *  Giờ máy khởi động xong là phát luôn, không cần mở giao diện. Chờ 8 giây cho loa/âm ly của box sẵn sàng. Mở app sau đó không chào lại. */
+    fun onBoot(c: Context, done: () -> Unit) {
+        if (openDone || !enabled(c) || !openOn(c) || !S.isCar.value) { done(); return }
+        openDone = true; bootPending = true
+        h.postDelayed({
+            bootPending = false; play(c, 1, false)
+            // phát bằng giọng máy (không có MediaPlayer báo xong): lời chào "Mở máy" đang chờ thì phát sau 4 giây
+            if (mp == null && pendingConnect) { pendingConnect = false; h.postDelayed({ if (S.connected.value) play(c, 0, true) }, 4000) }
+        }, 8000)
+        h.postDelayed({ done() }, 25000)          // giữ app sống đủ lâu để phát xong (nếu không bật tự kết nối thì không có dịch vụ nền giữ app)
+    }
+
     /** Ngắt kết nối hộp (bấm ngắt hoặc hộp mất điện) sau khi đã nối: phát "Xuống xe" nếu bật; lần nối lại sau đó chào "Mở máy" lại. Trả về true nếu đã phát. */
     fun onLost(c: Context): Boolean {
         if (!doneThisSession) return false
@@ -106,7 +121,7 @@ object Greet {
     fun onConnected(c: Context) {
         if (doneThisSession || !enabled(c)) return
         doneThisSession = true
-        h.postDelayed({ if (!S.connected.value) return@postDelayed; if (mp?.isPlaying == true) pendingConnect = true else play(c, 0, true) }, 1500)
+        h.postDelayed({ if (!S.connected.value) return@postDelayed; if (mp?.isPlaying == true || bootPending) pendingConnect = true else play(c, 0, true) }, 1500)
     }
 
     /** Đèn chào: nháy độ sáng 2 lần rồi trả về mức đang để (dùng lại lệnh độ sáng đã có, không gửi lệnh mới). */
@@ -165,7 +180,8 @@ fun GreetPage() {
         }
     }
     Card {
-        PowerRow("Lời chào lên xe (khi mở app)", Greet.openOn(ctx)) { Greet.setOpenOn(ctx, it) }
+        PowerRow("Lời chào lên xe (khi box khởi động / khi mở app)", Greet.openOn(ctx)) { Greet.setOpenOn(ctx, it) }
+        if (S.isCar.value) { Spacer(Modifier.height(4.dp)); T("Box khởi động xong là chào, không cần mở app. Không nghe thấy: vào cài đặt box cho SK Light tự khởi động (Autostart) và không tối ưu pin.", 11) }
         Spacer(Modifier.height(10.dp))
         fileCard(1)
     }
