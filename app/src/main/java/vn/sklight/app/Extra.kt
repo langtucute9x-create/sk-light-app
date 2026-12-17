@@ -166,6 +166,13 @@ object X {
             }
             return
         }
+        // hộp tự quên loại xe (về mặc định Volkswagen 01 01) khi không nạp CAN: đặt lại loại xe đã nhớ, không ghi đè bằng giá trị mặc định
+        val keep0 = p.getInt("car_$mac", -1)
+        if (keep0 >= 0 && keep0 != cur && cur == 0x0101) {
+            if (restoreTries < 2) { restoreTries++; setCar(keep0 shr 8, keep0 and 0xFF)
+                Notice.show(S.app, L.tr("Hộp quên loại xe, đã đặt lại") + ": " + (p.getString("name_$mac", "") ?: "")); return }
+            return
+        }
         val e = p.edit().putInt("car_$mac", cur)
         if (cars.isNotEmpty()) e.putString("name_$mac", carName(cur))
         e.apply()
@@ -185,6 +192,7 @@ object X {
     /** Đặt loại xe: 0F | hãng | dòng (mã lấy nguyên từ danh sách hộp gửi về). Sau đó hỏi lại hộp. */
     fun setCar(series: Int, model: Int) {
         S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x0F, series, model))
+        if (curMac.isNotEmpty()) carPrefs().edit().putInt("car_$curMac", (series shl 8) or model).apply()   // chọn tay hoặc đặt lại: nhớ ngay
         carCur = -1; ver.intValue++
         h.postDelayed({ S.ble.send(Protocol.query(0x0F)) }, 700)
     }
