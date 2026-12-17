@@ -108,6 +108,8 @@ object Iap {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
+        S.ble.rawHold = false
+        if (!S.dev.value) fast = true      // công tắc nạp kiểu cũ chỉ hiện ở chế độ nghiên cứu
         busy = true; progress.intValue = 0; chunks = 0; skipped = 0; lastOff = -1; lastRx = System.currentTimeMillis(); startMs = lastRx
         status = "Đã gửi yêu cầu nâng cấp, chờ hộp trả lời…"
         val wp = S.ble.wProps

@@ -183,6 +183,9 @@ class BleLed(private val ctx: Context) {
 
     /** Nối lại để nạp phần mềm CAN (app gốc LAMP&FRGN IapUpgradeViewModel.connectByMcu: ngắt, chờ 0,5 giây, nối lại, không bắt tay). */
     @Volatile var rawNext = false
+    /** Từ lúc ngắt để nạp CAN tới khi Iap.begin: không cho lệnh nào khác (hỏi trạng thái xe ngầm, hỏi chế độ…) đi xuống hộp,
+     *  để hộp nối lại "trần" như app gốc (hộp xóa hộp phụ, dồn sức cho việc nạp). */
+    @Volatile var rawHold = false
     /** Thuộc tính kênh ghi AE01 (bit 0x04 ghi không xác nhận, 0x08 ghi có xác nhận). */
     val wProps: Int get() = wch?.properties ?: 0
     /** Kiểu ghi khi nạp: như app gốc (RxAndroidBle dùng kiểu mặc định Android của kênh): kênh có "ghi không xác nhận" thì dùng, không thì ghi có xác nhận. */
@@ -190,7 +193,8 @@ class BleLed(private val ctx: Context) {
         if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
     fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false
-        rawNext = true
+        rawNext = true; rawHold = true; q.clear(); retryItem = null
+        main.postDelayed({ rawHold = false }, 25000)
         Group.stop(); closeGatt(); S.connected.value = false; S.conn.value = "Nối lại để nạp…"
         main.postDelayed({ connect(m) }, 500)
         return true
@@ -809,7 +813,7 @@ class BleLed(private val ctx: Context) {
         // hộp giao thức chữ: khung 2E của Pocket Link không được đi xuống hộp
         if (txt && (data.isEmpty() || data[0] != 0x3C.toByte())) return
         // đang nạp phần mềm CAN: chỉ cho khung nâng cấp (D9) đi, mọi lệnh khác bỏ để không chen vào
-        if (Iap.busy && !(data.size > 1 && (data[1].toInt() and 0xFF) == 0xD9)) return
+        if ((Iap.busy || rawHold) && !(data.size > 1 && (data[1].toInt() and 0xFF) == 0xD9)) return
         Group.mirror(data)                       // nhóm đồng bộ: chép lệnh sang các hộp kèm
         if (isSet) lastSetMs = System.currentTimeMillis()
         if (data.size > 3 && (data[1].toInt() and 0xFF) == Protocol.T_WRITE) { val sb = data[3].toInt() and 0xFF; if (sb == 0x01 || sb == 0x02 || sb == 0x07) ownFxMs = System.currentTimeMillis() }
