@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = "1.4.239"
+    const val VER = "1.4.240"
     private var inited = false
     lateinit var app: Context
     lateinit var ble: BleLed
@@ -583,7 +583,16 @@ object S {
         for ((i, mask, value) in cac) b[i] = (b[i] and mask.inv()) or (value and mask)
         blk = b; blkVer.intValue++
         ble.send(Protocol.block05(b), 10, true)
+        // hộp chỉ nhận ghi khi xe đang bật ACC; xe tắt máy thì bỏ qua và báo lại giá trị cũ (công tắc tự nhảy về). Đọc lại và báo cho người dùng biết.
+        blkChk = cac; main.removeCallbacks(blkCheck)
+        main.postDelayed({ ble.send(Protocol.query(0x05)); main.postDelayed(blkCheck, 900) }, 1000)
         return true
+    }
+    private var blkChk: List<Triple<Int, Int, Int>> = emptyList()
+    private val blkCheck: Runnable = Runnable {
+        val cur = blk ?: return@Runnable
+        if (blkChk.any { (i, m, v) -> (cur[i] and m) != (v and m) })
+            Notice.show(app, L.tr("Hộp chưa nhận cài đặt này (thường do xe đang tắt máy). Bật ACC hoặc nổ máy rồi thử lại."))
     }
 
     private fun send08() {
