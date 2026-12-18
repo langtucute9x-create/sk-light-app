@@ -65,4 +65,24 @@ class TouchTest {
         assertEquals(3, nals[0].size)
         assertEquals(0x68, nals[1][0].toInt())
     }
+
+    @Test fun splitAnnexBLastNalRunsToEnd() {
+        val nals = splitAnnexB(byteArrayOf(0, 0, 1, 0x65, 9, 8, 7))
+        assertEquals(1, nals.size)
+        assertEquals(listOf<Byte>(0x65, 9, 8, 7), nals[0].toList())
+    }
+
+    @Test fun splitAnnexBNoStartCodeIsEmpty() {
+        assertEquals(0, splitAnnexB(byteArrayOf(1, 2, 3, 4, 5)).size)
+    }
+
+    @Test fun splitAnnexBEmptyInput() {
+        assertEquals(0, splitAnnexB(ByteArray(0)).size)
+    }
+
+    @Test fun splitAnnexBExtraLeadingZeroByte() {
+        val nals = splitAnnexB(byteArrayOf(0, 0, 0, 0, 1, 0x67, 5))
+        assertEquals(1, nals.size)
+        assertEquals(listOf<Byte>(0x67, 5), nals[0].toList())
+    }
 }

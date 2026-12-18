@@ -75,10 +75,25 @@ class CarPresentation(ctx: Context, display: Display, private val cfg: VideoCfg)
         super.onStop()
     }
 
+    /** Presentation dung mot lan: DESTROYED khong quay lai duoc. */
+    private fun destroy() {
+        // INITIALIZED -> DESTROYED nem IllegalStateException (dismiss truoc show, hoac he thong cancel khi display bi go).
+        if (registry.currentState != Lifecycle.State.INITIALIZED &&
+            registry.currentState != Lifecycle.State.DESTROYED) {
+            registry.currentState = Lifecycle.State.DESTROYED
+        }
+        vmStore.clear()
+    }
+
     override fun dismiss() {
         super.dismiss()
-        registry.currentState = Lifecycle.State.DESTROYED
-        vmStore.clear()
+        destroy()
+    }
+
+    /** Display bi go thi he thong goi cancel() (khong qua dismiss()), nen cung can dung guard. */
+    override fun cancel() {
+        super.cancel()
+        destroy()
     }
 }
 
