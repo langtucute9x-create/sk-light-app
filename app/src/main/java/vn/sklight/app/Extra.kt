@@ -55,7 +55,7 @@ object X {
     private val dirBit = intArrayOf(5, 4, 0, 1, 2, 3)    // đoạn -> bit, cùng thứ tự khối 08
 
     /** Kết nối mới (có thể là hộp khác): bỏ những gì đọc từ hộp trước. */
-    fun clear() { rfModel = ""; canModel = ""; pairRaw = -1; p09 = null; sup = null; fwFeat = 0; cars.clear(); carRaw.clear(); carParts.clear(); carCur = -1; diag.clear(); diagRaw.clear(); diagParts.clear(); diagLines.clear(); doorProbe = ""; resetState = 0; ver.intValue++ }
+    fun clear() { rfModel = ""; canModel = ""; pairRaw = -1; p09 = null; sup = null; fwFeat = 0; cars.clear(); carRaw.clear(); carParts.clear(); carTotal.clear(); carCur = -1; diag.clear(); diagRaw.clear(); diagParts.clear(); diagLines.clear(); doorProbe = ""; resetState = 0; ver.intValue++ }
     // Trả lời ghép nối hộp phụ (giải mã app SK Ambient Light 30/11/2026): C8 = đang ghép, 49..4F = vừa ghép xong hộp phụ (giá trị − 0x48),
     // 08 = ghép xong / về chờ, 88 = ghép thất bại. Hộp tự gửi lên trong lúc ghép; app gốc KHÔNG hỏi lại khối 03 trong lúc chờ.
     val pairOk = mutableStateListOf<Int>()
@@ -131,7 +131,9 @@ object X {
         if (carRaw.size < 400) carRaw.add(hex(d))
         val series = d[3].toInt() and 0xFF; val model = d[4].toInt() and 0xFF
         val fr = d[5].toInt() and 0x0F; val len = d[6].toInt() and 0xFF
-        carParts.getOrPut((series shl 8) or model) { java.util.TreeMap() }[fr] = slice(d, 7, len)
+        val ck = (series shl 8) or model
+        carTotal[ck] = (d[5].toInt() and 0xFF) shr 4
+        carParts.getOrPut(ck) { java.util.TreeMap() }[fr] = slice(d, 7, len)
         cars.clear()
         for ((k, p) in carParts) cars.add(Triple(k shr 8, k and 0xFF, text(p)))
         carTick++
@@ -152,7 +154,7 @@ object X {
     /** Hộp báo nạp CAN xong: lần nối sau đặt lại loại xe đã nhớ. */
     fun onIapDone() {
         val mac = curMac; if (mac.isEmpty() || !carPrefs().contains("car_$mac")) return
-        carPrefs().edit().putBoolean("pend_$mac", true).remove("cl_$mac").apply()
+        carPrefs().edit().putBoolean("pend_$mac", true).remove("cl2_$mac").apply()
     }
     private fun keepCar() {
         val mac = curMac; val cur = carCur; if (mac.isEmpty() || cur < 0 || Iap.busy) return
@@ -182,16 +184,24 @@ object X {
     // Điện thoại hay rơi khung khi hộp gửi dồn 130 khung trong ~7 giây (mỗi lần rơi một chỗ khác nhau): đọc nhiều lần, GỘP khung, tới khi một lần đọc không thêm gì.
     private var carRound = 0
     private var carBase = 0
+    private var carStall = 0
+    private val carTotal = java.util.HashMap<Int, Int>()      // mục -> tổng số khung của tên (nửa cao byte 5)
+    private fun carFrames() = carParts.values.sumOf { it.size }
+    /** Mục nào đã nhận nhưng thiếu khung (tên bị cụt). */
+    private fun carIncomplete() = carParts.any { (k, v) -> v.size < (carTotal[k] ?: 1) }
     private val carCheck: Runnable = Runnable {
-        if (cars.size > carBase && carRound < 5 && S.connected.value && !Iap.busy) {
-            carRound++; carBase = cars.size; carLoading = true; carTick++
+        val n = carFrames()
+        if (n > carBase) carStall = 0 else carStall++
+        val more = (n > carBase || (carIncomplete() && carStall < 2)) && carRound < 8
+        if (more && S.connected.value && !Iap.busy) {
+            carRound++; carBase = n; carLoading = true; carTick++
             S.ble.send(Protocol.frame(Protocol.T_READ, 0x8C, 0x00))
             carWatch(3000)
         } else { carLoading = false; carTick++; saveCarList() }
     }
     private fun carWatch(ms: Long) { h.removeCallbacks(carCheck); h.postDelayed(carCheck, ms) }
     fun readCars() {
-        carRaw.clear(); carLoading = true; carTick++; carRound = 0; carBase = cars.size
+        carRaw.clear(); carLoading = true; carTick++; carRound = 0; carStall = 0; carBase = carFrames()
         S.ble.send(Protocol.frame(Protocol.T_READ, 0x8C, 0x00))
         S.ble.send(Protocol.query(0x0F))
         carWatch(3000)
@@ -200,18 +210,19 @@ object X {
     private fun saveCarList() {
         val mac = curMac; if (mac.isEmpty() || carParts.isEmpty()) return
         val sb = StringBuilder()
-        for ((k, fr) in carParts) for ((f, b) in fr) sb.append(k).append(',').append(f).append(',').append(b.joinToString("") { "%02X".format(it) }).append(';')
-        carPrefs().edit().putString("cl_$mac", sb.toString()).apply()
+        for ((k, fr) in carParts) for ((f, b) in fr) sb.append(k).append(',').append(f).append(',').append(b.joinToString("") { "%02X".format(it) }).append(',').append(carTotal[k] ?: 1).append(';')
+        carPrefs().edit().putString("cl2_$mac", sb.toString()).apply()
     }
     private fun loadCarList(mac: String) {
         if (carParts.isNotEmpty()) return
-        val t = carPrefs().getString("cl_$mac", null) ?: return
+        val t = carPrefs().getString("cl2_$mac", null) ?: return
         try {
             for (e in t.split(';')) {
                 if (e.isEmpty()) continue
                 val a = e.split(','); val h2 = a[2]
                 val b = ByteArray(h2.length / 2) { i -> h2.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
                 carParts.getOrPut(a[0].toInt()) { java.util.TreeMap() }[a[1].toInt()] = b
+                if (a.size > 3) carTotal[a[0].toInt()] = a[3].toInt()
             }
             cars.clear(); for ((k, p) in carParts) cars.add(Triple(k shr 8, k and 0xFF, text(p)))
             carTick++
