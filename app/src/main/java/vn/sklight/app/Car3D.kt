@@ -111,28 +111,47 @@ class Car3D(ctx: Context) {
         }
     }
 
-    /** Ánh sáng phòng chụp tự vẽ (không cần tệp môi trường): trần sáng, hai dải đèn ngang, sàn tối, để sơn xe có phản chiếu. */
+    /**
+     * Ánh sáng phòng chụp tự vẽ (không cần tệp môi trường): trần sáng, hai dải đèn ngang, sàn tối, để sơn xe có phản chiếu.
+     * 1.4.242: trên máy yếu (Android box) thân xe hiện thành nhiễu màu. Bản trước dùng ảnh RGBA16F rồi nhờ máy tự tạo các mức thu nhỏ (generateMipmaps);
+     * chip đồ hoạ đời thấp không tạo được mức thu nhỏ cho định dạng đó nên các mức ấy là rác, mà sơn xe lại đọc đúng các mức ấy.
+     * Giờ tự tính mọi mức trên CPU và dùng định dạng R11F_G11F_B10F (định dạng Filament vẫn dùng cho ánh sáng môi trường, mọi máy OpenGL ES 3.0 đều đọc được).
+     */
+    // Nạp từng mức bằng hàm nạp cả 6 mặt một lần: hàm nạp từng mặt (setImage có vùng) của Filament 1.56 tính sai kích thước từ mức 1 trở đi và làm thoát app (gặp trên điện thoại 19/12).
     private fun studioLight(): IndirectLight {
-        val n = 64
-        val tex = Texture.Builder().width(n).height(n).levels(7).sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.RGBA16F).build(engine)
-        for (face in 0 until 6) {
-            val b = ByteBuffer.allocateDirect(n * n * 16).order(ByteOrder.nativeOrder()); val fb = b.asFloatBuffer()
-            for (j in 0 until n) for (i in 0 until n) {
-                val u = (i + 0.5f) / n * 2 - 1; val v = (j + 0.5f) / n * 2 - 1
-                val (x, y, z) = when (face) {
-                    0 -> Triple(1f, -v, -u); 1 -> Triple(-1f, -v, u); 2 -> Triple(u, 1f, v)
-                    3 -> Triple(u, -1f, -v); 4 -> Triple(u, -v, 1f); else -> Triple(-u, -v, -1f)
+        val n0 = 64; val levels = 7
+        val tex = Texture.Builder().width(n0).height(n0).levels(levels).sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.R11F_G11F_B10F).build(engine)
+        // mức 0 của 6 mặt: tính theo hướng nhìn
+        var cur = Array(6) { face ->
+            FloatArray(n0 * n0).also { a ->
+                for (j in 0 until n0) for (i in 0 until n0) {
+                    val u = (i + 0.5f) / n0 * 2 - 1; val v = (j + 0.5f) / n0 * 2 - 1
+                    val (x, y, z) = when (face) {
+                        0 -> Triple(1f, -v, -u); 1 -> Triple(-1f, -v, u); 2 -> Triple(u, 1f, v)
+                        3 -> Triple(u, -1f, -v); 4 -> Triple(u, -v, 1f); else -> Triple(-u, -v, -1f)
+                    }
+                    val l = sqrt(x * x + y * y + z * z); val dy = y / l; val dx = x / l
+                    var c = 0.10f + 0.25f * (dy + 1f) * 0.5f
+                    if (dy > 0.80f) c = 7f                                              // trần đèn
+                    else if (dy in 0.18f..0.36f && (dx > 0.35f || dx < -0.35f)) c = 3.2f  // hai dải đèn bên
+                    else if (dy < -0.15f) c = 0.03f
+                    a[j * n0 + i] = c
                 }
-                val l = sqrt(x * x + y * y + z * z); val dy = y / l; val dx = x / l
-                var c = 0.10f + 0.25f * (dy + 1f) * 0.5f
-                if (dy > 0.80f) c = 7f                                              // trần đèn
-                else if (dy in 0.18f..0.36f && (dx > 0.35f || dx < -0.35f)) c = 3.2f  // hai dải đèn bên
-                else if (dy < -0.15f) c = 0.03f
-                fb.put(c * 0.95f); fb.put(c); fb.put(c * 1.08f); fb.put(1f)
             }
-            tex.setImage(engine, 0, 0, 0, face, n, n, 1, Texture.PixelBufferDescriptor(b, Texture.Format.RGBA, Texture.Type.FLOAT))
         }
-        tex.generateMipmaps(engine)
+        var n = n0
+        for (lv in 0 until levels) {
+            val faceBytes = n * n * 12
+            val b = ByteBuffer.allocateDirect(faceBytes * 6).order(ByteOrder.nativeOrder()); val fb = b.asFloatBuffer()
+            for (face in 0 until 6) for (k in 0 until n * n) { val c = cur[face][k]; fb.put(c * 0.95f); fb.put(c); fb.put(c * 1.08f) }
+            tex.setImage(engine, lv, Texture.PixelBufferDescriptor(b, Texture.Format.RGB, Texture.Type.FLOAT), IntArray(6) { it * faceBytes })
+            if (n == 1) break
+            // mức kế: trung bình 2 x 2 của mức trước
+            val h = n / 2; val m = n
+            cur = Array(6) { face -> val src = cur[face]; FloatArray(h * h) { q -> val jj = q / h; val ii = q % h
+                (src[2 * jj * m + 2 * ii] + src[2 * jj * m + 2 * ii + 1] + src[(2 * jj + 1) * m + 2 * ii] + src[(2 * jj + 1) * m + 2 * ii + 1]) * 0.25f } }
+            n = h
+        }
         return IndirectLight.Builder().reflections(tex).irradiance(1, floatArrayOf(0.55f, 0.6f, 0.7f)).intensity(26000f).build(engine)
     }
 
