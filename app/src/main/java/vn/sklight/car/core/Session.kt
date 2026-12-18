@@ -28,11 +28,13 @@ class Session(
      * @param onVideoConfig (idKênhHình, danh sách cấu hình hình xe báo) — gọi sau khám phá, trước khi mở kênh.
      * @param onTouchChannel (idKênhChạm, rộngMànCảmỨng, caoMànCảmỨng).
      * @param onError (bước kẹt, lý do tiếng Việt).
+     * @param onHeadUnit (hãng, kiểu đầu xe từ khám phá) — gọi ngay trước [onVideoConfig], để tra head_units.json.
      */
     fun run(
         onVideoConfig: (Int, List<VideoConfig>) -> Unit,
         onTouchChannel: (Int, Int, Int) -> Unit,
         onError: (Step, String) -> Unit,
+        onHeadUnit: (make: String, model: String) -> Unit = { _, _ -> },
     ): Step {
         val reader = Thread({
             try {
@@ -76,6 +78,7 @@ class Session(
             } ?: throw Fail("xe không có kênh hình")
             val input = d.channelsList.firstOrNull { it.hasInputChannel() } ?: throw Fail("xe không có kênh chạm")
             val ts = input.inputChannel.touchScreenConfig
+            onHeadUnit(d.headunitManufacturer, d.headunitModel)
             onVideoConfig(video.channelId, video.avChannel.videoConfigsList)
             onTouchChannel(input.channelId, ts.width, ts.height)
 
@@ -114,6 +117,18 @@ class Session(
     /** Gửi thông điệp [msgId] (2 byte đầu payload) + [body] trên [channel]; tự mã hoá. [flags] mặc định SINGLE. */
     fun send(channel: Int, msgId: Int, body: ByteArray, flags: Int = Frame.FLAG_SINGLE) =
         send(channel, flags, msgId, body)
+
+    /**
+     * Nhu [send] nhung chia mang lon (vd IDR > 65535 byte) thanh nhieu manh FIRST/MIDDLE/LAST, moi manh ma hoa rieng.
+     * Cung chi goi tu luong vong lap.
+     */
+    fun sendFragmented(channel: Int, msgId: Int, body: ByteArray, flags: Int = 0) {
+        val plain = byteArrayOf((msgId shr 8).toByte(), msgId.toByte()) + body
+        val base = if (encrypted) flags or Frame.FLAG_ENCRYPTED else flags
+        for (w in buildFragments(channel, base, plain, MAX_FRAGMENT, if (encrypted) tls::wrap else { b -> b })) {
+            transport.write(w)
+        }
+    }
 
     private fun begin() { deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(stepTimeoutMs) }
 
@@ -168,7 +183,5 @@ class Session(
         const val MSG_DISCOVERY_RESPONSE = 6
         const val MSG_CHANNEL_OPEN_REQUEST = 7
         const val MSG_CHANNEL_OPEN_RESPONSE = 8
-        const val MSG_PING_REQUEST = 0x0B
-        const val MSG_PING_RESPONSE = 0x0C
     }
 }

@@ -1,0 +1,331 @@
+package vn.sklight.car.car
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.hardware.usb.UsbAccessory
+import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import vn.sklight.car.core.*
+import vn.sklight.car.proto.InputEventIndication
+import vn.sklight.car.proto.PingRequest
+import vn.sklight.car.proto.PingResponse
+import vn.sklight.car.proto.TouchAction
+
+/**
+ * Dich vu nen truoc dieu phoi mot phien chieu: Session + VideoSink + CarPresentation + vong chay + wake lock.
+ * Chi Android; kiem o Task 9. Khong dung MediaProjection (man hinh ao tao bang DisplayManager).
+ *
+ * Luong: moi phien co MOT luong "car-session"; moi loi goi Session.nextFrame/send/unwrapFrame deu tu luong do.
+ * Dung phien tu luong khac (rut cap, phien moi) chi dat co + dong transport; luong phien tu don dep trong [Run.teardown].
+ */
+class CarService : Service() {
+    private val lock = Any()
+    private var current: Run? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    private val detachReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            SessionLog.step("rut cap USB")
+            synchronized(lock) { current }?.requestStop("rut cap USB")
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val f = IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(detachReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(detachReceiver, f)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startInForeground()
+        val acc: UsbAccessory? = intent?.let {
+            if (Build.VERSION.SDK_INT >= 33) it.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+            else @Suppress("DEPRECATION") it.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
+        }
+        if (acc == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        synchronized(lock) {
+            val old = current
+            old?.requestStop("phien moi thay the")
+            val run = Run(acc, old)
+            current = run
+            run.thread.start()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(detachReceiver) }
+        synchronized(lock) { current }?.requestStop("dich vu dung")
+        super.onDestroy()
+    }
+
+    private fun startInForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Chiếu màn hình lên xe", NotificationManager.IMPORTANCE_LOW)
+        )
+        val n = Notification.Builder(this, CHANNEL)
+            .setContentTitle("SK CarPlay")
+            .setContentText("Đang kết nối với xe")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else startForeground(NOTIF_ID, n)
+    }
+
+    private fun loadRules(): HeadUnitRules = try {
+        HeadUnitRules.parse(assets.open("head_units.json").bufferedReader().use { it.readText() })
+    } catch (e: Throwable) {
+        SessionLog.step("khong doc duoc head_units.json (${e.message}); dung luat rong")
+        HeadUnitRules(emptyList())
+    }
+
+    /** Mot phien tu luc nhan phu kien toi luc don dep. */
+    private inner class Run(private val accessory: UsbAccessory, private val previous: Run?) : Runnable {
+        val thread = Thread(this, "car-session")
+        private val stopRequested = AtomicBoolean(false)
+        private val tornDown = AtomicBoolean(false)
+        @Volatile private var transport: Transport? = null
+        @Volatile private var reason = "ket thuc"
+
+        private var sink: VideoSink? = null
+        @Volatile private var presentation: CarPresentation? = null
+        private var wake: PowerManager.WakeLock? = null
+        private var scope: CoroutineScope? = null
+        private val queue = LinkedBlockingQueue<EncodedFrame>(30)
+        @Volatile private var waitIdr = true
+
+        fun requestStop(why: String) {
+            if (stopRequested.compareAndSet(false, true)) reason = why
+            transport?.close() // danh thuc luong dang chan o read/handshake
+        }
+
+        override fun run() {
+            previous?.thread?.let { runCatching { it.join(3000) } }
+            SessionLog.begin()
+            SessionLog.step("nhan phu kien ${accessory.manufacturer}/${accessory.model}")
+            try {
+                stream()
+            } catch (e: Throwable) {
+                SessionLog.error("RUN", e.message ?: e.javaClass.simpleName)
+                reason = "loi: ${e.message}"
+            } finally {
+                teardown()
+            }
+        }
+
+        private fun stream() {
+            // Certs.ensure/load chan mang: chay o luong phien, khong phai luong chinh.
+            if (!Certs.ensure(this@CarService)) {
+                SessionLog.error("CERT", "chua co chung chi hop le; mo ung dung de tai chung chi")
+                return
+            }
+            val km = Certs.load(this@CarService) ?: run {
+                SessionLog.error("CERT", "chung chi hong hoac sai mat khau")
+                return
+            }
+            val rules = loadRules()
+            val usb = UsbTransport.open(getSystemService(UsbManager::class.java), accessory) ?: run {
+                SessionLog.error("USB", "khong mo duoc phu kien")
+                return
+            }
+            transport = usb
+            if (stopRequested.get()) return
+
+            val session = Session(usb, RealTls(km), 10_000)
+            var cfg: VideoCfg? = null
+            var hu = HeadUnit("", "")
+            var videoCh = -1
+            var touchCh = -1
+            var touchW = 0
+            var touchH = 0
+            val end = session.run(
+                onVideoConfig = { ch, offered ->
+                    videoCh = ch
+                    cfg = pickVideoConfig(offered.mapNotNull { it.toVideoCfg() }, hu)
+                    SessionLog.step("chon hinh ${cfg}")
+                },
+                onTouchChannel = { ch, w, h -> touchCh = ch; touchW = w; touchH = h },
+                onError = { step, msg -> SessionLog.error(step.name, msg); reason = "bat tay $step: $msg" },
+                onHeadUnit = { make, model ->
+                    hu = rules.resolve(make, model)
+                    SessionLog.step("dau xe $make / $model -> $hu")
+                },
+            )
+            if (end != Step.STREAMING) return
+            SessionLog.step("STREAMING")
+            val c = cfg ?: return
+
+            // Giu CPU khi khoa man hinh dien thoai; nha trong teardown.
+            wake = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sk:car").apply { acquire(WAKE_MAX_MS) }
+
+            val s = VideoSink(c).also { sink = it }
+            s.start(this@CarService)
+            val sc = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
+            sc.launch {
+                s.encodedFrames().collect { ef ->
+                    if (!queue.offer(ef)) { // luong gui cham: bo het, doi IDR moi
+                        queue.clear(); waitIdr = true; s.requestKeyFrame()
+                    }
+                }
+            }
+            showPresentation(s, c)
+            loop(session, s, c, videoCh, touchCh, touchW, touchH)
+        }
+
+        private fun showPresentation(s: VideoSink, c: VideoCfg) {
+            val display = s.virtualDisplay ?: throw IllegalStateException("khong co man hinh ao")
+            val done = CountDownLatch(1)
+            var err: Throwable? = null
+            main.post {
+                try {
+                    presentation = CarPresentation(this@CarService, display, c).also { it.show() }
+                } catch (t: Throwable) { err = t } finally { done.countDown() }
+            }
+            if (!done.await(5, TimeUnit.SECONDS)) throw IllegalStateException("man hinh ao khong len")
+            err?.let { throw it }
+        }
+
+        /** Vong chay: MOT luong. Doc khung (tra loi ping, chu y kenh hinh/cham) roi day khung hinh da ma hoa ra. */
+        private fun loop(session: Session, s: VideoSink, c: VideoCfg, videoCh: Int, touchCh: Int, tw: Int, th: Int) {
+            var started = false
+            fun sendConfig(ef: EncodedFrame) = session.sendFragmented(videoCh, MSG_MEDIA_CONFIG, ef.data)
+            try {
+                while (!stopRequested.get()) {
+                    val f = session.nextFrame(if (queue.isEmpty()) 20 else 1)
+                    if (f != null) {
+                        val m = splitMessage(session.unwrapFrame(f))
+                        if (m != null) when {
+                            isPingRequest(f.channel, m.id) -> {
+                                val ts = PingRequest.parseFrom(m.body).timestamp
+                                session.send(0, MSG_PING_RESPONSE, PingResponse.newBuilder().setTimestamp(ts).build().toByteArray())
+                            }
+                            f.channel == 0 && m.id == MSG_SHUTDOWN_REQUEST -> {
+                                session.send(0, MSG_SHUTDOWN_RESPONSE, ByteArray(0))
+                                requestStop("xe yeu cau ngat"); break
+                            }
+                            f.channel == videoCh -> when (m.id) {
+                                MSG_AV_SETUP_REQUEST -> session.send(videoCh, MSG_AV_SETUP_RESPONSE, AV_SETUP_READY)
+                                MSG_VIDEO_FOCUS_REQUEST -> session.send(videoCh, MSG_VIDEO_FOCUS_INDICATION, VIDEO_FOCUS_PROJECTED)
+                                MSG_AV_START -> {
+                                    started = true; waitIdr = true
+                                    s.requestKeyFrame()
+                                    s.configFrame?.let { sendConfig(it) } // config truoc moi IDR
+                                    SessionLog.step("xe bat dau nhan hinh")
+                                }
+                                MSG_AV_STOP -> started = false
+                            }
+                            f.channel == touchCh -> when (m.id) {
+                                MSG_INPUT_BINDING_REQUEST -> session.send(touchCh, MSG_INPUT_BINDING_RESPONSE, byteArrayOf(0x08, 0x00))
+                                MSG_INPUT_EVENT -> onTouch(InputEventIndication.parseFrom(m.body), tw, th, c)
+                            }
+                        }
+                    }
+                    // Day khung hinh da ma hoa
+                    while (true) {
+                        val ef = queue.poll() ?: break
+                        if (!started) continue
+                        if (ef.config) { sendConfig(ef); continue }
+                        if (ef.keyFrame) {
+                            s.configFrame?.let { sendConfig(it) } // gui lai config truoc moi IDR
+                            waitIdr = false
+                        } else if (waitIdr) continue
+                        session.sendFragmented(videoCh, MSG_MEDIA_DATA, mediaDataBody(ef.ptsUs, ef.data))
+                    }
+                }
+            } catch (e: IOException) { // diem danh dau mat ket noi chi ban mot lan; dung vong tai day
+                if (!stopRequested.get()) reason = "mat ket noi: ${e.message}"
+                SessionLog.step("vong chay dung: ${e.message}")
+            }
+        }
+
+        private fun onTouch(ev: InputEventIndication, tw: Int, th: Int, c: VideoCfg) {
+            val te = ev.touchEvent
+            val p = te.pointersList.firstOrNull()
+            val up = te.action == TouchAction.ACTION_UP
+            presentation?.setTouch(
+                if (p == null || up) null else mapTouch(TouchPoint(p.x.toFloat(), p.y.toFloat()), tw, th, c)
+            )
+        }
+
+        /** Don dep mot lan duy nhat (idempotent). */
+        private fun teardown() {
+            if (!tornDown.compareAndSet(false, true)) return
+            SessionLog.step("don dep: $reason")
+            runCatching { scope?.cancel() }
+            presentation?.let { p ->
+                val done = CountDownLatch(1)
+                main.post { runCatching { p.dismiss() }; done.countDown() }
+                runCatching { done.await(2, TimeUnit.SECONDS) }
+            }
+            presentation = null
+            runCatching { sink?.stop() }
+            runCatching { wake?.takeIf { it.isHeld }?.release() }
+            wake = null
+            runCatching { transport?.close() }
+            synchronized(lock) {
+                if (current === this) { // phien moi da thay thi khong tat dich vu
+                    current = null
+                    runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val CHANNEL = "sk_car"
+        const val NOTIF_ID = 1001
+        const val WAKE_MAX_MS = 6 * 3600_000L
+
+        // Ma thong diep AAP (CHUA kiem voi xe that, Task 9).
+        const val MSG_SHUTDOWN_REQUEST = 0x0F
+        const val MSG_SHUTDOWN_RESPONSE = 0x10
+        const val MSG_MEDIA_DATA = 0x0000       // 8 byte moc gio + H.264
+        const val MSG_MEDIA_CONFIG = 0x8001     // SPS/PPS (theo yeu cau Task 8; AAP goc co the dung 0x0001)
+        const val MSG_AV_SETUP_REQUEST = 0x8000
+        const val MSG_AV_START = 0x8001
+        const val MSG_AV_STOP = 0x8002
+        const val MSG_AV_SETUP_RESPONSE = 0x8003
+        const val MSG_VIDEO_FOCUS_REQUEST = 0x8007
+        const val MSG_VIDEO_FOCUS_INDICATION = 0x8008
+        const val MSG_INPUT_EVENT = 0x8001
+        const val MSG_INPUT_BINDING_REQUEST = 0x8002
+        const val MSG_INPUT_BINDING_RESPONSE = 0x8003
+
+        /** AVChannelSetupResponse {media_status=READY(2), max_unacked=1, configs=[0]} viet tay protobuf. */
+        val AV_SETUP_READY = byteArrayOf(0x08, 0x02, 0x10, 0x01, 0x18, 0x00)
+        /** VideoFocusIndication {focus=PROJECTED(1), unrequested=false}. */
+        val VIDEO_FOCUS_PROJECTED = byteArrayOf(0x08, 0x01, 0x10, 0x00)
+    }
+}

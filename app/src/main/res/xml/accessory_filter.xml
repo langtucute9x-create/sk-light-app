@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phu kien ma dau xe Android Auto chao qua USB (AOA). Chua kiem voi xe that: Task 9. -->
+    <usb-accessory
+        manufacturer="Android"
+        model="Android Auto"
+        version="1.0" />
+</resources>

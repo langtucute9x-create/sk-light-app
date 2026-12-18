@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <uses-feature android:name="android.hardware.usb.accessory" android:required="false"/>
 
     <application
         android:label="@string/app_name"
@@ -16,5 +22,26 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Cam cap vao xe: he thong hien hop "chon ung dung". KHONG dat lam mac dinh thay Android Auto. -->
+        <activity
+            android:name=".car.UsbEntryActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/accessory_filter"/>
+        </activity>
+
+        <!-- Khong dung MediaProjection: man hinh ao tao bang DisplayManager nen khong can quyen chieu man hinh. -->
+        <service
+            android:name=".car.CarService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"/>
     </application>
 </manifest>
