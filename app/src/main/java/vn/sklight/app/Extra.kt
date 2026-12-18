@@ -135,6 +135,7 @@ object X {
         cars.clear()
         for ((k, p) in carParts) cars.add(Triple(k shr 8, k and 0xFF, text(p)))
         carTick++
+        carWatch(2000)
     }
     fun onCarCur(series: Int, model: Int) { carCur = (series shl 8) or model; ver.intValue++; keepCar() }
 
@@ -145,12 +146,13 @@ object X {
     /** Gọi khi nối xong hộp Pocket Link (không phải kết nối trần để nạp). Hỏi loại xe đang đặt để nhớ / đặt lại. */
     fun onConnect(mac: String) {
         curMac = mac.uppercase(); restoreTries = 0
+        loadCarList(curMac)
         h.postDelayed({ if (S.connected.value && !S.txt.value && !S.commonBox() && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 3000)
     }
     /** Hộp báo nạp CAN xong: lần nối sau đặt lại loại xe đã nhớ. */
     fun onIapDone() {
         val mac = curMac; if (mac.isEmpty() || !carPrefs().contains("car_$mac")) return
-        carPrefs().edit().putBoolean("pend_$mac", true).apply()
+        carPrefs().edit().putBoolean("pend_$mac", true).remove("cl_$mac").apply()
     }
     private fun keepCar() {
         val mac = curMac; val cur = carCur; if (mac.isEmpty() || cur < 0 || Iap.busy) return
@@ -174,13 +176,46 @@ object X {
             return
         }
         val e = p.edit().putInt("car_$mac", cur)
-        if (cars.isNotEmpty()) e.putString("name_$mac", carName(cur))
+        if (cars.isNotEmpty()) { val nm = carName(cur); if (!nm.startsWith("hãng ")) e.putString("name_$mac", nm) }
         e.apply()
     }
+    // Điện thoại hay rơi khung khi hộp gửi dồn 130 khung trong ~7 giây (mỗi lần rơi một chỗ khác nhau): đọc nhiều lần, GỘP khung, tới khi một lần đọc không thêm gì.
+    private var carRound = 0
+    private var carBase = 0
+    private val carCheck: Runnable = Runnable {
+        if (cars.size > carBase && carRound < 5 && S.connected.value && !Iap.busy) {
+            carRound++; carBase = cars.size; carLoading = true; carTick++
+            S.ble.send(Protocol.frame(Protocol.T_READ, 0x8C, 0x00))
+            carWatch(3000)
+        } else { carLoading = false; carTick++; saveCarList() }
+    }
+    private fun carWatch(ms: Long) { h.removeCallbacks(carCheck); h.postDelayed(carCheck, ms) }
     fun readCars() {
-        cars.clear(); carRaw.clear(); carParts.clear(); carLoading = true; carTick++
+        carRaw.clear(); carLoading = true; carTick++; carRound = 0; carBase = cars.size
         S.ble.send(Protocol.frame(Protocol.T_READ, 0x8C, 0x00))
         S.ble.send(Protocol.query(0x0F))
+        carWatch(3000)
+    }
+    /** Nhớ danh sách đã gộp theo MAC hộp (đổi hộp / nạp CAN thì bỏ). */
+    private fun saveCarList() {
+        val mac = curMac; if (mac.isEmpty() || carParts.isEmpty()) return
+        val sb = StringBuilder()
+        for ((k, fr) in carParts) for ((f, b) in fr) sb.append(k).append(',').append(f).append(',').append(b.joinToString("") { "%02X".format(it) }).append(';')
+        carPrefs().edit().putString("cl_$mac", sb.toString()).apply()
+    }
+    private fun loadCarList(mac: String) {
+        if (carParts.isNotEmpty()) return
+        val t = carPrefs().getString("cl_$mac", null) ?: return
+        try {
+            for (e in t.split(';')) {
+                if (e.isEmpty()) continue
+                val a = e.split(','); val h2 = a[2]
+                val b = ByteArray(h2.length / 2) { i -> h2.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+                carParts.getOrPut(a[0].toInt()) { java.util.TreeMap() }[a[1].toInt()] = b
+            }
+            cars.clear(); for ((k, p) in carParts) cars.add(Triple(k shr 8, k and 0xFF, text(p)))
+            carTick++
+        } catch (e: Exception) { carParts.clear(); cars.clear() }
     }
     fun carName(key: Int): String {
         if (key < 0) return "—"
