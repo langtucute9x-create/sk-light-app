@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "match": { "make": "Volkswagen", "name": "MIB Regio" },
+      "apply": { "micSetup": false }
+    },
+    {
+      "match": { "make": "VinFast", "name": "VFe34" },
+      "apply": { "maxHeight": 720 }
+    }
+  ]
+}
