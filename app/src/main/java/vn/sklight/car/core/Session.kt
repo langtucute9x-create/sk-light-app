@@ -51,10 +51,14 @@ class Session(
         var step = Step.VERSION
         try {
             begin()
-            send(0, Frame.FLAG_SINGLE, MSG_VERSION_REQUEST,
-                VersionRequest.newBuilder().setMajor(1).setMinor(1).build().toByteArray())
-            val v = VersionResponse.parseFrom(await(0, MSG_VERSION_RESPONSE))
-            if (v.status != VersionResponse.Status.MATCH) throw Fail("phiên bản không khớp")
+            // Đầu xe (DHU) GỬI VersionRequest trước (thô: major:2, minor:2, flags 0x03). Điện thoại ĐÁP
+            // VersionResponse thô (major:2, minor:2, status:2=0 khớp). Không phải protobuf, không mã hoá.
+            val vreq = await(0, MSG_VERSION_REQUEST)
+            val verEcho = byteArrayOf(
+                vreq.getOrElse(0) { 0 }, vreq.getOrElse(1) { 1 },
+                vreq.getOrElse(2) { 0 }, vreq.getOrElse(3) { 1 },
+            )
+            send(0, Frame.FLAG_SINGLE, MSG_VERSION_RESPONSE, verEcho + byteArrayOf(0, 0))
 
             step = Step.TLS
             begin()
@@ -66,15 +70,18 @@ class Session(
                 incoming = await(0, MSG_SSL_HANDSHAKE)
             }
             encrypted = true
-            send(0, Frame.FLAG_SINGLE, MSG_AUTH_COMPLETE, ByteArray(0))
+            // Sau TLS, ĐẦU XE gửi AuthComplete(4) thô cho ta (ta bỏ qua, không gửi lại). Rồi TA hỏi khám phá:
+            // gửi ServiceDiscoveryRequest, đầu xe đáp Response khai báo màn hình + kênh của NÓ.
 
             step = Step.DISCOVERY
             begin()
             send(0, Frame.FLAG_SINGLE, MSG_DISCOVERY_REQUEST,
                 ServiceDiscoveryRequest.newBuilder().setDeviceName("SK CarPlay").setDeviceBrand("SK").build().toByteArray())
             val d = ServiceDiscoveryResponse.parseFrom(await(0, MSG_DISCOVERY_RESPONSE))
+            // Kênh hình = av_channel CÓ video_configs. DHU không đặt stream_type cho hình (chỉ đặt =1 cho tiếng),
+            // nên nhận diện theo sự có mặt của video_configs, đừng dựa vào stream_type.
             val video = d.channelsList.firstOrNull {
-                it.hasAvChannel() && it.avChannel.streamType == AVStreamType.AV_STREAM_VIDEO
+                it.hasAvChannel() && it.avChannel.videoConfigsList.isNotEmpty()
             } ?: throw Fail("xe không có kênh hình")
             val input = d.channelsList.firstOrNull { it.hasInputChannel() } ?: throw Fail("xe không có kênh chạm")
             val ts = input.inputChannel.touchScreenConfig
@@ -132,6 +139,7 @@ class Session(
 
     private fun begin() { deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(stepTimeoutMs) }
 
+    /** Ta GỬI ChannelOpenRequest trên kênh [id] (kèm cờ CONTROL); đầu xe đáp ChannelOpenResponse. */
     private fun openChannel(id: Int) {
         begin()
         send(id, Frame.FLAG_SINGLE or Frame.FLAG_CONTROL, MSG_CHANNEL_OPEN_REQUEST,

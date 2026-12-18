@@ -24,8 +24,9 @@ message VersionResponse {
 }
 
 message ChannelOpenRequest {
-  int32 priority = 1;
-  int32 channel_id = 2;
+  // 'optional' (proto3) ép gửi cả khi =0; AA coi hai field này là bắt buộc, proto3 thường bỏ giá trị 0.
+  optional int32 priority = 1;
+  optional int32 channel_id = 2;
 }
 
 message ChannelOpenResponse {

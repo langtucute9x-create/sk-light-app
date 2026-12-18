@@ -48,8 +48,12 @@ class SessionTest {
     private val enc = Frame.FLAG_SINGLE or Frame.FLAG_ENCRYPTED
     private val encCtl = enc or Frame.FLAG_CONTROL
 
+    // VERSION thô: đầu xe gửi trước (major=1, minor=7). Ta chỉ đáp.
+    private val vreq = byteArrayOf(0, 1, 0, 7)
+
+    /** Đầu xe đáp khám phá: khai báo màn hình của NÓ. Kênh hình nhận diện bằng CÓ video_configs (như DHU thật). */
     private fun discovery(): ByteArray {
-        val video = AVChannel.newBuilder().setStreamType(AVStreamType.AV_STREAM_VIDEO)
+        val video = AVChannel.newBuilder()
             .addVideoConfigs(VideoConfig.newBuilder().setVideoResolution(VideoResolution.VIDEO_1280x720)
                 .setVideoFps(VideoFps.VIDEO_FPS_30).setDpi(160))
             .addVideoConfigs(VideoConfig.newBuilder().setVideoResolution(VideoResolution.VIDEO_800x480)
@@ -57,6 +61,7 @@ class SessionTest {
         val input = InputChannel.newBuilder()
             .setTouchScreenConfig(TouchScreenConfig.newBuilder().setWidth(1280).setHeight(720)).build()
         return ServiceDiscoveryResponse.newBuilder()
+            .setHeadunitManufacturer("Google").setHeadunitModel("Desktop Head Unit")
             .addChannels(ChannelDescriptor.newBuilder().setChannelId(3).setAvChannel(video))
             .addChannels(ChannelDescriptor.newBuilder().setChannelId(1).setInputChannel(input))
             .build().toByteArray()
@@ -66,35 +71,36 @@ class SessionTest {
 
     @Test
     fun reachesStreamingAndEmitsCarConfig() {
-        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
         val script = listOf(
-            msg(0, plain, 2, ver),
+            msg(0, plain, 1, vreq),
             msg(0, plain, 3, byteArrayOf(9)),
-            // dồn hai khung trong một lần đọc
+            // đáp khám phá + đáp mở kênh hình(3), dồn chung một lần đọc
             msg(0, enc, 6, discovery()) + msg(3, encCtl, 8, ok()),
             msg(1, encCtl, 8, ok()),
         )
         val t = FakeTransport(script)
         var video: Pair<Int, List<VideoConfig>>? = null
         var touch: Triple<Int, Int, Int>? = null
+        var hu: Pair<String, String>? = null
         var err: Pair<Step, String>? = null
         val end = Session(t, PassTls(), 500).run(
             { ch, cfgs -> video = ch to cfgs },
             { ch, w, h -> touch = Triple(ch, w, h) },
             { s, m -> err = s to m },
+            { mk, md -> hu = mk to md },
         )
         assertEquals(null, err)
         assertEquals(Step.STREAMING, end)
         assertEquals(3, video!!.first)
         assertEquals(2, video!!.second.size)
         assertEquals(Triple(1, 1280, 720), touch)
+        assertEquals("Google" to "Desktop Head Unit", hu)
     }
 
     @Test
     fun afterStreamingBufferedFramesAndSendAreUsable() {
-        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
         val t = FakeTransport(listOf(
-            msg(0, plain, 2, ver), msg(0, plain, 3, byteArrayOf(9)),
+            msg(0, plain, 1, vreq), msg(0, plain, 3, byteArrayOf(9)),
             msg(0, enc, 6, discovery()) + msg(3, encCtl, 8, ok()),
             // khung dữ liệu dồn chung lần đọc với phản hồi mở kênh cuối
             msg(1, encCtl, 8, ok()) + msg(3, enc, 0x8001, byteArrayOf(7)),
@@ -113,9 +119,8 @@ class SessionTest {
 
     @Test
     fun finalFlightWithHandshakeCompleteDoesNotWaitForCarFrame() {
-        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
         val t = FakeTransport(listOf(
-            msg(0, plain, 2, ver), // không có khung TLS từ xe
+            msg(0, plain, 1, vreq), // không có khung TLS từ xe
             msg(0, enc, 6, discovery()) + msg(3, encCtl, 8, ok()),
             msg(1, encCtl, 8, ok()),
         ))
@@ -127,8 +132,8 @@ class SessionTest {
 
     @Test
     fun discoveryTimeoutReportsErrorAndStops() {
-        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
-        val t = FakeTransport(listOf(msg(0, plain, 2, ver), msg(0, plain, 3, byteArrayOf(9))))
+        // qua version + TLS nhưng đầu xe không đáp khám phá → kẹt ở DISCOVERY
+        val t = FakeTransport(listOf(msg(0, plain, 1, vreq), msg(0, plain, 3, byteArrayOf(9))))
         var err: Pair<Step, String>? = null
         var video = false
         val t0 = System.currentTimeMillis()

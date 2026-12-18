@@ -31,6 +31,6 @@ message VideoConfig {
 }
 
 message AVChannel {
-  AVStreamType stream_type = 1;
-  repeated VideoConfig video_configs = 5;
+  AVStreamType stream_type = 1;      // DHU bỏ trống cho kênh hình (mặc định 0); chỉ đặt =1 cho kênh tiếng
+  repeated VideoConfig video_configs = 4;  // AA thật dùng field 4 (không phải 5)
 }

@@ -1,14 +1,11 @@
 package vn.sklight.car.core
 
 import android.content.Context
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
 import java.security.MessageDigest
 import javax.net.ssl.KeyManager
-import javax.net.ssl.KeyManagerFactory
 
 /**
  * Nguồn chứng chỉ AAP: không nhúng trong kho/APK, tải lúc chạy bằng nút, ghim SHA-256 của identity.p12.
@@ -17,11 +14,11 @@ import javax.net.ssl.KeyManagerFactory
 object Certs {
     const val SRC = "https://raw.githubusercontent.com/iscle/android-auto-certificates/main/android-auto/latest/"
 
-    /** Ghim SHA-256 (hex) của identity.p12. Để trống tới khi tải thật lần đầu rồi điền; trống = từ chối mọi thứ. */
-    const val P12_SHA256 = ""
+    /** Ghim SHA-256 (hex) của identity.p12. Lấy từ iscle/android-auto-certificates main/android-auto/latest (T9, 18/12/2026). */
+    const val P12_SHA256 = "afdcfee2dc80d869af8b44805e228e236e85a9a6334133659c8e39e130a1982c"
 
-    /** CHƯA xác nhận với identity.p12 thật; điền cùng [P12_SHA256] ở Task 9 khi tải lần đầu. */
-    const val P12_PASSWORD = "android"
+    /** Mật khẩu identity.p12 là RỖNG (xác nhận bằng keytool: alias carservice, băm khớp metadata). */
+    const val P12_PASSWORD = ""
 
     private const val DIR = "certs"
     private const val P12 = "identity.p12"
@@ -40,13 +37,12 @@ object Certs {
         return if (verify(b, expectedHex)) b else null
     }
 
-    /** Dựng KeyManager từ p12 (ném lỗi nếu sai mật khẩu / hỏng). */
-    fun keyManagers(p12: ByteArray, password: CharArray): Array<KeyManager> {
-        val ks = KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(p12), password) }
-        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        kmf.init(ks, password)
-        return kmf.keyManagers
-    }
+    /**
+     * Dựng KeyManager (server) từ p12. Dùng [Pkcs12] tự giải mã vì KeyStore "PKCS12" của Android
+     * (BouncyCastle) từ chối mật khẩu rỗng của identity.p12. Ném lỗi nếu p12 hỏng / sai định dạng.
+     */
+    fun keyManagers(p12: ByteArray, password: CharArray): Array<KeyManager> =
+        Pkcs12.keyManagers(p12, password)
 
     private fun download(name: String): ByteArray {
         val c = URL(SRC + name).openConnection() as HttpURLConnection
