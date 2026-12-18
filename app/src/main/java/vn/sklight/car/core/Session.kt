@@ -1,0 +1,151 @@
+package vn.sklight.car.core
+
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import vn.sklight.car.proto.*
+
+enum class Step { VERSION, TLS, DISCOVERY, OPEN_VIDEO, OPEN_INPUT, STREAMING }
+
+/**
+ * Máy trạng thái bắt tay phía điện thoại: phiên bản -> mã hoá -> khám phá dịch vụ -> mở kênh hình -> mở kênh chạm.
+ * Mỗi bước bị chặn bởi [stepTimeoutMs]. [run] chặn tới khi tới STREAMING hoặc lỗi, rồi trả bước cuối cùng
+ * (lỗi: đã đóng transport). Vòng đọc/ping sau STREAMING thuộc tầng trên.
+ */
+class Session(
+    private val transport: Transport,
+    private val tls: TlsLayer,
+    private val stepTimeoutMs: Long,
+) {
+    private class Fail(val msg: String) : Exception(msg)
+
+    private val inbox = LinkedBlockingQueue<ByteArray>() // mảng rỗng = transport đã đóng
+    private val parser = FrameParser()
+    private val ready = ArrayDeque<Frame>()
+    private var encrypted = false
+    private var deadline = 0L
+
+    /**
+     * @param onVideoConfig (idKênhHình, danh sách cấu hình hình xe báo) — gọi sau khám phá, trước khi mở kênh.
+     * @param onTouchChannel (idKênhChạm, rộngMànCảmỨng, caoMànCảmỨng).
+     * @param onError (bước kẹt, lý do tiếng Việt).
+     */
+    fun run(
+        onVideoConfig: (Int, List<VideoConfig>) -> Unit,
+        onTouchChannel: (Int, Int, Int) -> Unit,
+        onError: (Step, String) -> Unit,
+    ): Step {
+        val reader = Thread({
+            try {
+                while (true) {
+                    val b = transport.read()
+                    inbox.put(b)
+                    if (b.isEmpty()) break
+                }
+            } catch (_: Throwable) {
+                inbox.put(ByteArray(0))
+            }
+        }, "session-reader").apply { isDaemon = true; start() }
+
+        var step = Step.VERSION
+        try {
+            begin()
+            send(0, Frame.FLAG_SINGLE, MSG_VERSION_REQUEST,
+                VersionRequest.newBuilder().setMajor(1).setMinor(1).build().toByteArray())
+            val v = VersionResponse.parseFrom(await(0, MSG_VERSION_RESPONSE))
+            if (v.status != VersionResponse.Status.MATCH) throw Fail("phiên bản không khớp")
+
+            step = Step.TLS
+            begin()
+            var incoming = ByteArray(0)
+            while (true) {
+                val out = tls.handshakeStep(incoming) ?: break
+                if (out.isNotEmpty()) send(0, Frame.FLAG_SINGLE, MSG_SSL_HANDSHAKE, out)
+                incoming = await(0, MSG_SSL_HANDSHAKE)
+            }
+            encrypted = true
+            send(0, Frame.FLAG_SINGLE, MSG_AUTH_COMPLETE, ByteArray(0))
+
+            step = Step.DISCOVERY
+            begin()
+            send(0, Frame.FLAG_SINGLE, MSG_DISCOVERY_REQUEST,
+                ServiceDiscoveryRequest.newBuilder().setDeviceName("SK CarPlay").setDeviceBrand("SK").build().toByteArray())
+            val d = ServiceDiscoveryResponse.parseFrom(await(0, MSG_DISCOVERY_RESPONSE))
+            val video = d.channelsList.firstOrNull {
+                it.hasAvChannel() && it.avChannel.streamType == AVStreamType.AV_STREAM_VIDEO
+            } ?: throw Fail("xe không có kênh hình")
+            val input = d.channelsList.firstOrNull { it.hasInputChannel() } ?: throw Fail("xe không có kênh chạm")
+            val ts = input.inputChannel.touchScreenConfig
+            onVideoConfig(video.channelId, video.avChannel.videoConfigsList)
+            onTouchChannel(input.channelId, ts.width, ts.height)
+
+            step = Step.OPEN_VIDEO
+            openChannel(video.channelId)
+            step = Step.OPEN_INPUT
+            openChannel(input.channelId)
+            return Step.STREAMING
+        } catch (e: Fail) {
+            onError(step, e.msg)
+        } catch (e: Throwable) {
+            onError(step, "lỗi: ${e.message ?: e.javaClass.simpleName}")
+        }
+        transport.close()
+        return step
+    }
+
+    private fun begin() { deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(stepTimeoutMs) }
+
+    private fun openChannel(id: Int) {
+        begin()
+        send(id, Frame.FLAG_SINGLE or Frame.FLAG_CONTROL, MSG_CHANNEL_OPEN_REQUEST,
+            ChannelOpenRequest.newBuilder().setPriority(0).setChannelId(id).build().toByteArray())
+        val r = ChannelOpenResponse.parseFrom(await(id, MSG_CHANNEL_OPEN_RESPONSE))
+        if (r.status != ChannelOpenResponse.Status.STATUS_OK) throw Fail("xe từ chối mở kênh $id")
+    }
+
+    private fun send(channel: Int, flags: Int, id: Int, body: ByteArray) {
+        var payload = byteArrayOf((id shr 8).toByte(), id.toByte()) + body
+        var f = flags
+        if (encrypted) { payload = tls.wrap(payload); f = f or Frame.FLAG_ENCRYPTED }
+        transport.write(encodeFrame(Frame(channel, f, payload)))
+    }
+
+    /** Chờ tới khi có thông điệp [id] trên [channel]; trả phần thân. Tự trả lời ping; bỏ qua thông điệp khác. */
+    private fun await(channel: Int, id: Int): ByteArray {
+        while (true) {
+            val f = nextFrame()
+            val p = if (f.flags and Frame.FLAG_ENCRYPTED != 0) tls.unwrap(f.payload) else f.payload
+            if (p.size < 2) continue
+            val mid = ((p[0].toInt() and 0xFF) shl 8) or (p[1].toInt() and 0xFF)
+            val body = p.copyOfRange(2, p.size)
+            if (f.channel == 0 && mid == MSG_PING_REQUEST) {
+                val ping = PingRequest.parseFrom(body)
+                send(0, Frame.FLAG_SINGLE, MSG_PING_RESPONSE,
+                    PingResponse.newBuilder().setTimestamp(ping.timestamp).build().toByteArray())
+            } else if (f.channel == channel && mid == id) return body
+        }
+    }
+
+    private fun nextFrame(): Frame {
+        while (ready.isEmpty()) {
+            val left = deadline - System.nanoTime()
+            if (left <= 0) throw Fail("quá hạn")
+            val b = inbox.poll(left, TimeUnit.NANOSECONDS) ?: throw Fail("quá hạn")
+            if (b.isEmpty()) throw Fail("xe ngắt kết nối")
+            ready.addAll(parser.feed(b))
+        }
+        return ready.removeFirst()
+    }
+
+    private companion object {
+        const val MSG_VERSION_REQUEST = 1
+        const val MSG_VERSION_RESPONSE = 2
+        const val MSG_SSL_HANDSHAKE = 3
+        const val MSG_AUTH_COMPLETE = 4
+        const val MSG_DISCOVERY_REQUEST = 5
+        const val MSG_DISCOVERY_RESPONSE = 6
+        const val MSG_CHANNEL_OPEN_REQUEST = 7
+        const val MSG_CHANNEL_OPEN_RESPONSE = 8
+        const val MSG_PING_REQUEST = 0x0B
+        const val MSG_PING_RESPONSE = 0x0C
+    }
+}

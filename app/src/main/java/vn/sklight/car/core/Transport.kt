@@ -1,0 +1,18 @@
+package vn.sklight.car.core
+
+/** Đường truyền byte thô tới xe (USB phụ kiện hoặc TCP bản thử). [read] chặn tới khi có byte; ném lỗi hoặc trả mảng rỗng khi đóng. */
+interface Transport {
+    fun read(): ByteArray
+    fun write(b: ByteArray)
+    fun close()
+}
+
+/**
+ * Lớp mã hoá. [handshakeStep] nhận byte bắt tay từ xe (rỗng ở bước đầu), trả byte cần gửi
+ * (mảng rỗng = chưa có gì để gửi) hoặc null khi bắt tay đã xong. Cài thật ở Task 6.
+ */
+interface TlsLayer {
+    fun handshakeStep(incoming: ByteArray): ByteArray?
+    fun wrap(b: ByteArray): ByteArray
+    fun unwrap(b: ByteArray): ByteArray
+}
