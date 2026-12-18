@@ -42,6 +42,8 @@ class RealTls(keyManagers: Array<KeyManager>) : TlsLayer {
     @Volatile
     var handshakeDone = false
         private set
+    override fun handshakeComplete() = handshakeDone
+
     private var finishedReported = false
     private var sawHello = false
 

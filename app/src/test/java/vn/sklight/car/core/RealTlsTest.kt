@@ -88,6 +88,7 @@ class RealTlsTest {
             for (p in parts) {
                 val o = tls.handshakeStep(p) ?: break
                 toCar.write(o)
+                if (tls.handshakeComplete()) { assertTrue("flight cuối phải có byte", o.isNotEmpty()); break }
             }
             toPhone = car.pump(toCar.toByteArray())
         }

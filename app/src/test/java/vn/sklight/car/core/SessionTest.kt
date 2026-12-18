@@ -26,6 +26,7 @@ private class PassTls : TlsLayer {
     private var n = 0
     override fun handshakeStep(incoming: ByteArray): ByteArray? =
         if (n++ == 0) byteArrayOf(1, 2, 3) else null
+    override fun handshakeComplete() = n >= 2
     override fun wrap(b: ByteArray) = b
     override fun unwrap(b: ByteArray) = b
 }

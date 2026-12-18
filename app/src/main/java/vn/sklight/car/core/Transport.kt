@@ -13,6 +13,9 @@ interface Transport {
  */
 interface TlsLayer {
     fun handshakeStep(incoming: ByteArray): ByteArray?
+
+    /** Bắt tay đã hoàn tất (kể cả khi vừa trả flight cuối): bên gọi gửi flight đó rồi đi tiếp, không chờ thêm khung từ xe. */
+    fun handshakeComplete(): Boolean
     fun wrap(b: ByteArray): ByteArray
     fun unwrap(b: ByteArray): ByteArray
 }

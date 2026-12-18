@@ -60,6 +60,7 @@ class Session(
             while (true) {
                 val out = tls.handshakeStep(incoming) ?: break
                 if (out.isNotEmpty()) send(0, Frame.FLAG_SINGLE, MSG_SSL_HANDSHAKE, out)
+                if (tls.handshakeComplete()) break // flight cuối của server: xe không gửi thêm, đừng chờ
                 incoming = await(0, MSG_SSL_HANDSHAKE)
             }
             encrypted = true

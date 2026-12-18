@@ -20,7 +20,7 @@ object Certs {
     /** Ghim SHA-256 (hex) của identity.p12. Để trống tới khi tải thật lần đầu rồi điền; trống = từ chối mọi thứ. */
     const val P12_SHA256 = ""
 
-    /** Mật khẩu tệp p12 công khai của nguồn; xác nhận khi tải thật lần đầu cùng với [P12_SHA256]. */
+    /** CHƯA xác nhận với identity.p12 thật; điền cùng [P12_SHA256] ở Task 9 khi tải lần đầu. */
     const val P12_PASSWORD = "android"
 
     private const val DIR = "certs"
