@@ -121,7 +121,7 @@ fun CarStatusPage() {
         val ctx3 = androidx.compose.ui.platform.LocalContext.current
         car3dLoad(ctx3)
         SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { car3dSet(ctx3, it) }
-        if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp nên app đã tự chuyển sang hình xe 2D.", 12)
+        if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp hoặc bị lỗi nên app đã tự chuyển sang hình xe 2D.", 12)
         Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
         if (!demo && v == null) Hint("Chưa có dữ liệu từ xe. Cần nối hộp đèn, bật ACC, và hộp có phần mềm CAN hỗ trợ đọc trạng thái xe.", 12)
     }
@@ -136,7 +136,11 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     car3dLoad(ctx)
     // hình xem thử: khung mẫu đứng yên; xe 3D hay 2D theo đúng công tắc "Xe 3D" để người dùng thấy ngay kết quả
-    if (preview) { Cluster(remember { demoView(17f) }, true, true, true, 0f, flat = !car3dOn.value, avail = avail, bare = true, more = remember { demoMore(17f) }); return }
+    if (preview) {
+        // để thử từng cảnh của dữ liệu mẫu: adb shell settings put global sk3d_t 23 (phanh + rẽ phải), 28 (lùi); không đặt thì là giây 17 (đèn pha + rẽ trái)
+        val tp = remember { try { android.provider.Settings.Global.getFloat(ctx.contentResolver, "sk3d_t", 17f) } catch (_: Throwable) { 17f } }
+        Cluster(remember { demoView(tp) }, true, true, true, 0f, flat = !car3dOn.value, avail = avail, bare = true, more = remember { demoMore(tp) }, hud = remember { Hud(50, true, "R", 350, -1) }); return
+    }
     var blink by remember { mutableStateOf(false) }
     var roll by remember { mutableFloatStateOf(0f) }
     CarLive.at.longValue
@@ -150,9 +154,14 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
             if (!car3dOn.value) roll = (roll + spd.value * 0.012f) % 1000f
             if (n % 4 == 0) blink = !blink
             if (n % 5 == 0 && !CarLive.polling) CarLive.ask()
+            CarLive.fastUntil = System.currentTimeMillis() + 1500
         }
     }
-    Cluster(v ?: BLANK, v != null, false, blink, roll, avail = avail, bare = true)
+    // biển giới hạn tốc độ, cảnh báo quá tốc độ và chỉ dẫn rẽ nằm ngay trên hai đồng hồ (1.4.243); hộp không báo tốc độ thì đồng hồ hiện tốc độ GPS
+    val limit = S.speedLimit.intValue
+    val spdNow = v?.speed ?: S.carSpeed()
+    val hud = Hud(limit, limit > 0 && spdNow > limit, if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.carSpeed() else -1)
+    Cluster(v ?: BLANK, v != null, false, blink, roll, avail = avail, bare = true, hud = hud)
 }
 
 /** Công tắc và ghi nguồn của bố cục "Mô phỏng xe 3D", hiện trong Cài đặt giao diện > Màn hình chờ. */
@@ -161,13 +170,13 @@ fun IdleClusterOptions() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     car3dLoad(ctx)
     SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { car3dSet(ctx, it) }
-    if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp nên app đã tự chuyển sang hình xe 2D.", 12)
+    if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp hoặc bị lỗi nên app đã tự chuyển sang hình xe 2D.", 12)
     Hint("Hiện tốc độ, số, cửa, đèn, điều hoà lấy từ hộp đèn. Cần hộp có phần mềm CAN hỗ trợ đọc trạng thái xe và xe đang bật ACC.", 11)
     Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
 }
 
 @Composable
-private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, roll: Float, flat: Boolean = false, chrome: Int = 270, maxRow: Int = 340, avail: androidx.compose.ui.unit.Dp? = null, bare: Boolean = false, more: CarMore? = null) {
+private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, roll: Float, flat: Boolean = false, chrome: Int = 270, maxRow: Int = 340, avail: androidx.compose.ui.unit.Dp? = null, bare: Boolean = false, more: CarMore? = null, hud: Hud? = null) {
     val x = v.ext
     val shape = RoundedCornerShape(22.dp)
     val clock = remember(blink) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()) }
@@ -226,9 +235,9 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
             } }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SpeedDial(v, has, Modifier.weight(1f).height(rowH2))
+                SpeedDial(v, has, Modifier.weight(1f).height(rowH2), hud, blink)
                 car(Modifier.weight(1.8f).height(rowH2), k)
-                RpmDial(v, has, Modifier.weight(1f).height(rowH2))
+                RpmDial(v, has, Modifier.weight(1f).height(rowH2), hud)
             }
             if (!slim) { Spacer(Modifier.height(8.dp)); CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides big) { InfoBar(v, has, demo, more) } }
         } else Column {
@@ -242,8 +251,8 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpeedDial(v, has, Modifier.weight(1f).aspectRatio(1f))
-                RpmDial(v, has, Modifier.weight(1f).aspectRatio(1f))
+                SpeedDial(v, has, Modifier.weight(1f).aspectRatio(1f), hud, blink)
+                RpmDial(v, has, Modifier.weight(1f).aspectRatio(1f), hud)
             }
             Spacer(Modifier.height(12.dp))
             TellRow(v, blink, Modifier.fillMaxWidth().padding(horizontal = 4.dp), more, false)
@@ -288,20 +297,31 @@ private fun InfoBar(v: CarView, has: Boolean, demo: Boolean, more: CarMore?, nar
 }
 
 @Composable
-private fun SpeedDial(v: CarView, has: Boolean, modifier: Modifier) {
-    val sp = eased(v.speed.toFloat().coerceIn(0f, VMAX), 0.5f)
-    Dial(sp / VMAX, 22, 4, { "${it * 10}" }, Pink, -1f, modifier) {
-        Big(if (has) "${v.speed}" else "–", CTxt)
-        Sub("km/h")
+private fun SpeedDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = null, blink: Boolean = false) {
+    val gps = !has && hud != null && hud.gps >= 0          // hộp không báo tốc độ: dùng tốc độ GPS
+    val speed = if (gps) hud!!.gps else v.speed
+    val sp = eased(speed.toFloat().coerceIn(0f, VMAX), 0.5f)
+    val over = hud != null && hud.over
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val d = minOf(maxWidth, maxHeight)
+        Dial(sp / VMAX, 22, 4, { "${it * 10}" }, if (over) CRed else Pink, -1f, Modifier.fillMaxSize()) {
+            Big(if (has || gps) "$speed" else "–", if (over) (if (blink) CRed else CAmber) else CTxt)
+            Sub(if (gps) "km/h GPS" else "km/h")
+        }
+        // biển giới hạn tốc độ ở góc trên phải mặt đồng hồ; quá tốc độ thì số và cung đồng hồ đổi đỏ
+        if (hud != null && hud.limit > 0) Box(Modifier.size(d)) { Box(Modifier.align(Alignment.TopEnd)) { SpeedSign(hud.limit, d * 0.3f, over) } }
     }
 }
+
+/** Phần chồng lên bảng đồng hồ ở màn hình chờ: giới hạn tốc độ ([limit] 0 = không có), đang quá tốc độ, hướng rẽ kế ([dir] null = không dẫn đường) và khoảng cách (m), tốc độ GPS khi hộp không báo ([gps] -1 = không dùng). */
+class Hud(val limit: Int, val over: Boolean, val dir: String?, val dist: Int, val gps: Int)
 
 /** Kim trượt dần tới giá trị mới ở khoảng 15 bước/giây rồi dừng hẳn, thay cho hoạt ảnh chạy theo tần số màn hình (vẽ lại 60 đến 90 lần/giây). */
 @Composable
 private fun eased(target: Float, eps: Float): Float {
     var cur by remember { mutableFloatStateOf(target) }
     LaunchedEffect(target) {
-        while (kotlin.math.abs(cur - target) > eps) { cur += (target - cur) * 0.5f; delay(66) }
+        while (kotlin.math.abs(cur - target) > eps) { cur += (target - cur) * 0.6f; delay(50) }
         cur = target
     }
     return cur
@@ -320,13 +340,24 @@ private fun Big(t: String, c: Color) {
 }
 
 @Composable
-private fun RpmDial(v: CarView, has: Boolean, modifier: Modifier) {
+private fun RpmDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = null) {
     val rpm = v.ext?.get(1) ?: 0
     val k = eased((rpm / 8000f).coerceIn(0f, 1f), 0.004f)
-    Dial(k, 16, 2, { "${it / 2}" }, CCyan, 6.5f / 8f, modifier) {
-        val g = when (v.gear) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; else -> "—" }
-        Big(if (has) g else "–", if (v.gear == 2) CRed else CTxt)
-        Sub(if (v.ext != null) dots(rpm) + " rpm" else "x1000 rpm")
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val d = minOf(maxWidth, maxHeight)
+        Dial(k, 16, 2, { "${it / 2}" }, CCyan, 6.5f / 8f, Modifier.fillMaxSize()) {
+            val g = when (v.gear) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; else -> "—" }
+            Big(if (has) g else "–", if (v.gear == 2) CRed else CTxt)
+            Sub(if (v.ext != null) dots(rpm) + " rpm" else "x1000 rpm")
+        }
+        // app bản đồ đang dẫn đường: biển hướng rẽ kế và khoảng cách ở góc trên trái mặt đồng hồ
+        if (hud?.dir != null) Box(Modifier.size(d)) {
+            Column(Modifier.align(Alignment.TopStart), horizontalAlignment = Alignment.CenterHorizontally) {
+                TurnIcon(hud.dir, d * 0.3f)
+                val m = hud.dist
+                if (m >= 0) Text(if (m >= 1000) "${m / 100 / 10.0} km" else "$m m", color = CTxt, fontSize = (d.value * 0.075f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }
 }
 

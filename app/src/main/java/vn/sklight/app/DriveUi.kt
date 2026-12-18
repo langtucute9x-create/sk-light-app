@@ -557,7 +557,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
             Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) { if (style != 11) LogoBreath(if (wide) 30.dp else 24.dp, plain) }
             if (style == 6 && !nav) T("Chưa có chỉ đường. Mở app bản đồ và bắt đầu dẫn đường, chỉ dẫn sẽ hiện lớn ở đây.", 13, color = DimTxt, modifier = Modifier.padding(bottom = 10.dp))
             // app bản đồ đang dẫn đường: mọi kiểu đều có thẻ chỉ đường (kiểu "Dẫn đường" đã hiện bản lớn ở trên)
-            if (nav && style != 6) { NavCard(false, wide); Spacer(Modifier.height(10.dp)) }
+            if (nav && style != 6 && style != 11) { NavCard(false, wide); Spacer(Modifier.height(10.dp)) }     // kiểu xe 3D đã có biển rẽ ngay trên đồng hồ
             if (S.song.value.isNotEmpty() && style != 7 && !plain) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                     Icon(Icons.Filled.MusicNote, null, tint = DimTxt, modifier = Modifier.size(22.dp))

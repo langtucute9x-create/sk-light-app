@@ -66,11 +66,17 @@ class Car3D(ctx: Context) {
     private var doorL: Part? = null; private var doorR: Part? = null; private var hatch: Part? = null
     private var wheels: List<Part> = emptyList()
     private var mHead: MaterialInstance? = null; private var mBrake: MaterialInstance? = null; private var mSig: MaterialInstance? = null
+    // 1.4.243 — quầng sáng hắt xuống mặt đường (thêm vào car3d.glb bằng công cụ, vật liệu không nhận sáng, mờ dần ra mép): dải đèn của xe mẫu quá mảnh,
+    // còn đèn phanh / đèn lùi nằm sau đuôi nên nhìn từ phía trước không thấy. Trong tệp các nút này để tỉ lệ 0 (khung bao xe không đổi), ở đây đặt lại vị trí thật.
+    private class Fx(val name: String, val ox: Float, val oz: Float, val r: Float, val g: Float, val b: Float) { var inst = 0; var mi: MaterialInstance? = null; var a = 0f; var shown = -1f; var sz = 1f; var szShown = -1f }
+    private val fxHead = Fx("FxHead", 0f, 2.2f, 0.82f, 0.92f, 1f); private val fxBrake = Fx("FxBrake", 0f, -1.9f, 1f, 0.06f, 0.04f); private val fxRev = Fx("FxRev", 0f, -1.9f, 1f, 1f, 1f)
+    private val fxSigL = Fx("FxSigL", 0f, 0f, 1f, 0.58f, 0.04f); private val fxSigR = Fx("FxSigR", 0f, 0f, 1f, 0.58f, 0.04f)
+    private val fxAll = listOf(fxHead, fxBrake, fxRev, fxSigL, fxSigR)
 
     // trạng thái muốn hiện (trang gán mỗi lần vẽ lại)
     @Volatile var tDoorL = false; @Volatile var tDoorR = false; @Volatile var tHatch = false
     @Volatile var head = 0          // 0 tắt, 1 cos / vị trí, 2 pha
-    @Volatile var brake = false; @Volatile var signal = false; @Volatile var speed = 0; @Volatile var reverse = false
+    @Volatile var brake = false; @Volatile var signal = false; @Volatile var sigL = false; @Volatile var sigR = false; @Volatile var speed = 0; @Volatile var reverse = false
     private var aL = 0f; private var aR = 0f; private var aH = 0f; private var spin = 0f; private var last = 0L
     private var running = false
     /** Máy RAM dưới 9 GB hoặc từ 4 nhân trở xuống (Android box): tắt quầng sáng, khử răng cưa nhiều mẫu, bóng đổ, và không quay bánh xe (để lúc xe chạy không phải vẽ 3D liên tục). Khúc xạ kính phải giữ, tắt thì kính thành mảng trắng đục. */
@@ -108,7 +114,9 @@ class Car3D(ctx: Context) {
         viewer.asset?.root?.let { e -> val i = tm.getInstance(e); if (i != 0) root = Part(i, tm.getTransform(i, FloatArray(16))) }
         viewer.asset?.instance?.materialInstances?.forEach { mi ->
             when (mi.name) { "Headlight" -> mHead = mi; "Brakelight" -> mBrake = mi; "Signallight" -> mSig = mi }
+            fxAll.firstOrNull { it.name == mi.name }?.mi = mi
         }
+        for (f in fxAll) { val e = viewer.asset?.getFirstEntityByName(f.name) ?: 0; if (e != 0) f.inst = tm.getInstance(e) }
     }
 
     /**
@@ -163,9 +171,9 @@ class Car3D(ctx: Context) {
             if (t0 == 0L) t0 = t
             // chỉ vẽ lại khi có thay đổi: trạng thái đổi, cửa/cốp đang chuyển động, bánh đang quay, đang xoay xe
             val now = (if (tDoorL) 1 else 0) or (if (tDoorR) 2 else 0) or (if (tHatch) 4 else 0) or (head shl 3) or (if (brake) 32 else 0) or
-                (if (signal) 64 else 0) or (yaw.toRawBits() * 31)
+                (if (signal) 64 else 0) or (if (reverse) 128 else 0) or (if (sigL) 256 else 0) or (if (sigR) 512 else 0) or (yaw.toRawBits() * 31)
             val moving = (speed > 0 && !lite) || kotlin.math.abs(aL - (if (tDoorL) 1f else 0f)) > 0.003f || kotlin.math.abs(aR - (if (tDoorR) 1f else 0f)) > 0.003f ||
-                kotlin.math.abs(aH - (if (tHatch) 1f else 0f)) > 0.003f
+                kotlin.math.abs(aH - (if (tHatch) 1f else 0f)) > 0.003f || fxBusy
             if (now != sig || moving || kick || t - t0 < 4_000_000_000L) { sig = now; kick = false; busyUntil = t + 500_000_000L }
             if (t > busyUntil) { last = 0L; prevT = 0L; return }
             // máy vẽ giao diện trung bình dưới 15 khung/giây suốt 90 khung liền thì báo để trang về hình 2D
@@ -209,7 +217,21 @@ class Car3D(ctx: Context) {
         glow(mHead, when (head) { 2 -> 9f; 1 -> 4f; else -> 0f }, 1f, 1f, 1f)
         glow(mBrake, if (brake) 9f else if (head > 0) 1.2f else 0f, 1f, 0.03f, 0.03f)
         glow(mSig, if (signal) 9f else 0f, 1f, 0.55f, 0.02f)
+        // quầng sáng: đèn cos ngắn, đèn pha dài và sáng hơn; đèn hậu đỏ nhạt khi bật đèn, đỏ đậm khi phanh; trắng sau đuôi khi lùi; cam bên rẽ
+        fun ease(f: Fx, to: Float, toSz: Float = 1f, fast: Boolean = false) { val k = min(1f, dt * (if (fast) 14f else 6f)); f.a += (to - f.a) * k; f.sz += (toSz - f.sz) * k
+            if (kotlin.math.abs(to - f.a) < 0.004f) f.a = to; if (kotlin.math.abs(toSz - f.sz) < 0.004f) f.sz = toSz }
+        ease(fxHead, when (head) { 2 -> 1f; 1 -> 0.62f; else -> 0f }, if (head == 2) 1.5f else 1f)
+        ease(fxBrake, if (brake) 1f else if (head > 0) 0.22f else 0f)
+        ease(fxRev, if (reverse) 0.9f else 0f)
+        ease(fxSigL, if (sigL) 1f else 0f, fast = true); ease(fxSigR, if (sigR) 1f else 0f, fast = true)
+        var busy = false
+        for (f in fxAll) {
+            if (f.inst != 0 && f.sz != f.szShown) { f.szShown = f.sz; tm.setTransform(f.inst, floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, f.sz, 0f, f.ox, 0f, f.oz, 1f)); busy = true }
+            if (f.a != f.shown) { f.shown = f.a; busy = true; try { f.mi?.let { if (it.material.hasParameter("baseColorFactor")) it.setParameter("baseColorFactor", f.r, f.g, f.b, f.a) } } catch (_: Throwable) {} }
+        }
+        fxBusy = busy
     }
+    private var fxBusy = false
 
     private fun glow(mi: MaterialInstance?, k: Float, r: Float, g: Float, b: Float) {
         mi ?: return
@@ -241,7 +263,14 @@ fun car3dWeak(ctx: Context): Boolean {
 val car3dOn = androidx.compose.runtime.mutableStateOf(true)
 val car3dAuto = androidx.compose.runtime.mutableStateOf(false)
 private var car3dLoaded = false
-fun car3dLoad(ctx: Context) { if (car3dLoaded) return; car3dLoaded = true; car3dOn.value = ctx.getSharedPreferences("car3d", 0).getBoolean("on", !car3dWeak(ctx)) }
+fun car3dLoad(ctx: Context) {
+    if (car3dLoaded) return; car3dLoaded = true
+    val sp = ctx.getSharedPreferences("car3d", 0)
+    // 1.4.243 — chốt an toàn: cờ "trying" được ghi ngay trước khi dựng xe 3D và xoá sau khi vẽ ổn 3 giây. Mở app mà cờ còn nguyên nghĩa là lần trước
+    // app thoát giữa lúc dựng xe 3D (lỗi trong thư viện đồ hoạ không bắt được bằng try/catch), nên tắt xe 3D để không thoát lặp lại.
+    if (sp.getBoolean("trying", false)) { sp.edit().putBoolean("trying", false).putBoolean("on", false).commit(); car3dOn.value = false; car3dAuto.value = true; return }
+    car3dOn.value = sp.getBoolean("on", !car3dWeak(ctx))
+}
 fun car3dSet(ctx: Context, on: Boolean) { car3dOn.value = on; if (on) car3dAuto.value = false; ctx.getSharedPreferences("car3d", 0).edit().putBoolean("on", on).apply() }
 
 /** Xe 3D theo trạng thái [v]; máy không dựng được 3D thì vẽ [fallback] (hình 2D). */
@@ -250,13 +279,14 @@ fun Car3DView(v: CarView, blink: Boolean, modifier: Modifier, fallback: @Composa
     val ctx = LocalContext.current
     car3dLoad(ctx)
     if (!car3dOn.value) { fallback(); return }
-    val car = remember { try { Car3D(ctx) } catch (e: Throwable) { android.util.Log.w("SK3D", "3D lỗi", e); null } }
+    val car = remember { try { ctx.getSharedPreferences("car3d", 0).edit().putBoolean("trying", true).commit(); Car3D(ctx) } catch (e: Throwable) { android.util.Log.w("SK3D", "3D lỗi", e); null } }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(3000); ctx.getSharedPreferences("car3d", 0).edit().putBoolean("trying", false).apply() }
     if (car == null) { fallback(); return }
     val x = v.ext
     fun f(bit: Int) = x != null && (x[0] shr bit) and 1 == 1
     car.tDoorL = v.doors and 1 != 0; car.tDoorR = v.doors and 2 != 0; car.tHatch = f(0)
     car.head = if (f(3)) 2 else if (f(2) || f(1) || v.lights) 1 else 0
-    car.brake = f(6); car.signal = v.turn != 0 && blink; car.speed = v.speed; car.reverse = v.gear == 2
+    car.brake = f(6); car.signal = v.turn != 0 && blink; car.sigL = v.turn and 1 != 0 && blink; car.sigR = v.turn and 2 != 0 && blink; car.speed = v.speed; car.reverse = v.gear == 2
     val prefs = remember { ctx.getSharedPreferences("car3d", 0) }
     var paint by remember { mutableIntStateOf(prefs.getInt("paint", 1)) }
     LaunchedEffect(paint) { car.paint(paint) }
@@ -273,5 +303,5 @@ fun Car3DView(v: CarView, blink: Boolean, modifier: Modifier, fallback: @Composa
             }
         }
     }
-    DisposableEffect(Unit) { car.onSlow = { car3dAuto.value = true; car3dSet(ctx, false); car3dAuto.value = true }; car.start(); onDispose { car.stop() } }
+    DisposableEffect(Unit) { car.onSlow = { car3dAuto.value = true; car3dSet(ctx, false); car3dAuto.value = true }; car.start(); onDispose { car.stop(); ctx.getSharedPreferences("car3d", 0).edit().putBoolean("trying", false).apply() } }
 }

@@ -41,6 +41,8 @@ object CarLive {
     private var connAt = 0L
     private var probes = 0
     private var probeAt = 0L
+    /** 1.4.243: trang đang hiện bảng đồng hồ xe (màn hình chờ xe 3D) đặt mốc này để vòng đọc hỏi 5 lần mỗi giây thay vì 2, cho số tốc độ bám sát xe hơn. Chưa đo trên xe. */
+    @Volatile var fastUntil = 0L
     @Volatile var supAt = 0L                                 // lúc nhận trả lời 9C gần nhất (X.onSup)
     val polling get() = S.connected.value && X.fwFeat and 4 != 0 && supAt >= connAt
     fun start() { if (started) return; started = true; h.post(loop) }
@@ -54,7 +56,7 @@ object CarLive {
                 if (X.fwFeat and 4 != 0 && supAt >= connAt) S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01))
                 else if (supAt < connAt && probes < 5 && now - probeAt >= 3000) { probes++; probeAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01)) }
             }
-            h.postDelayed(this, 500)
+            h.postDelayed(this, if (now < fastUntil) 200L else 500L)
         }
     }
     /** Có dữ liệu xe còn mới (dưới 2 giây) từ lần nối hiện tại. */
