@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.google.protobuf.InvalidProtocolBufferException
 import vn.sklight.car.core.*
 import vn.sklight.car.proto.InputEventIndication
 import vn.sklight.car.proto.PingRequest
@@ -65,7 +66,8 @@ class CarService : Service() {
             else @Suppress("DEPRECATION") it.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
         }
         if (acc == null) {
-            stopSelf()
+            // Intent thieu phu kien: dang co phien song thi giu nguyen, khong thi moi tat dich vu.
+            if (synchronized(lock) { current } == null) stopSelf()
             return START_NOT_STICKY
         }
         synchronized(lock) {
@@ -110,7 +112,7 @@ class CarService : Service() {
     }
 
     /** Mot phien tu luc nhan phu kien toi luc don dep. */
-    private inner class Run(private val accessory: UsbAccessory, private val previous: Run?) : Runnable {
+    private inner class Run(private val accessory: UsbAccessory, private var previous: Run?) : Runnable {
         val thread = Thread(this, "car-session")
         private val stopRequested = AtomicBoolean(false)
         private val tornDown = AtomicBoolean(false)
@@ -131,6 +133,7 @@ class CarService : Service() {
 
         override fun run() {
             previous?.thread?.let { runCatching { it.join(3000) } }
+            previous = null // khong giu day tham chieu cac phien cu
             SessionLog.begin()
             SessionLog.step("nhan phu kien ${accessory.manufacturer}/${accessory.model}")
             try {
@@ -209,6 +212,8 @@ class CarService : Service() {
             var err: Throwable? = null
             main.post {
                 try {
+                    // Runnable tre sau khi da teardown khong duoc hien Presentation (khong ai dismiss nua).
+                    if (stopRequested.get() || tornDown.get()) return@post
                     presentation = CarPresentation(this@CarService, display, c).also { it.show() }
                 } catch (t: Throwable) { err = t } finally { done.countDown() }
             }
@@ -225,7 +230,7 @@ class CarService : Service() {
                     val f = session.nextFrame(if (queue.isEmpty()) 20 else 1)
                     if (f != null) {
                         val m = splitMessage(session.unwrapFrame(f))
-                        if (m != null) when {
+                        if (m != null) try { when {
                             isPingRequest(f.channel, m.id) -> {
                                 val ts = PingRequest.parseFrom(m.body).timestamp
                                 session.send(0, MSG_PING_RESPONSE, PingResponse.newBuilder().setTimestamp(ts).build().toByteArray())
@@ -249,6 +254,8 @@ class CarService : Service() {
                                 MSG_INPUT_BINDING_REQUEST -> session.send(touchCh, MSG_INPUT_BINDING_RESPONSE, byteArrayOf(0x08, 0x00))
                                 MSG_INPUT_EVENT -> onTouch(InputEventIndication.parseFrom(m.body), tw, th, c)
                             }
+                        } } catch (e: InvalidProtocolBufferException) { // tin meo: bo qua, khong giet phien
+                            SessionLog.step("bo tin meo ch=${f.channel} id=0x${m.id.toString(16)}: ${e.message}")
                         }
                     }
                     // Day khung hinh da ma hoa
