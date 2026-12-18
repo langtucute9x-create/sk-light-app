@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.google.protobuf.InvalidProtocolBufferException
+import vn.sklight.car.BuildConfig
 import vn.sklight.car.core.*
 import vn.sklight.car.proto.InputEventIndication
 import vn.sklight.car.proto.PingRequest
@@ -65,7 +66,8 @@ class CarService : Service() {
             if (Build.VERSION.SDK_INT >= 33) it.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
             else @Suppress("DEPRECATION") it.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
         }
-        if (acc == null) {
+        val bench = BuildConfig.BENCH && intent?.getBooleanExtra(EXTRA_BENCH, false) == true
+        if (acc == null && !bench) {
             // Intent thieu phu kien: dang co phien song thi giu nguyen, khong thi moi tat dich vu.
             if (synchronized(lock) { current } == null) stopSelf()
             return START_NOT_STICKY
@@ -73,7 +75,7 @@ class CarService : Service() {
         synchronized(lock) {
             val old = current
             old?.requestStop("phien moi thay the")
-            val run = Run(acc, old)
+            val run = Run(acc, if (bench) intent?.getStringExtra(EXTRA_BENCH_HOST) else null, bench, old)
             current = run
             run.thread.start()
         }
@@ -112,7 +114,12 @@ class CarService : Service() {
     }
 
     /** Mot phien tu luc nhan phu kien toi luc don dep. */
-    private inner class Run(private val accessory: UsbAccessory, private var previous: Run?) : Runnable {
+    private inner class Run(
+        private val accessory: UsbAccessory?,
+        private val benchHost: String?,
+        private val bench: Boolean,
+        private var previous: Run?,
+    ) : Runnable {
         val thread = Thread(this, "car-session")
         private val stopRequested = AtomicBoolean(false)
         private val tornDown = AtomicBoolean(false)
@@ -135,7 +142,8 @@ class CarService : Service() {
             previous?.thread?.let { runCatching { it.join(3000) } }
             previous = null // khong giu day tham chieu cac phien cu
             SessionLog.begin()
-            SessionLog.step("nhan phu kien ${accessory.manufacturer}/${accessory.model}")
+            if (bench) SessionLog.step("ban thu ban: TCP ${benchHost?.takeIf { it.isNotBlank() } ?: "nghe cong ${BENCH_PORT}"}")
+            else SessionLog.step("nhan phu kien ${accessory?.manufacturer}/${accessory?.model}")
             try {
                 stream()
             } catch (e: Throwable) {
@@ -157,9 +165,14 @@ class CarService : Service() {
                 return
             }
             val rules = loadRules()
-            val usb = UsbTransport.open(getSystemService(UsbManager::class.java), accessory) ?: run {
-                SessionLog.error("USB", "khong mo duoc phu kien")
-                return
+            val usb: Transport = if (bench) {
+                try { BenchTransports.open(benchHost) } catch (e: IOException) {
+                    SessionLog.error("TCP", e.message ?: "khong noi duoc"); return
+                } ?: run { SessionLog.error("TCP", "ban nay khong co duong TCP"); return }
+            } else {
+                accessory?.let { UsbTransport.open(getSystemService(UsbManager::class.java), it) } ?: run {
+                    SessionLog.error("USB", "khong mo duoc phu kien"); return
+                }
             }
             transport = usb
             if (stopRequested.get()) return
@@ -310,29 +323,33 @@ class CarService : Service() {
         }
     }
 
-    private companion object {
-        const val CHANNEL = "sk_car"
-        const val NOTIF_ID = 1001
-        const val WAKE_MAX_MS = 6 * 3600_000L
+    companion object {
+        /** Chi co tac dung o ban `bench`. */
+        const val EXTRA_BENCH = "vn.sklight.car.BENCH"
+        const val EXTRA_BENCH_HOST = "vn.sklight.car.BENCH_HOST"
+        const val BENCH_PORT = 5277
+        private const val CHANNEL = "sk_car"
+        private const val NOTIF_ID = 1001
+        private const val WAKE_MAX_MS = 6 * 3600_000L
 
         // Ma thong diep AAP (CHUA kiem voi xe that, Task 9).
-        const val MSG_SHUTDOWN_REQUEST = 0x0F
-        const val MSG_SHUTDOWN_RESPONSE = 0x10
-        const val MSG_MEDIA_DATA = 0x0000       // 8 byte moc gio + H.264
-        const val MSG_MEDIA_CONFIG = 0x8001     // SPS/PPS (theo yeu cau Task 8; AAP goc co the dung 0x0001)
-        const val MSG_AV_SETUP_REQUEST = 0x8000
-        const val MSG_AV_START = 0x8001
-        const val MSG_AV_STOP = 0x8002
-        const val MSG_AV_SETUP_RESPONSE = 0x8003
-        const val MSG_VIDEO_FOCUS_REQUEST = 0x8007
-        const val MSG_VIDEO_FOCUS_INDICATION = 0x8008
-        const val MSG_INPUT_EVENT = 0x8001
-        const val MSG_INPUT_BINDING_REQUEST = 0x8002
-        const val MSG_INPUT_BINDING_RESPONSE = 0x8003
+        private const val MSG_SHUTDOWN_REQUEST = 0x0F
+        private const val MSG_SHUTDOWN_RESPONSE = 0x10
+        private const val MSG_MEDIA_DATA = 0x0000       // 8 byte moc gio + H.264
+        private const val MSG_MEDIA_CONFIG = 0x8001     // SPS/PPS (theo yeu cau Task 8; AAP goc co the dung 0x0001)
+        private const val MSG_AV_SETUP_REQUEST = 0x8000
+        private const val MSG_AV_START = 0x8001
+        private const val MSG_AV_STOP = 0x8002
+        private const val MSG_AV_SETUP_RESPONSE = 0x8003
+        private const val MSG_VIDEO_FOCUS_REQUEST = 0x8007
+        private const val MSG_VIDEO_FOCUS_INDICATION = 0x8008
+        private const val MSG_INPUT_EVENT = 0x8001
+        private const val MSG_INPUT_BINDING_REQUEST = 0x8002
+        private const val MSG_INPUT_BINDING_RESPONSE = 0x8003
 
         /** AVChannelSetupResponse {media_status=READY(2), max_unacked=1, configs=[0]} viet tay protobuf. */
-        val AV_SETUP_READY = byteArrayOf(0x08, 0x02, 0x10, 0x01, 0x18, 0x00)
+        private val AV_SETUP_READY = byteArrayOf(0x08, 0x02, 0x10, 0x01, 0x18, 0x00)
         /** VideoFocusIndication {focus=PROJECTED(1), unrequested=false}. */
-        val VIDEO_FOCUS_PROJECTED = byteArrayOf(0x08, 0x01, 0x10, 0x00)
+        private val VIDEO_FOCUS_PROJECTED = byteArrayOf(0x08, 0x01, 0x10, 0x00)
     }
 }

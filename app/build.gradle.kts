@@ -36,10 +36,20 @@ android {
         }
     }
     buildTypes {
+        debug { buildConfigField("boolean", "BENCH", "false") }
         release {
             signingConfigs.findByName("fixed")?.let { signingConfig = it }
                 ?: run { signingConfig = signingConfigs.getByName("debug") }
             isMinifyEnabled = false
+            buildConfigField("boolean", "BENCH", "false")
+        }
+        // Ban thu ban voi Google DHU qua TCP 5277 (src/bench co TcpTransport). KHONG phat hanh.
+        // Ky bang khoa debug; applicationIdSuffix de cai song song voi ban that.
+        create("bench") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+            applicationIdSuffix = ".bench"
+            buildConfigField("boolean", "BENCH", "true")
         }
     }
     compileOptions {
