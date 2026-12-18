@@ -11,6 +11,7 @@ import vn.sklight.car.proto.*
 private class FakeTransport(private val script: List<ByteArray>) : Transport {
     private val q = LinkedBlockingQueue(script)
     private val closed = CountDownLatch(1)
+    val isClosed get() = closed.count == 0L
     val written = ArrayList<ByteArray>()
     override fun read(): ByteArray {
         q.poll()?.let { return it }
@@ -80,6 +81,27 @@ class SessionTest {
     }
 
     @Test
+    fun afterStreamingBufferedFramesAndSendAreUsable() {
+        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
+        val t = FakeTransport(listOf(
+            msg(0, plain, 2, ver), msg(0, plain, 3, byteArrayOf(9)),
+            msg(0, enc, 6, discovery()) + msg(3, encCtl, 8, ok()),
+            // khung dữ liệu dồn chung lần đọc với phản hồi mở kênh cuối
+            msg(1, encCtl, 8, ok()) + msg(3, enc, 0x8001, byteArrayOf(7)),
+        ))
+        val s = Session(t, PassTls(), 500)
+        assertEquals(Step.STREAMING, s.run({ _, _ -> }, { _, _, _ -> }, { _, _ -> }))
+        val f = s.nextFrame(200)!!
+        assertEquals(3, f.channel)
+        assertEquals(listOf<Byte>(0x80.toByte(), 1, 7), s.unwrapFrame(f).toList())
+        assertEquals(null, s.nextFrame(50))
+        s.send(3, 0x8002, byteArrayOf(5))
+        val last = FrameParser().feed(synchronized(t.written) { t.written.last() }).single()
+        assertEquals(3, last.channel)
+        assertTrue(last.flags and Frame.FLAG_ENCRYPTED != 0) // PassTls không thêm gì; cờ chỉ có khi đã mã hoá
+    }
+
+    @Test
     fun discoveryTimeoutReportsErrorAndStops() {
         val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
         val t = FakeTransport(listOf(msg(0, plain, 2, ver), msg(0, plain, 3, byteArrayOf(9))))
@@ -92,6 +114,7 @@ class SessionTest {
         assertEquals("quá hạn", err!!.second)
         assertEquals(Step.DISCOVERY, end)
         assertTrue(!video)
+        assertTrue(t.isClosed)
         assertTrue(System.currentTimeMillis() - t0 < 2000)
     }
 }

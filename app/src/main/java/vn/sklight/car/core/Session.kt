@@ -84,13 +84,35 @@ class Session(
             openChannel(input.channelId)
             return Step.STREAMING
         } catch (e: Fail) {
-            onError(step, e.msg)
+            failed(step, e.msg, onError)
         } catch (e: Throwable) {
-            onError(step, "lỗi: ${e.message ?: e.javaClass.simpleName}")
+            failed(step, "lỗi: ${e.message ?: e.javaClass.simpleName}", onError)
         }
-        transport.close()
         return step
     }
+
+    private fun failed(step: Step, msg: String, onError: (Step, String) -> Unit) {
+        try { onError(step, msg) } finally { transport.close() }
+    }
+
+    /**
+     * Sau STREAMING: lấy khung kế (kể cả khung đã đệm lúc bắt tay), null nếu hết [timeoutMs].
+     * Ném IOException khi xe ngắt kết nối. Chỉ gọi từ một luồng; payload còn mã hoá, dùng [unwrapFrame].
+     */
+    fun nextFrame(timeoutMs: Long): Frame? {
+        deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        return try { nextFrame() } catch (e: Fail) {
+            if (e.msg == "quá hạn") null else throw java.io.IOException(e.msg)
+        }
+    }
+
+    /** Giải mã payload của khung nếu có cờ ENCRYPTED. */
+    fun unwrapFrame(f: Frame): ByteArray =
+        if (f.flags and Frame.FLAG_ENCRYPTED != 0) tls.unwrap(f.payload) else f.payload
+
+    /** Gửi thông điệp [msgId] (2 byte đầu payload) + [body] trên [channel]; tự mã hoá. [flags] mặc định SINGLE. */
+    fun send(channel: Int, msgId: Int, body: ByteArray, flags: Int = Frame.FLAG_SINGLE) =
+        send(channel, flags, msgId, body)
 
     private fun begin() { deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(stepTimeoutMs) }
 
@@ -113,7 +135,7 @@ class Session(
     private fun await(channel: Int, id: Int): ByteArray {
         while (true) {
             val f = nextFrame()
-            val p = if (f.flags and Frame.FLAG_ENCRYPTED != 0) tls.unwrap(f.payload) else f.payload
+            val p = unwrapFrame(f)
             if (p.size < 2) continue
             val mid = ((p[0].toInt() and 0xFF) shl 8) or (p[1].toInt() and 0xFF)
             val body = p.copyOfRange(2, p.size)
