@@ -1,0 +1,49 @@
+name: Build APK
+on:
+  push:
+    branches: [sk-carplay, 'claude/sk-carplay-**']
+  workflow_dispatch:
+permissions:
+  contents: write
+# Các nhánh claude/ dùng chung bản thử sk-carplay-test: chạy lần lượt để hai lần build không xoá / tạo bản thử cùng lúc
+concurrency:
+  group: ${{ startsWith(github.ref, 'refs/heads/claude/') && 'sk-carplay-test' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Khoa ky (neu co)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
+      - name: Build
+        run: gradle --no-daemon assembleRelease
+      - name: Dat ten APK va ghi file phien ban
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk sk-carplay.apk
+          VC=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "$VC|$VN" > sk-carplay-version.txt
+          cat sk-carplay-version.txt
+          echo "VN=$VN" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: sk-carplay-apk, path: sk-carplay.apk }
+      - name: Phat hanh ban latest
+        if: github.ref == 'refs/heads/sk-carplay'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete sk-carplay-latest --yes --cleanup-tag || true
+          gh release create sk-carplay-latest sk-carplay.apk sk-carplay-version.txt --target "$GITHUB_SHA" --prerelease --title "SK CarPlay $VN (ban thu moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+      - name: Ban thu cua nhanh claude
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete sk-carplay-test --yes --cleanup-tag || true
+          gh release create sk-carplay-test sk-carplay.apk --target "$GITHUB_SHA" --prerelease --title "SK CarPlay $VN (ban thu nhanh ${GITHUB_REF_NAME})" --notes "Build tu commit ${GITHUB_SHA::7}"
