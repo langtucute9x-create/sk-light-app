@@ -140,9 +140,24 @@ fun AppearanceTheme() {
     }
 }
 
-/** Màn hình chờ (bố cục, đồng hồ, hình nền, thời gian chờ), nút nổi và màn hình nổi; nút về mặc định. */
+/**
+ * Trang Cài đặt màn hình chờ (trang 25). 18/12/2026 (chủ dự án): tách khỏi Cài đặt giao diện cho gọn;
+ * mở bằng cách chạm dòng "Màn hình chờ khi xe chạy" ở Cài đặt, và chỉ hiện các lựa chọn khi công tắc đang bật.
+ */
 @Composable
-fun AppearanceIdle() {
+fun IdleSettingsPage() {
+    BackRow(0, "Cài đặt")
+    Card {
+        SwitchRow("Màn hình chờ khi xe chạy", "", S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
+        T(if (S.idleOn.value) "Tốc độ đang đọc được: ${S.carSpeed()} km/h (từ ${S.speedSrc()}). Màn hình chờ chỉ tự mở khi xe chạy từ 10 km/h; xe đứng yên thì không mở."
+          else "Bật lên để chọn bố cục, hình nền và thời gian chờ.", 11, color = Grey)
+    }
+    if (S.idleOn.value) IdleSettingsCard()
+}
+
+/** Thẻ cài đặt màn hình chờ: hình xem thử, bố cục, kiểu đồng hồ, hình nền, thời gian chờ. */
+@Composable
+fun IdleSettingsCard() {
     val open = appearOpen
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -171,6 +186,7 @@ fun AppearanceIdle() {
         }
         Fold(open, "idleLayout", "Bố cục", IDLE_STYLES[S.idleStyle.intValue.coerceIn(0, IDLE_STYLES.size - 1)]) {
             Grid(IDLE_LAYOUTS, 2) { i, m -> Chip(IDLE_STYLES[i], S.idleStyle.intValue == i, m, 44.dp, 12) { S.idleStyle.intValue = i; S.saveSettings() } }
+            if (S.idleStyle.intValue == 11) IdleClusterOptions()
         }
         Divider()
         Fold(open, "idleClock", "Kiểu đồng hồ", IDLE_CLOCKS[S.idleClock.intValue.coerceIn(0, IDLE_CLOCKS.size - 1)]) {
@@ -192,6 +208,13 @@ fun AppearanceIdle() {
             Grid(listOf(5, 10, 15, 20, 30, 60), 3) { v, m -> Chip("$v " + L.tr("giây"), S.idleDelay.intValue == v, m, 40.dp, 12) { S.idleDelay.intValue = v; S.saveSettings() } }
         }
     }
+}
+
+/** Nút nổi và màn hình nổi, vị trí menu; nút về mặc định. (Màn hình chờ đã tách sang trang riêng, xem [IdleSettingsPage].) */
+@Composable
+fun AppearanceIdle() {
+    val open = appearOpen
+    val ctx = LocalContext.current
     Card {
         GroupTitle(Icons.Filled.Wallpaper, "Nút nổi và màn hình nổi", 16)
         Spacer(Modifier.height(12.dp))

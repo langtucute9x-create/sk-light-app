@@ -12,8 +12,8 @@ android {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 330
-        versionName = "1.4.240"
+        versionCode = 331
+        versionName = "1.4.241"
     }
 
     // Co khoa rieng (GitHub Secrets) thi ky bang khoa do, khong thi dung khoa debug.
@@ -59,4 +59,8 @@ dependencies {
     implementation("androidx.car.app:app:1.4.0")       // Android Auto (CarUi.kt)
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.zxing:core:3.5.3")
+    // 1.4.241: dựng xe 3D ở trang Trạng thái xe trực tiếp (Car3D.kt)
+    implementation("com.google.android.filament:filament-android:1.56.0")
+    implementation("com.google.android.filament:gltfio-android:1.56.0")
+    implementation("com.google.android.filament:filament-utils-android:1.56.0")
 }

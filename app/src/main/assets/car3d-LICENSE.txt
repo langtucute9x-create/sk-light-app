@@ -1,0 +1,6 @@
+car3d.glb: "Car Concept" by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/),
+from KhronosGroup/glTF-Sample-Assets (Models/CarConcept). Based on "FREE Concept Car 004" by Unity Fan (CC0).
+Used unmodified as a file; the app hides the licence plate (Khronos logo is a trademark, not licensed) and moves doors, hatch, wheels and lights at run time.
+
+Đèn báo ở trang Trạng thái xe: IconOven (Appic Marketing), Nodo Icons, UIX Icons (MD Rakib Shekh), đều giấy phép MIT.

@@ -180,7 +180,7 @@ fun SceneRow() {
 
 // ===================== THẺ "KHI LÁI XE" TRONG CÀI ĐẶT =====================
 // 4 kiểu đầu giữ nguyên thứ tự cũ (số thứ tự đã lưu trong máy người dùng)
-val IDLE_STYLES = listOf("Đồng hồ + tốc độ", "Chỉ đồng hồ", "Tốc độ lớn", "Ảnh của tôi", "Đồng hồ kim", "Vòng tốc độ", "Dẫn đường", "Nhạc đang phát", "Tối giản", "Đồng hồ 2,5D", "Số lật")
+val IDLE_STYLES = listOf("Đồng hồ + tốc độ", "Chỉ đồng hồ", "Tốc độ lớn", "Ảnh của tôi", "Đồng hồ kim", "Vòng tốc độ", "Dẫn đường", "Nhạc đang phát", "Tối giản", "Đồng hồ 2,5D", "Số lật", "Mô phỏng xe 3D")
 /** Kiểu đồng hồ số trên màn hình chờ (áp dụng cho các bố cục có đồng hồ số). */
 val IDLE_CLOCKS = listOf("Số đậm", "Số mảnh", "Neon", "Số viền", "Số lật", "Kim")
 /** Hình nền màn hình chờ. Bố cục "Tối giản" luôn nền đen. */
@@ -250,10 +250,17 @@ fun DriveCard() {
             )
         }
         Divider()
-        SwitchRow("Màn hình chờ khi xe chạy", "", S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
-        if (S.idleOn.value) {
-            val v = S.carSpeed()
-            T("Tốc độ đang đọc được: $v km/h (từ ${S.speedSrc()}). Màn hình chờ chỉ tự mở khi xe chạy từ 10 km/h; xe đứng yên thì không mở.", 11, color = Grey)
+        // 18/12/2026 (chủ dự án): chạm dòng này mở trang Cài đặt màn hình chờ (chỉ khi đang bật), công tắc vẫn bật tắt tại chỗ
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
+            Row(Modifier.weight(1f).clickable(enabled = S.idleOn.value) { S.subPage.intValue = 25 }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("Màn hình chờ khi xe chạy", 15, FontWeight.Bold)
+                    if (S.idleOn.value) T("Chạm để chọn bố cục, hình nền, thời gian chờ", 12, color = Grey)
+                }
+                if (S.idleOn.value) Icon(Icons.Filled.ChevronRight, null, tint = Grey, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            SkSwitch(S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
         }
         Divider()
         SwitchRow("Nút nổi trên màn hình", "", S.floatOn.value) {
@@ -534,6 +541,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
                     } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Gauge25(spd, limit, round * 1.1f, accent); Spacer(Modifier.height(16.dp)); FlipClock(time, (big * 0.6f).dp, accent)
                     }
+                    style == 11 -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { IdleCluster(preview, maxHeight) }     // bảng đồng hồ xe + xe 3D theo trạng thái xe trực tiếp
                     style == 10 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         FlipClock(time, (if (wide) big * 1.3f else big * 0.85f).dp, accent)
                         if (spd > 0) { Spacer(Modifier.height(14.dp)); Text("$spd km/h", fontSize = (if (wide) 30 else 22).sp, fontWeight = FontWeight.Bold, color = spdColor, fontFamily = Inter) }
@@ -546,7 +554,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
                 }
             }
             // logo SK thở phía dưới đồng hồ (vị trí 2 trong bản demo, chủ dự án duyệt 27/11)
-            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) { LogoBreath(if (wide) 30.dp else 24.dp, plain) }
+            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) { if (style != 11) LogoBreath(if (wide) 30.dp else 24.dp, plain) }
             if (style == 6 && !nav) T("Chưa có chỉ đường. Mở app bản đồ và bắt đầu dẫn đường, chỉ dẫn sẽ hiện lớn ở đây.", 13, color = DimTxt, modifier = Modifier.padding(bottom = 10.dp))
             // app bản đồ đang dẫn đường: mọi kiểu đều có thẻ chỉ đường (kiểu "Dẫn đường" đã hiện bản lớn ở trên)
             if (nav && style != 6) { NavCard(false, wide); Spacer(Modifier.height(10.dp)) }

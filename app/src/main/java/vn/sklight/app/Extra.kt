@@ -728,6 +728,8 @@ fun ExtraPage(sp: Int) {
         21 -> RxLogPage()
         22 -> NavTestPage()
         23 -> LiveCarPage()
+        24 -> CarStatusPage()
+        25 -> IdleSettingsPage()
         else -> DiagPage()
     }
 }
@@ -907,6 +909,7 @@ fun FactoryPage() {
         Feature(Icons.Filled.BluetoothSearching, "Ghép nối hộp phụ", "") { S.subPage.intValue = 5 }
         // 14/12/2026 (chủ dự án): Nâng cấp phần mềm hộp nằm trong Cài đặt nhà máy. Chỉ hộp Pocket Link (trang này không mở cho ATW / RCH)
         if (!S.commonBox()) Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm hộp", "") { S.subPage.intValue = 17 }
+        // 18/12/2026 (chủ dự án): bảng đồng hồ xe chuyển thành bố cục màn hình chờ "Mô phỏng xe 3D" (Cài đặt giao diện), không còn mục ở đây
     }
     Card {
         T("Đặt lại", 15, FontWeight.Bold)
