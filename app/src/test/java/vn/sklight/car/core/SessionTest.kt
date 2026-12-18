@@ -31,6 +31,15 @@ private class PassTls : TlsLayer {
     override fun unwrap(b: ByteArray) = b
 }
 
+/** Bước đầu đã trả flight cuối và báo xong: xe không gửi thêm khung TLS nào. */
+private class FinalFlightTls : TlsLayer {
+    private var done = false
+    override fun handshakeStep(incoming: ByteArray): ByteArray? { done = true; return byteArrayOf(9) }
+    override fun handshakeComplete() = done
+    override fun wrap(b: ByteArray) = b
+    override fun unwrap(b: ByteArray) = b
+}
+
 private fun msg(ch: Int, flags: Int, id: Int, body: ByteArray = ByteArray(0)): ByteArray =
     encodeFrame(Frame(ch, flags, byteArrayOf((id shr 8).toByte(), id.toByte()) + body))
 
@@ -100,6 +109,20 @@ class SessionTest {
         val last = FrameParser().feed(synchronized(t.written) { t.written.last() }).single()
         assertEquals(3, last.channel)
         assertTrue(last.flags and Frame.FLAG_ENCRYPTED != 0) // PassTls không thêm gì; cờ chỉ có khi đã mã hoá
+    }
+
+    @Test
+    fun finalFlightWithHandshakeCompleteDoesNotWaitForCarFrame() {
+        val ver = VersionResponse.newBuilder().setMajor(1).setMinor(1).setStatus(VersionResponse.Status.MATCH).build().toByteArray()
+        val t = FakeTransport(listOf(
+            msg(0, plain, 2, ver), // không có khung TLS từ xe
+            msg(0, enc, 6, discovery()) + msg(3, encCtl, 8, ok()),
+            msg(1, encCtl, 8, ok()),
+        ))
+        val end = Session(t, FinalFlightTls(), 500).run({ _, _ -> }, { _, _, _ -> }, { _, _ -> })
+        assertEquals(Step.STREAMING, end)
+        val sent = synchronized(t.written) { t.written.toList() }.flatMap { FrameParser().feed(it) }
+        assertTrue(sent.any { it.channel == 0 && it.payload.toList() == listOf<Byte>(0, 3, 9) })
     }
 
     @Test

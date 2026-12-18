@@ -34,6 +34,7 @@ class RealTls(keyManagers: Array<KeyManager>) : TlsLayer {
             useClientMode = false
             wantClientAuth = true
             enabledProtocols = arrayOf("TLSv1.2")
+            beginHandshake() // status NEED_UNWRAP ngay; không để NOT_HANDSHAKING bị hiểu là "xong" (xác nhận Conscrypt ở T9)
         }
 
     private var pending = ByteArray(0)
@@ -45,7 +46,6 @@ class RealTls(keyManagers: Array<KeyManager>) : TlsLayer {
     override fun handshakeComplete() = handshakeDone
 
     private var finishedReported = false
-    private var sawHello = false
 
     private fun runTasks() {
         var t = engine.delegatedTask
@@ -77,11 +77,8 @@ class RealTls(keyManagers: Array<KeyManager>) : TlsLayer {
     override fun handshakeStep(incoming: ByteArray): ByteArray? {
         if (finishedReported) return null
         pending += incoming
-        // Chưa có ClientHello thì SSLEngine còn NOT_HANDSHAKING: chưa xong, đừng báo xong.
-        if (!sawHello && pending.isEmpty()) return ByteArray(0)
         val out = ByteArrayOutputStream()
         val plain = ByteArrayOutputStream()
-        if (!sawHello) { sawHello = true; drain(plain) } // byte đầu tiên khởi động bắt tay phía server
         var guard = 0
         loop@ while (guard++ < 10_000) {
             when (engine.handshakeStatus) {

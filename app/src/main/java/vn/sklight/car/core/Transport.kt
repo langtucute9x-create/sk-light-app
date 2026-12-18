@@ -9,7 +9,8 @@ interface Transport {
 
 /**
  * Lớp mã hoá. [handshakeStep] nhận byte bắt tay từ xe (rỗng ở bước đầu), trả byte cần gửi
- * (mảng rỗng = chưa có gì để gửi) hoặc null khi bắt tay đã xong. Cài thật ở Task 6.
+ * (mảng rỗng = chưa có gì để gửi) hoặc null khi bắt tay đã xong. Bước TLS kết thúc khi [handshakeStep] trả null
+ * HOẶC [handshakeComplete] true (sau khi gửi flight cuối đã trả). Cài thật: RealTls.
  */
 interface TlsLayer {
     fun handshakeStep(incoming: ByteArray): ByteArray?
