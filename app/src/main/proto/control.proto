@@ -1,0 +1,71 @@
+// Thong diep kenh dieu khien Android Auto (viet lai tu ban mo ta cong khai, danh so theo aasdk).
+syntax = "proto3";
+package vn.sklight.car.proto;
+option java_package = "vn.sklight.car.proto";
+option java_multiple_files = true;
+
+import "media.proto";
+import "input.proto";
+import "sensor.proto";
+
+message VersionRequest {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+message VersionResponse {
+  enum Status {
+    MATCH = 0;
+    MISMATCH = 65535;
+  }
+  uint32 major = 1;
+  uint32 minor = 2;
+  Status status = 3;
+}
+
+message ChannelOpenRequest {
+  int32 priority = 1;
+  int32 channel_id = 2;
+}
+
+message ChannelOpenResponse {
+  enum Status {
+    STATUS_OK = 0;
+    STATUS_FAIL = 1;
+  }
+  Status status = 1;
+}
+
+message PingRequest {
+  int64 timestamp = 1;
+  bool bug_report = 2;
+}
+
+message PingResponse {
+  int64 timestamp = 1;
+}
+
+message ServiceDiscoveryRequest {
+  string device_name = 4;
+  string device_brand = 5;
+}
+
+message ChannelDescriptor {
+  uint32 channel_id = 1;
+  SensorChannel sensor_channel = 2;
+  AVChannel av_channel = 3;
+  InputChannel input_channel = 4;
+}
+
+message ServiceDiscoveryResponse {
+  repeated ChannelDescriptor channels = 1;
+  string head_unit_name = 2;
+  string car_model = 3;
+  string car_year = 4;
+  string car_serial = 5;
+  bool driver_position_left = 6;
+  string headunit_manufacturer = 7;
+  string headunit_model = 8;
+  string sw_build = 9;
+  string sw_version = 10;
+}

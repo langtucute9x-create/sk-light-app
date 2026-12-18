@@ -1,0 +1,36 @@
+syntax = "proto3";
+package vn.sklight.car.proto;
+option java_package = "vn.sklight.car.proto";
+option java_multiple_files = true;
+
+enum AVStreamType {
+  AV_STREAM_NONE = 0;
+  AV_STREAM_AUDIO = 1;
+  AV_STREAM_VIDEO = 3;
+}
+
+enum VideoResolution {
+  VIDEO_RES_UNSPECIFIED = 0;
+  VIDEO_800x480 = 1;
+  VIDEO_1280x720 = 2;
+  VIDEO_1920x1080 = 3;
+}
+
+enum VideoFps {
+  VIDEO_FPS_UNSPECIFIED = 0;
+  VIDEO_FPS_30 = 1;
+  VIDEO_FPS_60 = 2;
+}
+
+message VideoConfig {
+  VideoResolution video_resolution = 1;
+  VideoFps video_fps = 2;
+  uint32 margin_width = 3;
+  uint32 margin_height = 4;
+  uint32 dpi = 5;
+}
+
+message AVChannel {
+  AVStreamType stream_type = 1;
+  repeated VideoConfig video_configs = 5;
+}

@@ -1,0 +1,32 @@
+syntax = "proto3";
+package vn.sklight.car.proto;
+option java_package = "vn.sklight.car.proto";
+option java_multiple_files = true;
+
+enum SensorType {
+  SENSOR_UNSPECIFIED = 0;
+  SENSOR_NIGHT_DATA = 10;
+  SENSOR_DRIVING_STATUS = 13;
+}
+
+message Sensor {
+  SensorType type = 1;
+}
+
+message SensorChannel {
+  repeated Sensor sensors = 1;
+}
+
+message NightMode {
+  bool is_night = 1;
+}
+
+message DrivingStatus {
+  // 0 = chay tu do; bit 31 tro len theo mo ta cong khai (hang che bang cach khong bat).
+  int32 status = 1;
+}
+
+message SensorEventIndication {
+  repeated NightMode night_mode = 10;
+  repeated DrivingStatus driving_status = 13;
+}
