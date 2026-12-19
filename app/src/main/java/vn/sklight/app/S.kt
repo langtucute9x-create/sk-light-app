@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = "1.4.246"
+    const val VER = BuildConfig.VERSION_NAME          // 1.4.250: lấy từ versionName, trước gõ tay nên bản 1.4.247–249 vẫn hiện 1.4.246
     private var inited = false
     lateinit var app: Context
     lateinit var ble: BleLed
