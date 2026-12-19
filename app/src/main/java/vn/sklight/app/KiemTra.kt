@@ -209,6 +209,8 @@ fun FaultCheckPage() {
                 Spacer(Modifier.height(8.dp))
                 fun report(): String {
                     val sb = StringBuilder("Báo cáo kiểm tra lỗi đèn SK Light ${S.VER}\n")
+                    sb.append("Lúc: ${java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.US).format(java.util.Date())}\n")
+                    sb.append("Máy: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n")
                     if (S.devName.value.isNotEmpty()) sb.append("Hộp: ${S.devName.value}\n")
                     checks.forEach { sb.append("- ${it.name}: ${it.note}${if (it.bad) " (CẦN XEM)" else ""}\n") }
                     if (faults.isEmpty()) sb.append("- Thử đèn: không thấy lỗi\n")
@@ -223,6 +225,16 @@ fun FaultCheckPage() {
                     (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("kiem-tra-loi", txt))
                     // ảnh lưu tạm vào cache/update (đường FileProvider có sẵn của trình cập nhật)
                     val uris = ArrayList<android.net.Uri>()
+                    // 1.4.246 (anh Sơn 19/12): Zalo bỏ phần chữ khi gửi kèm ảnh, video nên gara chỉ nhận được ảnh. Vẽ nội dung báo cáo thành một ảnh
+                    // và gửi làm ảnh đầu tiên, để nội dung luôn tới nơi cùng ảnh, video.
+                    if (photos.isNotEmpty() || hasVid) try {
+                        val f = java.io.File(java.io.File(ctx.cacheDir, "update").apply { mkdirs() }, "kiem-tra-loi-noi-dung.jpg")
+                        val bmp = reportImage(txt)
+                        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        bmp.recycle()
+                        uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f))
+                    } catch (_: Throwable) {}
+                    val nTxt = uris.size
                     try {
                         val dir = java.io.File(ctx.cacheDir, "update").apply { mkdirs() }
                         photos.forEachIndexed { i, b ->
@@ -230,7 +242,7 @@ fun FaultCheckPage() {
                             f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                             uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f))
                         }
-                    } catch (_: Exception) { uris.clear() }
+                    } catch (_: Exception) { while (uris.size > nTxt) uris.removeAt(uris.size - 1) }
                     val nImg = uris.size
                     if (hasVid && vidFile.exists()) try { uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", vidFile)) } catch (_: Exception) {}
                     val mime = if (uris.size > nImg) (if (nImg == 0) "video/mp4" else "*/*") else "image/jpeg"
@@ -244,7 +256,7 @@ fun FaultCheckPage() {
                         if (zalo) Notice.show(ctx, L.tr("Máy chưa cài Zalo, chọn ứng dụng khác."))
                         ctx.startActivity(Intent.createChooser(send, "Gửi báo cáo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
-                    if (uris.isNotEmpty()) Notice.show(ctx, L.tr("Đã chép nội dung báo cáo. Nếu Zalo chỉ gửi ảnh, video thì dán nội dung vào ô chat."))
+                    if (uris.isNotEmpty()) Notice.show(ctx, L.tr("Nội dung báo cáo được gửi thành ảnh đầu tiên. Nội dung cũng đã được chép sẵn, dán vào ô chat nếu cần."))
                 }
                 FillBtn("Gửi qua Zalo", Icons.Filled.Share, Color(0xFF0068FF), Modifier.fillMaxWidth()) { share(true) }
                 Spacer(Modifier.height(8.dp))
@@ -256,4 +268,15 @@ fun FaultCheckPage() {
         OutlineBtn("Quay lại", Modifier.weight(1f)) { if (step > 1) step-- }
         OutlineBtn(if (step == 4) "Kiểm tra lại" else "Tiếp tục", Modifier.weight(2f)) { step = if (step == 4) 1 else step + 1; if (step == 2) light() }
     }
+}
+
+/** Vẽ nội dung báo cáo thành ảnh nền trắng chữ đen, rộng 1080 px, cao theo số dòng (tối đa 6000 px). */
+private fun reportImage(txt: String): Bitmap {
+    val w = 1080; val pad = 48
+    val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 38f }
+    val lay = android.text.StaticLayout.Builder.obtain(txt, 0, txt.length, tp, w - pad * 2).setLineSpacing(8f, 1f).build()
+    val bmp = Bitmap.createBitmap(w, (lay.height + pad * 2).coerceIn(200, 6000), Bitmap.Config.RGB_565)
+    val c = android.graphics.Canvas(bmp); c.drawColor(android.graphics.Color.WHITE)
+    c.translate(pad.toFloat(), pad.toFloat()); lay.draw(c)
+    return bmp
 }

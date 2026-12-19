@@ -146,18 +146,46 @@ fun AppearanceTheme() {
  */
 @Composable
 fun IdleSettingsPage() {
+    IdleSettingsLeft(false)
+}
+
+/** Cột cài đặt của trang màn hình chờ. [split] = màn hình ngang: hình xem thử nằm riêng ở cột phải ([IdlePreviewCard]), cột này chỉ còn các lựa chọn. */
+@Composable
+fun IdleSettingsLeft(split: Boolean) {
     BackRow(0, "Cài đặt")
     Card {
         SwitchRow("Màn hình chờ khi xe chạy", "", S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
         T(if (S.idleOn.value) "Tốc độ đang đọc được: ${S.carSpeed()} km/h (từ ${S.speedSrc()}). Màn hình chờ chỉ tự mở khi xe chạy từ 10 km/h; xe đứng yên thì không mở."
           else "Bật lên để chọn bố cục, hình nền và thời gian chờ.", 11, color = Grey)
     }
-    if (S.idleOn.value) IdleSettingsCard()
+    if (S.idleOn.value) IdleSettingsCard(!split)
+}
+
+/** Hình xem thử màn hình chờ, thu nhỏ đúng tỉ lệ màn hình. */
+@Composable
+fun IdlePreview() {
+    val cfg = LocalConfiguration.current
+    val sw = cfg.screenWidthDp; val sh = cfg.screenHeightDp
+    val wideScr = sw > sh && sw >= 600
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(sw.toFloat() / sh).clip(RoundedCornerShape(Theme.r(10))).border(1.dp, Bd, RoundedCornerShape(Theme.r(10)))) {
+        val k = maxWidth.value / sw
+        Box(Modifier.requiredSize(sw.dp, sh.dp).graphicsLayer(scaleX = k, scaleY = k, transformOrigin = TransformOrigin(0.5f, 0.5f))) { IdleScreen(wideScr, true) }
+    }
+}
+
+/** Cột phải ở màn hình ngang: hình xem thử, hoặc lời nhắc khi màn hình chờ đang tắt. */
+@Composable
+fun IdlePreviewCard() {
+    Card {
+        GroupTitle(Icons.Filled.Wallpaper, "Xem thử màn hình chờ", 16)
+        Spacer(Modifier.height(4.dp))
+        if (S.idleOn.value) IdlePreview() else T("Bật \"Màn hình chờ khi xe chạy\" ở cột bên trái để xem thử.", 12, color = Grey)
+    }
 }
 
 /** Thẻ cài đặt màn hình chờ: hình xem thử, bố cục, kiểu đồng hồ, hình nền, thời gian chờ. */
 @Composable
-fun IdleSettingsCard() {
+fun IdleSettingsCard(withPreview: Boolean = true) {
     val open = appearOpen
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -174,16 +202,7 @@ fun IdleSettingsCard() {
         GroupTitle(Icons.Filled.Wallpaper, "Màn hình chờ", 16)
         Spacer(Modifier.height(4.dp))
         // hình xem thử luôn hiện (chủ dự án 04/12: ẩn hiện làm trang nhảy)
-        run {
-            val cfg = LocalConfiguration.current
-            val sw = cfg.screenWidthDp; val sh = cfg.screenHeightDp
-            val wideScr = sw > sh && sw >= 600
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(sw.toFloat() / sh).clip(RoundedCornerShape(Theme.r(10))).border(1.dp, Bd, RoundedCornerShape(Theme.r(10)))) {
-                val k = maxWidth.value / sw
-                Box(Modifier.requiredSize(sw.dp, sh.dp).graphicsLayer(scaleX = k, scaleY = k, transformOrigin = TransformOrigin(0.5f, 0.5f))) { IdleScreen(wideScr, true) }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
+        if (withPreview) { IdlePreview(); Spacer(Modifier.height(8.dp)) }
         Fold(open, "idleLayout", "Bố cục", IDLE_STYLES[S.idleStyle.intValue.coerceIn(0, IDLE_STYLES.size - 1)]) {
             Grid(IDLE_LAYOUTS, 2) { i, m -> Chip(IDLE_STYLES[i], S.idleStyle.intValue == i, m, 44.dp, 12) { S.idleStyle.intValue = i; S.saveSettings() } }
             if (S.idleStyle.intValue == 11) IdleClusterOptions()

@@ -208,7 +208,8 @@ fun Root() {
                         TwoCol(leftW.dp, { NavTop(granted, open) { tab = 1 }; SimCard() }, { NavBottom(granted, open, false) }, half = true)
                     }
                     4 -> TwoCol(leftW.dp, { DriverTop() }, { DriverBottom() }, half = true)
-                    else -> if (S.subPage.intValue == 13 || S.subPage.intValue == 25) WideOne { ExtraPage(S.subPage.intValue) }
+                    else -> if (S.subPage.intValue == 25) TwoCol((avail * 0.32f).coerceIn(290f, 340f).dp, { IdleSettingsLeft(true) }, { IdlePreviewCard() })   // cài đặt màn hình chờ: cột trái hẹp là lựa chọn, cột phải là hình xem thử
+                    else if (S.subPage.intValue == 13) WideOne { ExtraPage(S.subPage.intValue) }
                     else if (S.subPage.intValue == 24) Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 10.dp)) { ExtraPage(24) }   // bảng đồng hồ xe: dùng hết bề ngang, không chia hai cột
                     else if (S.subPage.intValue >= 5) WideSub { ExtraPage(S.subPage.intValue) }
                     else if (S.subPage.intValue == 4) WideSub { VoicePage() }
