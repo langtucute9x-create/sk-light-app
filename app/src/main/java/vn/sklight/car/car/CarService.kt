@@ -29,7 +29,10 @@ import kotlinx.coroutines.launch
 import com.google.protobuf.InvalidProtocolBufferException
 import vn.sklight.car.BuildConfig
 import vn.sklight.car.core.*
+import vn.sklight.car.proto.AVChannelSetupRequest
+import vn.sklight.car.proto.AVChannelStartIndication
 import vn.sklight.car.proto.InputEventIndication
+import vn.sklight.car.proto.MediaCodecType
 import vn.sklight.car.proto.PingRequest
 import vn.sklight.car.proto.PingResponse
 import vn.sklight.car.proto.TouchAction
@@ -177,7 +180,8 @@ class CarService : Service() {
             transport = usb
             if (stopRequested.get()) return
 
-            val session = Session(usb, RealTls(km), 10_000)
+            // DHU noi qua adb-forward co the lau hon 10s moi gui VersionRequest -> noi thoi gian cho o ban thu ban.
+            val session = Session(usb, RealTls(km), if (bench) 45_000 else 10_000)
             var cfg: VideoCfg? = null
             var hu = HeadUnit("", "")
             var videoCh = -1
@@ -237,7 +241,11 @@ class CarService : Service() {
         /** Vong chay: MOT luong. Doc khung (tra loi ping, chu y kenh hinh/cham) roi day khung hinh da ma hoa ra. */
         private fun loop(session: Session, s: VideoSink, c: VideoCfg, videoCh: Int, touchCh: Int, tw: Int, th: Int) {
             var started = false
-            fun sendConfig(ef: EncodedFrame) = session.sendFragmented(videoCh, MSG_MEDIA_CONFIG, ef.data)
+            // Chieu CHUAN (da kiem voi DHU that): dien thoai CHU DONG thiet lap kenh hinh.
+            // Gui AVChannelSetupRequest(H264) -> doi AVChannelSetupResponse -> gui AVChannelStartIndication -> day media.
+            session.send(videoCh, MSG_AV_SETUP_REQUEST,
+                AVChannelSetupRequest.newBuilder().setMediaCodecType(MediaCodecType.MEDIA_CODEC_VIDEO_H264).build().toByteArray())
+            SessionLog.step("gui AVChannelSetupRequest(H264)")
             try {
                 while (!stopRequested.get()) {
                     val f = session.nextFrame(if (queue.isEmpty()) 20 else 1)
@@ -253,15 +261,16 @@ class CarService : Service() {
                                 requestStop("xe yeu cau ngat"); break
                             }
                             f.channel == videoCh -> when (m.id) {
-                                MSG_AV_SETUP_REQUEST -> session.send(videoCh, MSG_AV_SETUP_RESPONSE, AV_SETUP_READY)
-                                MSG_VIDEO_FOCUS_REQUEST -> session.send(videoCh, MSG_VIDEO_FOCUS_INDICATION, VIDEO_FOCUS_PROJECTED)
-                                MSG_AV_START -> {
+                                MSG_AV_SETUP_RESPONSE -> {
+                                    // Xe chap nhan thiet lap -> bao bat dau, roi day hinh.
+                                    session.send(videoCh, MSG_AV_START_INDICATION,
+                                        AVChannelStartIndication.newBuilder().setSession(1).setConfig(0).build().toByteArray())
                                     started = true; waitIdr = true
                                     s.requestKeyFrame()
-                                    s.configFrame?.let { sendConfig(it) } // config truoc moi IDR
-                                    SessionLog.step("xe bat dau nhan hinh")
+                                    SessionLog.step("xe nhan thiet lap hinh -> bat dau day hinh")
                                 }
-                                MSG_AV_STOP -> started = false
+                                MSG_VIDEO_FOCUS_INDICATION -> SessionLog.step("xe cap video focus")
+                                MSG_AV_MEDIA_ACK -> {} // dieu tiet luong: bo qua
                             }
                             f.channel == touchCh -> when (m.id) {
                                 MSG_INPUT_BINDING_REQUEST -> session.send(touchCh, MSG_INPUT_BINDING_RESPONSE, byteArrayOf(0x08, 0x00))
@@ -271,16 +280,21 @@ class CarService : Service() {
                             SessionLog.step("bo tin meo ch=${f.channel} id=0x${m.id.toString(16)}: ${e.message}")
                         }
                     }
-                    // Day khung hinh da ma hoa
+                    // Day khung hinh da ma hoa. SPS/PPS gan vao dau moi IDR (Annex-B inline), khong gui rieng.
                     while (true) {
                         val ef = queue.poll() ?: break
                         if (!started) continue
-                        if (ef.config) { sendConfig(ef); continue }
+                        if (ef.config) continue // da lay qua s.configFrame; khong gui rieng
+                        val payload: ByteArray
                         if (ef.keyFrame) {
-                            s.configFrame?.let { sendConfig(it) } // gui lai config truoc moi IDR
                             waitIdr = false
-                        } else if (waitIdr) continue
-                        session.sendFragmented(videoCh, MSG_MEDIA_DATA, mediaDataBody(ef.ptsUs, ef.data))
+                            val cfgBytes = s.configFrame?.data
+                            payload = if (cfgBytes != null) cfgBytes + ef.data else ef.data
+                        } else {
+                            if (waitIdr) continue
+                            payload = ef.data
+                        }
+                        session.sendFragmented(videoCh, MSG_MEDIA_DATA, mediaDataBody(ef.ptsUs, payload))
                     }
                 }
             } catch (e: IOException) { // diem danh dau mat ket noi chi ban mot lan; dung vong tai day
@@ -332,24 +346,18 @@ class CarService : Service() {
         private const val NOTIF_ID = 1001
         private const val WAKE_MAX_MS = 6 * 3600_000L
 
-        // Ma thong diep AAP (CHUA kiem voi xe that, Task 9).
+        // Ma thong diep AAP. Kenh dieu khien (shutdown) rieng; cac ma kenh AV xem core/AapMedia.kt.
         private const val MSG_SHUTDOWN_REQUEST = 0x0F
         private const val MSG_SHUTDOWN_RESPONSE = 0x10
-        private const val MSG_MEDIA_DATA = 0x0000       // 8 byte moc gio + H.264
-        private const val MSG_MEDIA_CONFIG = 0x8001     // SPS/PPS (theo yeu cau Task 8; AAP goc co the dung 0x0001)
-        private const val MSG_AV_SETUP_REQUEST = 0x8000
-        private const val MSG_AV_START = 0x8001
-        private const val MSG_AV_STOP = 0x8002
-        private const val MSG_AV_SETUP_RESPONSE = 0x8003
-        private const val MSG_VIDEO_FOCUS_REQUEST = 0x8007
-        private const val MSG_VIDEO_FOCUS_INDICATION = 0x8008
-        private const val MSG_INPUT_EVENT = 0x8001
-        private const val MSG_INPUT_BINDING_REQUEST = 0x8002
-        private const val MSG_INPUT_BINDING_RESPONSE = 0x8003
-
-        /** AVChannelSetupResponse {media_status=READY(2), max_unacked=1, configs=[0]} viet tay protobuf. */
-        private val AV_SETUP_READY = byteArrayOf(0x08, 0x02, 0x10, 0x01, 0x18, 0x00)
-        /** VideoFocusIndication {focus=PROJECTED(1), unrequested=false}. */
-        private val VIDEO_FOCUS_PROJECTED = byteArrayOf(0x08, 0x01, 0x10, 0x00)
+        // Chieu dien-thoai-chu-dong (da kiem voi DHU): gui SETUP_REQUEST/START_INDICATION/MEDIA; nhan SETUP_RESPONSE/FOCUS/ACK.
+        private const val MSG_MEDIA_DATA = MSG_AV_MEDIA_WITH_TIMESTAMP   // 0x0000: 8 byte moc gio + H.264
+        private const val MSG_AV_SETUP_REQUEST = vn.sklight.car.core.MSG_AV_SETUP_REQUEST   // 0x8000
+        private const val MSG_AV_START_INDICATION = vn.sklight.car.core.MSG_AV_START_INDICATION // 0x8001
+        private const val MSG_AV_SETUP_RESPONSE = vn.sklight.car.core.MSG_AV_SETUP_RESPONSE // 0x8003
+        private const val MSG_AV_MEDIA_ACK = vn.sklight.car.core.MSG_AV_MEDIA_ACK           // 0x8004
+        private const val MSG_VIDEO_FOCUS_INDICATION = MSG_AV_VIDEO_FOCUS_INDICATION        // 0x8008
+        private const val MSG_INPUT_EVENT = MSG_INPUT_EVENT_INDICATION   // 0x8001 (kenh input)
+        private const val MSG_INPUT_BINDING_REQUEST = vn.sklight.car.core.MSG_INPUT_BINDING_REQUEST   // 0x8002
+        private const val MSG_INPUT_BINDING_RESPONSE = vn.sklight.car.core.MSG_INPUT_BINDING_RESPONSE // 0x8003
     }
 }

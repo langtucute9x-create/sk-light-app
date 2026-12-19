@@ -12,6 +12,24 @@ fun splitMessage(plain: ByteArray): AapMessage? {
 const val MSG_PING_REQUEST = 0x0B
 const val MSG_PING_RESPONSE = 0x0C
 
+// Message id RIÊNG của kênh AV (hình/tiếng) — theo aasdk. Đi kèm cờ CONTROL cho các message điều khiển.
+const val MSG_AV_MEDIA_WITH_TIMESTAMP = 0x0000 // ta đẩy khung hình kèm mốc giờ
+const val MSG_AV_MEDIA = 0x0001
+const val MSG_AV_SETUP_REQUEST = 0x8000        // ta gửi: chọn cấu hình
+const val MSG_AV_START_INDICATION = 0x8001     // đầu xe báo bắt đầu (session, config)
+const val MSG_AV_STOP_INDICATION = 0x8002
+const val MSG_AV_SETUP_RESPONSE = 0x8003       // đầu xe đáp thiết lập
+const val MSG_AV_MEDIA_ACK = 0x8004            // đầu xe xác nhận đã nhận khung
+const val MSG_AV_INPUT_OPEN_REQUEST = 0x8005
+const val MSG_AV_INPUT_OPEN_RESPONSE = 0x8006
+const val MSG_AV_VIDEO_FOCUS_REQUEST = 0x8007
+const val MSG_AV_VIDEO_FOCUS_INDICATION = 0x8008
+
+// Kênh input: đầu xe tự đẩy sự kiện chạm.
+const val MSG_INPUT_EVENT_INDICATION = 0x8001
+const val MSG_INPUT_BINDING_REQUEST = 0x8002
+const val MSG_INPUT_BINDING_RESPONSE = 0x8003
+
 /** Xe hoi ping tren kenh 0 thi dien thoai phai tra loi. */
 fun isPingRequest(channel: Int, msgId: Int) = channel == 0 && msgId == MSG_PING_REQUEST
 

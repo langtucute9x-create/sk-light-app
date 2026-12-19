@@ -34,3 +34,55 @@ message AVChannel {
   AVStreamType stream_type = 1;      // DHU bỏ trống cho kênh hình (mặc định 0); chỉ đặt =1 cho kênh tiếng
   repeated VideoConfig video_configs = 4;  // AA thật dùng field 4 (không phải 5)
 }
+
+// ---- Thiết lập + focus kênh hình (tầng 2). Message id kênh xem AapMedia.kt. ----
+
+enum MediaCodecType {
+  MEDIA_CODEC_UNKNOWN = 0;
+  MEDIA_CODEC_VIDEO_H264 = 3;
+  MEDIA_CODEC_VIDEO_VP9 = 5;
+  MEDIA_CODEC_VIDEO_AV1 = 6;
+  MEDIA_CODEC_VIDEO_H265 = 7;
+}
+
+message AVChannelSetupRequest {
+  MediaCodecType media_codec_type = 1;  // AA thật: khai báo codec sẽ dùng (3 = H.264), KHÔNG phải config_index
+}
+
+enum AVChannelSetupStatus {
+  AV_SETUP_STATUS_NONE = 0;
+  AV_SETUP_STATUS_OK = 1;
+  AV_SETUP_STATUS_FAIL = 2;
+}
+
+message AVChannelSetupResponse {
+  AVChannelSetupStatus media_status = 1;
+  uint32 max_unacked = 2;
+  repeated uint32 configs = 3;
+}
+
+message AVChannelStartIndication {
+  optional int32 session = 1;   // optional để session/config=0 vẫn lên wire (AA coi là bắt buộc)
+  optional uint32 config = 2;
+}
+
+enum VideoFocusMode {
+  VIDEO_FOCUS_UNKNOWN = 0;
+  VIDEO_FOCUS_FOCUSED = 1;
+  VIDEO_FOCUS_UNFOCUSED = 2;
+}
+
+message VideoFocusRequest {
+  uint32 disp_index = 1;
+  VideoFocusMode focus_mode = 2;
+}
+
+message VideoFocusIndication {
+  VideoFocusMode focus_mode = 1;
+  bool unrequested = 2;
+}
+
+message AVMediaAckIndication {
+  int32 session = 1;
+  uint32 value = 2;
+}
