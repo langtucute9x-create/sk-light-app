@@ -14,7 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -22,10 +28,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import vn.sklight.car.core.Destination
 import vn.sklight.car.core.VideoCfg
 import vn.sklight.car.core.dinhDangGio
 import vn.sklight.car.core.dinhDangNgay
+import vn.sklight.car.core.laBanDem
 
 private val Navy = Color(0xFF0B1220)
 private val Card = Color(0xFF151F33)
@@ -41,6 +49,20 @@ private fun glyph(d: Destination) = when (d) {
     Destination.SK_LIGHT -> "\uD83D\uDCA1" // 💡
     Destination.SK_DRIVER -> "\uD83D\uDEE1" // 🛡
     Destination.GIONG_NOI -> "\uD83C\uDFA4" // 🎤
+}
+
+/**
+ * Chủ của launcher: giữ đích đang chọn, nhịp đồng hồ mỗi giây, cờ ngày/đêm theo giao diện điện thoại.
+ * `CarPresentation` đặt composable này vào màn hình ảo; chạm thật từ xe được bơm vào cây Compose
+ * nên bấm ô dock sẽ cập nhật đích ngay trong đây.
+ */
+@Composable
+internal fun LauncherHost(cfg: VideoCfg) {
+    var dangChon by remember { mutableStateOf(Destination.HOME) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(1000) } }
+    val banDem = laBanDem(LocalConfiguration.current.uiMode)
+    LauncherScreen(cfg, banDem, dangChon, nowMs) { dangChon = it }
 }
 
 /** Khung launcher SK: dock trái + thanh trên + vùng nội dung. Vẽ trọn trong một cây Compose. */

@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.view.MotionEvent
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -305,11 +306,15 @@ class CarService : Service() {
 
         private fun onTouch(ev: InputEventIndication, tw: Int, th: Int, c: VideoCfg) {
             val te = ev.touchEvent
-            val p = te.pointersList.firstOrNull()
-            val up = te.action == TouchAction.ACTION_UP
-            presentation?.setTouch(
-                if (p == null || up) null else mapTouch(TouchPoint(p.x.toFloat(), p.y.toFloat()), tw, th, c)
-            )
+            val p = te.pointersList.firstOrNull() ?: return
+            val action = when (te.action) {
+                TouchAction.ACTION_DOWN -> MotionEvent.ACTION_DOWN
+                TouchAction.ACTION_UP -> MotionEvent.ACTION_UP
+                TouchAction.ACTION_MOVE -> MotionEvent.ACTION_MOVE
+                else -> return // bo qua POINTER_* (da cham) va khong xac dinh
+            }
+            val pt = mapTouch(TouchPoint(p.x.toFloat(), p.y.toFloat()), tw, th, c)
+            main.post { presentation?.dispatchTouch(pt.x, pt.y, action) }
         }
 
         /** Don dep mot lan duy nhat (idempotent). */
