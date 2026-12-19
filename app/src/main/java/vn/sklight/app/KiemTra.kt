@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,8 +77,25 @@ fun FaultCheckPage() {
     var place by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
     val ans = remember { mutableStateMapOf<Int, String>() }
-    val photos = remember { mutableStateListOf<Bitmap>() }
-    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> if (b != null && photos.size < 3) photos.add(b) }
+    // 1.4.248 (anh Sơn 19/12): TakePicturePreview chỉ trả ảnh thu nhỏ (~250 px) nên gửi Zalo rất mờ. Chụp ảnh gốc bằng TakePicture,
+    // ghi thẳng vào thư viện ảnh (Ảnh > SKLight) để khách còn giữ ảnh nét, rồi gửi chính ảnh gốc đó.
+    val photos = remember { mutableStateListOf<android.net.Uri>() }
+    val thumbs = remember { mutableStateMapOf<android.net.Uri, Bitmap>() }
+    var pendingShot by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = pendingShot; pendingShot = null
+        if (u != null) {
+            if (ok && photos.size < 3 && Shot.hasData(ctx, u)) {
+                photos.add(u); Shot.thumb(ctx, u)?.let { thumbs[u] = it }
+                if (Shot.inGallery(u)) Notice.show(ctx, L.tr("Đã lưu ảnh vào thư viện ảnh (Ảnh > SKLight)."))
+            } else Shot.drop(ctx, u)
+        }
+    }
+    fun takePhoto() {
+        val u = Shot.create(ctx) ?: run { Notice.show(ctx, L.tr("Máy không mở được camera chụp ảnh.")); return }
+        pendingShot = u
+        try { cam.launch(u) } catch (_: Exception) { pendingShot = null; Shot.drop(ctx, u); Notice.show(ctx, L.tr("Máy không mở được camera chụp ảnh.")) }
+    }
     // 14/12/2026: quay 1 video tối đa 30 giây (đèn nháy loạn, lúc sáng lúc không ảnh không thấy được). Lưu ở cache/update (FileProvider của trình cập nhật)
     val vidFile = remember { java.io.File(java.io.File(ctx.cacheDir, "update").apply { mkdirs() }, "kiem-tra-loi-video.mp4") }
     var hasVid by remember { mutableStateOf(false) }
@@ -165,12 +183,15 @@ fun FaultCheckPage() {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in 0..2) Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Bd, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                    if (i < photos.size) Image(photos[i].asImageBitmap(), "Ảnh ${i + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T("+", 22, color = Grey)
+                    val th = photos.getOrNull(i)?.let { thumbs[it] }
+                    if (th != null) Image(th.asImageBitmap(), "Ảnh ${i + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else if (i < photos.size) T("Ảnh ${i + 1}", 12, color = Grey) else T("+", 22, color = Grey)
                 }
             }
             Spacer(Modifier.height(10.dp))
-            OutlineBtn(if (photos.size >= 3) "Đã đủ 3 ảnh" else "Chụp ảnh", Modifier.fillMaxWidth()) { if (photos.size < 3) cam.launch(null) }
-            if (photos.isNotEmpty()) { Spacer(Modifier.height(6.dp)); OutlineBtn("Xóa ảnh", Modifier.fillMaxWidth()) { photos.clear() } }
+            OutlineBtn(if (photos.size >= 3) "Đã đủ 3 ảnh" else "Chụp ảnh", Modifier.fillMaxWidth()) { if (photos.size < 3) takePhoto() }
+            // Xoá khỏi báo cáo thôi, ảnh vẫn còn trong thư viện ảnh của khách
+            if (photos.isNotEmpty()) { Spacer(Modifier.height(6.dp)); OutlineBtn("Xóa ảnh", Modifier.fillMaxWidth()) { photos.clear(); thumbs.clear() } }
             Spacer(Modifier.height(14.dp))
             T("VIDEO", 11, FontWeight.Bold, Grey)
             Spacer(Modifier.height(4.dp))
@@ -234,15 +255,8 @@ fun FaultCheckPage() {
                         bmp.recycle()
                         uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f))
                     } catch (_: Throwable) {}
-                    val nTxt = uris.size
-                    try {
-                        val dir = java.io.File(ctx.cacheDir, "update").apply { mkdirs() }
-                        photos.forEachIndexed { i, b ->
-                            val f = java.io.File(dir, "kiem-tra-loi-${i + 1}.jpg")
-                            f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                            uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f))
-                        }
-                    } catch (_: Exception) { while (uris.size > nTxt) uris.removeAt(uris.size - 1) }
+                    // ảnh gốc độ phân giải đầy đủ (thư viện ảnh hoặc cache/update), gửi nguyên file không nén lại
+                    uris.addAll(photos)
                     val nImg = uris.size
                     if (hasVid && vidFile.exists()) try { uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", vidFile)) } catch (_: Exception) {}
                     val mime = if (uris.size > nImg) (if (nImg == 0) "video/mp4" else "*/*") else "image/jpeg"
@@ -268,6 +282,45 @@ fun FaultCheckPage() {
         OutlineBtn("Quay lại", Modifier.weight(1f)) { if (step > 1) step-- }
         OutlineBtn(if (step == 4) "Kiểm tra lại" else "Tiếp tục", Modifier.weight(2f)) { step = if (step == 4) 1 else step + 1; if (step == 2) light() }
     }
+}
+
+/** Ảnh chụp chỗ lỗi ở độ phân giải gốc. Android 10 trở lên: ghi thẳng vào thư viện ảnh (Pictures/SKLight), không cần quyền.
+ *  Android 8–9: ghi vào cache/update (lưu vào thư viện cần quyền bộ nhớ, app không xin). */
+private object Shot {
+    fun create(c: Context): android.net.Uri? = try {
+        val name = "sklight_loi_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date()) + ".jpg"
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/SKLight")
+            }
+            c.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+        } else {
+            val f = java.io.File(java.io.File(c.cacheDir, "update").apply { mkdirs() }, name)
+            androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".update", f)
+        }
+    } catch (_: Exception) { null }
+
+    fun inGallery(u: android.net.Uri) = u.authority == android.provider.MediaStore.AUTHORITY
+
+    /** Camera báo OK nhưng có máy không ghi gì vào file. */
+    fun hasData(c: Context, u: android.net.Uri): Boolean = try {
+        c.contentResolver.openInputStream(u)?.use { it.read() >= 0 } ?: false
+    } catch (_: Exception) { false }
+
+    /** Bỏ chỗ trống đã tạo khi khách huỷ chụp, để thư viện không có ảnh rỗng. */
+    fun drop(c: Context, u: android.net.Uri) {
+        try { if (inGallery(u)) c.contentResolver.delete(u, null, null) else java.io.File(java.io.File(c.cacheDir, "update"), u.lastPathSegment ?: return).delete() } catch (_: Exception) {}
+    }
+
+    /** Ảnh nhỏ cho ô xem trước (xoay đúng chiều). */
+    fun thumb(c: Context, u: android.net.Uri): Bitmap? = try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(u, android.util.Size(320, 320), null)
+        else android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, info, _ ->
+            val s = maxOf(1, maxOf(info.size.width, info.size.height) / 320); d.setTargetSize(info.size.width / s, info.size.height / s)
+        }
+    } catch (_: Exception) { null }
 }
 
 /** Vẽ nội dung báo cáo thành ảnh nền trắng chữ đen, rộng 1080 px, cao theo số dòng (tối đa 6000 px). */
