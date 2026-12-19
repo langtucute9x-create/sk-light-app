@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = "1.4.243"
+    const val VER = "1.4.245"
     private var inited = false
     lateinit var app: Context
     lateinit var ble: BleLed
@@ -170,10 +170,10 @@ object S {
     var lostAt = 0L                                       // lúc mất kết nối hộp gần nhất (0 = chưa mất lần nào từ khi app chạy)
     private var autoOpenedAt = 0L
     /** Tự đưa giao diện app lên màn hình. Android 10 trở lên chỉ cho app nền làm việc này khi có quyền Hiện trên ứng dụng khác. Chưa thử trên xe thật. */
-    fun openUi(c: Context) {
+    fun openUi(c: Context, force: Boolean = false) {
         if (!autoOpen.value || appVisible) return
         val now = System.currentTimeMillis()
-        if (now - autoOpenedAt < 20000) return
+        if (!force && now - autoOpenedAt < 20000) return
         try {
             if (!android.provider.Settings.canDrawOverlays(c)) return
             val i = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return

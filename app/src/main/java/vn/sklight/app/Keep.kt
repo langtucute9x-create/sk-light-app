@@ -129,7 +129,9 @@ class BootReceiver : BroadcastReceiver() {
             // máy vừa khởi động (không tính lúc app vừa cập nhật): tự mở giao diện nếu người dùng bật
             if (i?.action != Intent.ACTION_MY_PACKAGE_REPLACED && S.autoOpen.value) {
                 val app = ctx.applicationContext
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ S.openUi(app) }, 4000)
+                // Box khởi động xong còn tự bật launcher / app của hãng lên trước nên một lần mở lúc 4 giây hay bị đè: thử lại nhiều lần cho tới khi app lên (appVisible thì openUi tự dừng)
+                val hd = android.os.Handler(android.os.Looper.getMainLooper())
+                for (t in longArrayOf(4000, 12000, 25000, 45000, 70000)) hd.postDelayed({ S.openUi(app, true) }, t)
             }
         } catch (_: Exception) {}
         if (!later) try { pr.finish() } catch (_: Exception) {}
