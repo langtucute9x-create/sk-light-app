@@ -21,6 +21,9 @@ public class NavListener extends NotificationListenerService {
 
     private String navKey;
 
+    /** Gợi ý tên app bản đồ (gửi cho SK Light Plus để Plus chỉ báo sự kiện của app bản đồ). */
+    static String[] mapHints() { return MAP_HINTS.clone(); }
+
     static boolean isMapApp(String pkg) {
         String p = pkg.toLowerCase(java.util.Locale.US);
         for (String k : MAP_HINTS) if (p.contains(k)) return true;

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SK Light Plus: app cài thêm bằng APK, không có màn hình riêng. Gồm:
+     1) dịch vụ Hỗ trợ tiếp cận: SK Light bản CH Play tự nhận ra và mở thêm tính năng đọc Gofa / Vietmap / Waze, chia đôi màn hình;
+     2) biểu tượng "SK Light Mic" (gộp từ app SK Light Mic cũ): chọn làm Ứng dụng điều hướng / trợ lý trên màn hình xe, bấm là mở mic SK Light. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Để kiểm tra chứng chỉ của SK Light (Android 11 trở lên chỉ thấy app được khai ở đây) -->
+    <queries><package android:name="vn.sklight.app" /></queries>
+    <!-- Bản APK đầy đủ của SK Light chỉ cho app ký cùng khóa mở mic (quyền chữ ký); bản CH Play không đòi quyền này -->
+    <uses-permission android:name="vn.sklight.app.permission.MIC" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="SK Light Plus">
+
+        <!-- Đọc chữ và chụp màn hình app bản đồ cho SK Light; chỉ chạy khi người dùng tự bật trong Hỗ trợ tiếp cận -->
+        <service android:name=".PlusReader" android:exported="true"
+            android:label="SK Light Plus (đọc app dẫn đường)"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/plus_reader" />
+        </service>
+
+        <!-- Biểu tượng "SK Light Mic": mở là gọi SK Light bật mic -->
+        <activity android:name=".MicActivity" android:exported="true" android:label="SK Light Mic" android:icon="@mipmap/ic_mic" android:roundIcon="@mipmap/ic_mic"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hiện trong Cài đặt > Ứng dụng mặc định > Trợ lý (nếu màn hình xe có mục này) -->
+        <service android:name=".MicService" android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service android:name=".MicSessionService" android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <!-- Cổng cho SK Light nối vào. Mọi tin nhắn đều kiểm tra app gửi theo chứng chỉ ký (PlusTrust): app khác gọi vào bị bỏ qua. -->
+        <service android:name=".PlusService" android:exported="true" />
+    </application>
+</manifest>

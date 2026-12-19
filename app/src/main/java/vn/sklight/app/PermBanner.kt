@@ -29,10 +29,11 @@ object PermWatch {
     val notif = mutableStateOf(true)
     val acc = mutableStateOf(true)
     val later = mutableStateOf(false)
-    private fun accDeclared(c: Context) = try { c.packageManager.getServiceInfo(ComponentName(c, ScreenReader::class.java), 0); true } catch (_: Exception) { false }
+    // bản CH Play chưa cài SK Light Plus: không có tính năng đọc màn hình nên không nhắc quyền
+    private fun accDeclared(c: Context) = if (BuildConfig.PLAY) Acc.available(c) else try { c.packageManager.getServiceInfo(ComponentName(c, ScreenReader::class.java), 0); true } catch (_: Exception) { false }
     fun check(c: Context) {
         notif.value = (Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: "").contains(c.packageName)
-        acc.value = !accDeclared(c) || (Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName)
+        acc.value = !accDeclared(c) || Acc.on(c)
     }
     /** Có cảnh báo dẫn đường nào đang bật (cần đọc app bản đồ). */
     fun navUsed() = S.warnOn.value || S.speedWarn.value || S.camWarn.value || S.redCamWarn.value || S.banWarn.value || S.limitChgWarn.value

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bản lên CH Play: gỡ các thành phần và quyền Google Play không cho phép.
+     Đọc màn hình app bản đồ (Gofa, Vietmap, Waze...) và chia đôi màn hình do app riêng "SK Light Plus" (module plus) làm, nếu máy có cài. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
+    <!-- Android Auto bản CH Play: loại IOT (điều khiển thiết bị), không khai là app dẫn đường, không tự vẽ bề mặt -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" tools:node="remove" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" tools:node="remove" />
+    <application>
+        <service android:name=".ScreenReader" tools:node="remove" />
+        <service android:name=".SkCarService" android:exported="true" tools:node="replace">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="3" tools:node="replace" />
+        <!-- Bản CH Play do Google ký, khác khóa với app SK Light Mic (khóa sklink) nên quyền chữ ký không dùng được:
+             bỏ quyền. Cửa này chỉ đưa màn hình chính lên và bật mic (người dùng thấy ngay), không làm gì khác. -->
+        <activity android:name=".MicEntryActivity" android:exported="true" tools:node="replace"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="" />
+    </application>
+</manifest>

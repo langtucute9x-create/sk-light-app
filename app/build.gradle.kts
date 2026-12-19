@@ -6,14 +6,22 @@ plugins {
 
 android {
     namespace = "vn.sklight.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 336
-        versionName = "1.4.246"
+        versionCode = 337
+        versionName = "1.4.247"
+    }
+
+    // Hai bản: "full" = bản tải ngoài (APK, đủ tính năng như trước); "play" = bản lên CH Play: bỏ Hỗ trợ tiếp cận, tự cập nhật,
+    // quyền xem mức sử dụng; đọc màn hình app bản đồ và chia đôi màn hình nhờ app SK Light Plus (module plus) nếu máy có cài.
+    flavorDimensions += "dist"
+    productFlavors {
+        create("full") { dimension = "dist"; buildConfigField("boolean", "PLAY", "false") }
+        create("play") { dimension = "dist"; buildConfigField("boolean", "PLAY", "true"); targetSdk = 36 }   // CH Play bắt buộc targetSdk mới
     }
 
     // Co khoa rieng (GitHub Secrets) thi ky bang khoa do, khong thi dung khoa debug.
@@ -41,7 +49,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     lint {
         abortOnError = false
         checkReleaseBuilds = false

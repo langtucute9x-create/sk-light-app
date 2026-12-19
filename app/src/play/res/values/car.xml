@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bản CH Play: Android Auto dùng mẫu lưới / danh sách của Google (loại IOT), không tự vẽ -->
+    <bool name="car_templates">true</bool>
+</resources>

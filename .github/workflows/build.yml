@@ -13,23 +13,34 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        with: { gradle-version: '8.11.1' }          # AGP 8.9.1 needs Gradle 8.11.1
       - name: Khoa ky (neu co)
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
+      # full = APK cai ngoai (du tinh nang); play = ban CH Play (AAB); plus = app mo rong cho ban CH Play (gom ca SK Light Mic)
       - name: Build
-        run: gradle --no-daemon assembleRelease
-      - run: cp app/build/outputs/apk/release/app-release.apk sk-light.apk
-      - run: cp mic/build/outputs/apk/release/mic-release.apk sk-light-mic.apk
+        run: gradle --no-daemon :app:assembleFullRelease :app:bundlePlayRelease :app:assemblePlayRelease :plus:assembleRelease
+      - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
+      - run: cp plus/build/outputs/apk/release/plus-release.apk sk-light-plus.apk
+      - run: cp app/build/outputs/bundle/playRelease/app-play-release.aab sk-light-play.aab
+      - run: cp app/build/outputs/apk/play/release/app-play-release.apk sk-light-play.apk
+      - name: Kiem tra manifest ban play
+        run: |
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          { $AAPT dump badging sk-light-play.apk | grep -E "package:|targetSdk|uses-permission"; echo "ScreenReader=$($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -c ScreenReader)"; echo "car-category: $($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -o 'androidx.car.app.category.[A-Z]*' | sort -u | tr '\n' ' ')"; } > manifest-play.txt || true
+          cat manifest-play.txt
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: sk-light-apk
           path: |
             sk-light.apk
-            sk-light-mic.apk
+            sk-light-plus.apk
+            sk-light-play.aab
+            sk-light-play.apk
+            manifest-play.txt
       - name: Tao version.json cho tinh nang bao cap nhat
         if: github.ref == 'refs/heads/sk-light'
         run: |
@@ -46,4 +57,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete sk-light-latest --yes --cleanup-tag || true
-          gh release create sk-light-latest sk-light.apk sk-light-mic.apk version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+          gh release create sk-light-latest sk-light.apk sk-light-plus.apk sk-light-play.aab version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"

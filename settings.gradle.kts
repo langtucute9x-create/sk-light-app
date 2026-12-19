@@ -5,4 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "sk-light-android"
 include(":app")
-include(":mic")
+include(":plus")

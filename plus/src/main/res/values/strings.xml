@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plus_reader_desc">Mở rộng tính năng cho app SK Light: đọc chữ trên màn hình của app dẫn đường không có thông báo (Gofa, Vietmap, Waze: khoảng cách, tên đường, tốc độ), chụp ảnh màn hình chỉ để nhận ra mũi tên rẽ và biển giới hạn tốc độ, và bật chia đôi màn hình. Chỉ gửi cho app SK Light trên cùng máy để nháy đèn cảnh báo; không lưu ảnh, không gửi lên mạng.</string>
+</resources>

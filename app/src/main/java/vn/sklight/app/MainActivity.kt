@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
         }
         super.onStop()
     }
-    override fun onResume() { super.onResume(); if (crashShown) return; Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
+    override fun onResume() { super.onResume(); if (crashShown) return; PlusLink.start(this); Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
         if (S.pendingMic) { S.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) }
     }
@@ -903,7 +903,8 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
     // ---- quyền còn thiếu: chỉ hiện khi chưa cấp đủ; cấp xong thì thẻ tự ẩn ----
     var accOn by remember { mutableStateOf(true) }
     val openAcc = { try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {} }
-    LaunchedEffect(Unit) { while (true) { accOn = (Settings.Secure.getString(ctx.contentResolver, "enabled_accessibility_services") ?: "").contains(ctx.packageName); delay(1000) } }
+    // bản CH Play chưa cài SK Light Plus: không có phần đọc màn hình, không nhắc bật Hỗ trợ tiếp cận
+    LaunchedEffect(Unit) { while (true) { accOn = !Acc.available(ctx) || Acc.on(ctx); delay(1000) } }
     if (!granted || !accOn) Card {
         GroupTitle(Icons.Filled.Navigation, "Cần cấp quyền", 16)
         Spacer(Modifier.height(6.dp))
@@ -1063,7 +1064,8 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp") { S.subPage.intValue = 20 }
     }
     Card {
-        Feature(Icons.Filled.SystemUpdate, "Kiểm tra cập nhật", if (Updater.checking.value) "Đang kiểm tra…" else if (Updater.info.value != null) "Có bản mới ${Updater.info.value?.name}" else "Đang dùng ${S.VER}") { Updater.check(ctx, true) }
+        if (BuildConfig.PLAY) Feature(Icons.Filled.SystemUpdate, "Phiên bản", "Đang dùng ${S.VER} · cập nhật qua CH Play") {}
+        else Feature(Icons.Filled.SystemUpdate, "Kiểm tra cập nhật", if (Updater.checking.value) "Đang kiểm tra…" else if (Updater.info.value != null) "Có bản mới ${Updater.info.value?.name}" else "Đang dùng ${S.VER}") { Updater.check(ctx, true) }
     }
     // chạm 7 lần liên tiếp vào dòng phiên bản để bật / tắt chế độ nghiên cứu (hiện thẻ Kiểm tra và công cụ nghiên cứu)
     var taps by remember { mutableIntStateOf(0) }

@@ -38,7 +38,7 @@ object Setup {
     val show = mutableStateOf(false)            // đang hiện bảng xin quyền
     var pickAfter = false                        // đóng bảng xong thì mở hộp chọn hộp đèn (lần đầu mở app)
     fun notifOn(c: Context) = (Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: "").contains(c.packageName)
-    fun accOn(c: Context) = (Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName)
+    fun accOn(c: Context) = Acc.on(c)          // bản CH Play: Hỗ trợ tiếp cận của SK Light Plus
     private fun sp(c: Context) = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
     fun asked(c: Context) = sp(c).getBoolean("setupAsked", false)
     fun markAsked(c: Context) = sp(c).edit().putBoolean("setupAsked", true).apply()
@@ -47,7 +47,7 @@ object Setup {
         catch (_: Exception) { Notice.show(c, L.tr("Không mở được trang cấp quyền. Vào Cài đặt máy, tìm \"Truy cập thông báo\"."), true) }
     }
     fun openAppInfo(c: Context) {
-        try { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        try { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + Acc.pkg(c))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 }
 
@@ -79,8 +79,10 @@ fun SetupSheet(show: Boolean, onClose: () -> Unit) {
     if (!show) return
     val ctx = LocalContext.current
     var n by remember { mutableStateOf(Setup.notifOn(ctx)) }
-    var a by remember { mutableStateOf(Setup.accOn(ctx)) }
-    LaunchedEffect(Unit) { while (true) { n = Setup.notifOn(ctx); a = Setup.accOn(ctx); delay(1000) } }
+    // bản CH Play chưa cài SK Light Plus: không có bước Hỗ trợ tiếp cận (coi như xong)
+    val accAvail = remember { Acc.available(ctx) }
+    var a by remember { mutableStateOf(!accAvail || Setup.accOn(ctx)) }
+    LaunchedEffect(Unit) { while (true) { n = Setup.notifOn(ctx); a = !accAvail || Setup.accOn(ctx); delay(1000) } }
     val close = { Setup.markAsked(ctx); onClose() }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = CardBg) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 22.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -89,12 +91,13 @@ fun SetupSheet(show: Boolean, onClose: () -> Unit) {
             StepRow(1, Icons.Filled.Notifications, "Đọc thông báo", "Đọc hướng rẽ, khoảng cách từ thông báo của Google Maps, Vietmap.", n, "Mở trang Truy cập thông báo") {
                 Setup.open(ctx, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             }
-            StepRow(2, Icons.Filled.Accessibility, "Hỗ trợ tiếp cận", "Đọc app dẫn đường không có thông báo (Gofa) và tự chia đôi màn hình.", a, "Mở trang Hỗ trợ tiếp cận") {
+            if (accAvail) StepRow(2, Icons.Filled.Accessibility, "Hỗ trợ tiếp cận", if (BuildConfig.PLAY) "Bật \"SK Light Plus\" để đọc app dẫn đường không có thông báo (Gofa) và tự chia đôi màn hình." else "Đọc app dẫn đường không có thông báo (Gofa) và tự chia đôi màn hình.", a, "Mở trang Hỗ trợ tiếp cận") {
                 Setup.open(ctx, Settings.ACTION_ACCESSIBILITY_SETTINGS)
             }
-            if (!n || !a) {
+            // bản CH Play: SK Light từ CH Play không bị chặn; chỉ SK Light Plus (cài APK) bị "cài đặt bị hạn chế"
+            if (if (BuildConfig.PLAY) !a else (!n || !a)) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(ChipBg).padding(10.dp)) {
-                    T("Nút bật SK Light bị mờ, không bấm được?", 13, FontWeight.Bold)
+                    T(if (BuildConfig.PLAY) "Nút bật SK Light Plus bị mờ, không bấm được?" else "Nút bật SK Light bị mờ, không bấm được?", 13, FontWeight.Bold)
                     T("App cài ngoài CH Play nên máy chặn. Mở Thông tin ứng dụng, bấm dấu ⋮ ở góc trên, chọn \"Cho phép cài đặt bị hạn chế\", rồi bật lại.", 12, color = SubTxt)
                     Spacer(Modifier.height(8.dp))
                     OutlineBtn("Mở Thông tin ứng dụng", Modifier.fillMaxWidth()) { Setup.openAppInfo(ctx) }

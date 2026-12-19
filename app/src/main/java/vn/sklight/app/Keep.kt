@@ -74,6 +74,7 @@ class KeepService : Service() {
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         S.init(this)
+        PlusLink.start(this)          // bản CH Play: nối SK Light Plus để vẫn đọc được Gofa khi app chạy nền
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("keep", L.tr("SK Light chạy nền"), NotificationManager.IMPORTANCE_LOW))
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

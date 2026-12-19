@@ -1,6 +1,5 @@
 package vn.sklight.app
 
-import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
@@ -46,8 +45,9 @@ object Split {
     private fun act(c: Context): Activity? { var x: Context? = c; while (x is ContextWrapper) { if (x is Activity) return x; x = x.baseContext }; return null }
 
     fun go(c: Context) {
-        val sr = ScreenReader.inst
-        if (sr != null && sr.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)) {
+        // bản đầy đủ: Hỗ trợ tiếp cận của SK Light; bản CH Play: của SK Light Plus (ScreenLogic.src)
+        val sr = ScreenLogic.src
+        if (sr != null && sr.split()) {
             if (!inSplit.value) Notice.show(c, L.tr("Chọn app đang mở ở nửa màn hình còn lại."))
             return
         }

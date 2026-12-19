@@ -24,6 +24,8 @@
     <queries>
         <!-- Để nối vào SK Driver và xem màn Lái xe của nó -->
         <package android:name="vn.sklight.driver" />
+        <!-- App mở rộng SK Light Plus (bản CH Play nhờ nó đọc màn hình app bản đồ, chia đôi màn hình) -->
+        <package android:name="vn.sklight.plus" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Để dùng được bộ đọc chữ thành tiếng của máy (trả lời bằng tiếng nói) -->
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -62,7 +64,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 1.4.214: cửa vào cho app "SK Light Mic" (ứng dụng riêng, cài trên màn hình xe). Chỉ app ký cùng khóa mới gọi được. Bật mic ngay khi mở. -->
+        <!-- 1.4.214: cửa vào cho biểu tượng "SK Light Mic" (1.4.247: nằm trong app SK Light Plus). Chỉ app ký cùng khóa mới gọi được. Bật mic ngay khi mở. -->
         <activity android:name=".MicEntryActivity" android:exported="true"
             android:permission="vn.sklight.app.permission.MIC"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"

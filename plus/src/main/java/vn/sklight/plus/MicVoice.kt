@@ -1,4 +1,4 @@
-package vn.sklight.mic
+package vn.sklight.plus
 
 import android.content.Context
 import android.content.Intent
@@ -7,6 +7,7 @@ import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 
+/** Hiện SK Light Plus trong Cài đặt > Ứng dụng mặc định > Trợ lý: bấm phím trợ lý là mở mic của SK Light. */
 class MicService : VoiceInteractionService()
 
 class MicSessionService : VoiceInteractionSessionService() {
