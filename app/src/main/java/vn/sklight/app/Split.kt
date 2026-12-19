@@ -48,7 +48,11 @@ object Split {
         // bản đầy đủ: Hỗ trợ tiếp cận của SK Light; bản CH Play: của SK Light Plus (ScreenLogic.src)
         val sr = ScreenLogic.src
         if (sr != null && sr.split()) {
-            if (!inSplit.value) Notice.show(c, L.tr("Chọn app đang mở ở nửa màn hình còn lại."))
+            if (inSplit.value) return                    // đang chia đôi: lệnh vừa gửi là thoát chia đôi
+            Notice.show(c, L.tr("Chọn app đang mở ở nửa màn hình còn lại."))
+            // 1.4.249 (anh Sơn 19/12): bản CH Play gửi lệnh sang SK Light Plus nên không biết máy có chia được không, và có máy
+            // nhận lệnh nhưng không chia. Sau 2 giây SK Light vẫn toàn màn hình thì mở danh sách app để chọn.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!inSplit.value && S.appVisible) picking.value = true }, 2000)
             return
         }
         picking.value = true
