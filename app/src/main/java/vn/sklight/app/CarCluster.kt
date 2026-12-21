@@ -313,12 +313,14 @@ private fun SpeedDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = 
     val over = hud != null && hud.over
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val d = minOf(maxWidth, maxHeight)
-        Dial(sp / VMAX, 22, 4, { "${it * 10}" }, if (over) CRed else Pink, -1f, Modifier.fillMaxSize()) {
+        val sign = hud != null && hud.limit > 0
+        // có biển giới hạn: thu nhỏ mặt đồng hồ về góc dưới trái để biển nằm ngoài vành, không đè lên số đo và cung đồng hồ
+        Dial(sp / VMAX, 22, 4, { "${it * 10}" }, if (over) CRed else Pink, -1f, if (sign) Modifier.size(d * 0.78f).align(Alignment.BottomStart) else Modifier.fillMaxSize()) {
             Big(if (has || gps) "$speed" else "–", if (over) (if (blink) CRed else CAmber) else CTxt)
             Sub(if (gps) "km/h GPS" else "km/h")
         }
         // biển giới hạn tốc độ ở góc trên phải mặt đồng hồ; quá tốc độ thì số và cung đồng hồ đổi đỏ
-        if (hud != null && hud.limit > 0) Box(Modifier.size(d)) { Box(Modifier.align(Alignment.TopEnd)) { SpeedSign(hud.limit, d * 0.3f, over) } }
+        if (hud != null && hud.limit > 0) Box(Modifier.size(d)) { Box(Modifier.align(Alignment.TopEnd)) { SpeedSign(hud.limit, d * 0.24f, over) } }
     }
 }
 
@@ -371,7 +373,9 @@ private fun RpmDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = nu
     val k = eased((rpm / 8000f).coerceIn(0f, 1f), 0.004f)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val d = minOf(maxWidth, maxHeight)
-        Dial(k, 16, 2, { "${it / 2}" }, CCyan, 6.5f / 8f, Modifier.fillMaxSize()) {
+        val nav = hud?.dir != null
+        // đang dẫn đường: thu nhỏ mặt đồng hồ về góc dưới phải để biển rẽ và khoảng cách nằm ngoài vành, không đè lên đồng hồ
+        Dial(k, 16, 2, { "${it / 2}" }, CCyan, 6.5f / 8f, if (nav) Modifier.size(d * 0.76f).align(Alignment.BottomEnd) else Modifier.fillMaxSize()) {
             val g = when (v.gear) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; else -> "—" }
             Big(if (has) g else "–", if (v.gear == 2) CRed else CTxt)
             Sub(if (v.ext != null) dots(rpm) + " rpm" else "x1000 rpm")
@@ -379,9 +383,9 @@ private fun RpmDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = nu
         // app bản đồ đang dẫn đường: biển hướng rẽ kế và khoảng cách ở góc trên trái mặt đồng hồ
         if (hud?.dir != null) Box(Modifier.size(d)) {
             Column(Modifier.align(Alignment.TopStart), horizontalAlignment = Alignment.CenterHorizontally) {
-                TurnIcon(hud.dir, d * 0.3f)
+                TurnIcon(hud.dir, d * 0.22f)
                 val m = hud.dist
-                if (m >= 0) Text(if (m >= 1000) "${m / 100 / 10.0} km" else "$m m", color = CTxt, fontSize = (d.value * 0.075f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (m >= 0) Text(if (m >= 1000) "${m / 100 / 10.0} km" else "$m m", color = CTxt, fontSize = (d.value * 0.065f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

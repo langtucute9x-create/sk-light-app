@@ -22,7 +22,7 @@ class BleLed(private val ctx: Context) {
         (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     private var gatt: BluetoothGatt? = null
     private var wch: BluetoothGattCharacteristic? = null
-    private class Item(val key: Int, val data: ByteArray)
+    private class Item(val key: Int, val data: ByteArray) { var tries = 0 }
     private val q = ConcurrentLinkedQueue<Item>()
     private var pumping = false
     private var wantMac: String? = null
@@ -560,8 +560,24 @@ class BleLed(private val ctx: Context) {
                 if (S.on.value) S.sendBright()          // kết nối lại không bao giờ tự tắt đèn của hộp
                 main.postDelayed({ S.restoreP07(); S.syncUntil = System.currentTimeMillis() + 4000; send(Protocol.query(0x01)); for (f in init.drop(1)) put(f) }, 700)
                 main.removeCallbacks(modePoll); main.postDelayed(modePoll, 7000)
+                if (!S.commonBox()) { val tok = connTok; main.postDelayed({ ensureBlocks(tok, 0) }, 2500) }
             }, 800)
         }
+    }
+
+    /**
+     * 1.4.251: lúc mới kết nối hộp có thể chưa sẵn sàng (CAN đang khởi động) hoặc một lệnh hỏi bị rớt, khi đó khối cài đặt (05 / 0D / 07) không bao giờ đọc được
+     * và màn hình báo "Chưa đọc được cài đặt từ hộp", chào mừng không chạy. Nay hỏi lại những khối còn thiếu mỗi 2 giây, tối đa 8 lần, cho tới khi đủ.
+     */
+    private fun ensureBlocks(tok: Int, n: Int) {
+        if (tok != connTok || gatt == null || !S.connected.value || txt || Iap.busy || rawHold) return
+        val miss = ArrayList<Int>()
+        if (S.blk == null) miss.add(0x05)
+        if (S.fac == null) miss.add(0x0D)
+        if (S.p07 == null) miss.add(0x07)
+        if (miss.isEmpty()) return
+        for (b in miss) put(Protocol.query(b))
+        if (n < 8) main.postDelayed({ ensureBlocks(tok, n + 1) }, 2000)
     }
 
     // ---------------- quét lệnh hỏi 7C xx: tìm mã riêng của hộp (chỉ hỏi, không ghi) ----------------
@@ -829,13 +845,16 @@ class BleLed(private val ctx: Context) {
             val it = retryItem ?: q.poll(); retryItem = null
             val g = gatt; val c = wch
             if (it == null || g == null || c == null) { pumping = false; return }
+            var sent = true
             try {
                 synchronized(this@BleLed) {
                     val t = if (Iap.busy && !txt) iapType(c) else wType
-                    if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, it.data, t)
+                    sent = if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, it.data, t) == 0
                     else { c.writeType = t; c.value = it.data; g.writeCharacteristic(c) }
                 }
             } catch (_: Exception) {}
+            // 1.4.251: máy báo bận (đang bận ghi / bật thông báo) thì trước đây gói bị mất luôn, nên lệnh hỏi cài đặt lúc mới kết nối có thể không bao giờ tới hộp. Giữ lại thử lại sau 120 ms, tối đa 8 lần cho mỗi gói.
+            if (!sent && it.tries < 8) { it.tries++; retryItem = it; main.postDelayed(this, 120); return }
             main.postDelayed(this, if (txt) 80 else 40)
         }
     }
