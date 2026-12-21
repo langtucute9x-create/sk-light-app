@@ -379,6 +379,16 @@ object X {
         sup = intArrayOf(b1, b2); fwFeat = feat; skSig = sig; CarLive.supAt = System.currentTimeMillis(); if (ch) ver.intValue++
     }
     val unlockWelcome get() = fwFeat and 1 != 0
+    /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
+    val fwGen get() = if (skSig) fwFeat shr 4 else 0
+    private val GEN_NAME = mapOf(1 to "v5w")
+    /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
+    fun fwText(): String = ver.intValue.let { when {
+        sup == null -> "Đang hỏi hộp…"
+        !skSig -> "Nguyên bản nhà cung cấp (chưa nạp firmware SK)"
+        fwGen == 0 -> "SK MG5 bản cũ (v5j–v5v, không báo số bản)"
+        else -> "SK MG5 " + (GEN_NAME[fwGen] ?: "đời $fwGen")
+    } }      // đọc ver để màn hình vẽ lại khi trả lời 9C tới
 
     // Thử hỏi hộp vị trí cửa của hộp phụ (7C 04). App gốc không có lệnh đọc này, nên chỉ ghi lại hộp trả lời gì.
     var doorProbe by mutableStateOf("")
@@ -536,7 +546,8 @@ fun UpgradePage() {
         Kv("Trạng thái kết nối", if (S.connected.value) "Đã kết nối" else "Chưa kết nối")
         if (X.rfModel.isNotEmpty()) Kv("Mã RF", X.rfModel)
         if (!S.commonBox() && X.canModel.isNotEmpty()) Kv("Mã CAN", X.canModel)
-        if (Iap.appVer.isNotEmpty()) Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
+        if (!S.commonBox() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
+        if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
         if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
         if (can) { Spacer(Modifier.height(6.dp)); OutlineBtn("Đọc phiên bản CAN", Modifier.fillMaxWidth()) { if (!Iap.busy) Iap.askVersions() } }
     }
@@ -1191,6 +1202,7 @@ fun DiagPage() {
         Kv("Kết nối", if (S.connected.value) (S.devName.value.ifEmpty { "Đã kết nối" }) else "Chưa kết nối")
         if (X.rfModel.isNotEmpty()) Kv("Mã điều khiển", X.rfModel)
         if (X.canModel.isNotEmpty()) Kv("Mã CAN", X.canModel)
+        if (X.canModel.isNotEmpty() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
         Kv("Phiên bản app", S.VER)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
