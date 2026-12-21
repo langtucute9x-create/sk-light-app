@@ -935,6 +935,24 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
         SwitchRow("Tự đọc khi dùng Gofa và app bản đồ", "Cho app dẫn đường không có thông báo. Chỉ đọc màn hình của app bản đồ, cần quyền Hỗ trợ tiếp cận.", S.screenAuto.value) { S.screenAuto.value = it; S.saveSettings() }
     }
 
+    // ---- 1.4.255: số liệu Waze trực tiếp qua SK Light Plus; chỉ hiện khi Plus báo máy có bản Waze hỗ trợ ----
+    if (WazeLink.present()) Card {
+        GroupTitle(Icons.Filled.Navigation, "${WazeLink.label.value} (dữ liệu trực tiếp)", 16)
+        Spacer(Modifier.height(4.dp))
+        SwitchRow("Nhận giới hạn tốc độ, camera và chỉ đường từ Waze", "Waze gửi thẳng số liệu cho SK Light qua SK Light Plus, chính xác hơn đọc màn hình. Không gửi vị trí, không cần mạng.", S.wazeOn.value) {
+            S.wazeOn.value = it; S.saveSettings(); WazeLink.sync(); if (!it) Limit.setWaze(0)
+        }
+        when (WazeLink.state.intValue) {
+            1 -> {
+                T("Waze chưa cho SK Light Plus đọc số liệu. Bấm Cho phép rồi chọn Cho phép trong Waze.", 12, color = Grey)
+                Spacer(Modifier.height(6.dp))
+                OutlineBtn("Cho phép", Modifier.fillMaxWidth()) { if (!WazeLink.requestAccess(ctx)) Notice.show(ctx, L.tr("Không mở được SK Light Plus. Hãy cài bản Plus mới nhất.")) }
+            }
+            2 -> T(WazeLink.info.value.ifEmpty { "Đã nối. Mở Waze để nhận số liệu." }, 12, color = Grey)
+            3 -> T("Chưa nối được Waze, đang thử lại. Mở Waze một lần nếu Waze đang tắt.", 12, color = Grey)
+        }
+    }
+
     // ---- tra giới hạn tốc độ theo vị trí (cách 2), luôn ở cuối màn hình dẫn đường ----
     Card {
         SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Cần mạng; gửi vị trí tới máy chủ OpenStreetMap, nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); S.syncService(); if (!it) Limit.clearOsm() }

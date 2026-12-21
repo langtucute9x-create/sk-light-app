@@ -37,8 +37,10 @@ object Acc {
  * Giao thức (Messenger, phải khớp vn.sklight.plus.PlusService):
  *   SK Light gửi: 1 chào (replyTo, "maps" = gợi ý tên app bản đồ) · 2 cấu hình (arg1 đang đọc, arg2 đọc mọi app)
  *                 3 đọc chữ (arg1 số thứ tự, arg2 mọi app) · 4 chụp màn hình (arg1 số thứ tự) · 5 chia đôi màn hình
+ *                 6 nhận dữ liệu Waze (arg1 1 bật / 0 tắt; Plus 1.2.0, VER 2)
  *   Plus gửi:     101 trạng thái (arg1 = 1 dịch vụ đang chạy, arg2 = phiên bản Plus) · 102 sự kiện ("pkg")
  *                 103 kết quả đọc chữ (arg1, "s" = Bundle SnapIO) · 104 ảnh chụp (arg1, "hb" HardwareBuffer, "cs" ColorSpace.Named)
+ *                 105 trạng thái Waze (arg1, "lbl") · 106 số liệu Waze ("w") — xem [WazeLink]
  */
 object PlusLink : ScreenSource {
     const val PKG = "vn.sklight.plus"
@@ -89,6 +91,7 @@ object PlusLink : ScreenSource {
 
     private fun lost() {
         ready.value = false
+        WazeLink.onState(-1, "")
         ScreenLogic.detach(this)
         snaps.values.toList().also { snaps.clear() }.forEach { it(null) }
         shots.values.toList().also { shots.clear() }.forEach { it(null) }
@@ -105,8 +108,11 @@ object PlusLink : ScreenSource {
                 val on = m.arg1 == 1
                 ready.value = on
                 if (on) ScreenLogic.attach(a, this) else ScreenLogic.detach(this)
+                if (m.arg2 >= 2) WazeLink.sync()
             }
             102 -> m.data?.getString("pkg")?.let { ScreenLogic.onEvent(it) }
+            105 -> WazeLink.onState(m.arg1, m.data?.getString("lbl") ?: "")
+            106 -> WazeLink.onData(m.data?.getBundle("w"))
             103 -> snaps.remove(m.arg1)?.invoke(SnapIO.decode(m.data?.getBundle("s")))
             104 -> shots.remove(m.arg1)?.invoke(toBitmap(m.data))
         }
@@ -145,6 +151,9 @@ object PlusLink : ScreenSource {
         if (!send(4, id)) { shots.remove(id); cb(null); return }
         h.postDelayed({ shots.remove(id)?.invoke(null) }, 5000)
     }
+
+    /** Bật / tắt nhận số liệu Waze qua Plus. */
+    fun waze(on: Boolean) { send(6, if (on) 1 else 0) }
 
     override fun split(): Boolean = ready.value && send(5)
 

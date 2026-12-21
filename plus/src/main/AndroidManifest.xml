@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SK Light Plus: app cài thêm bằng APK, không có màn hình riêng. Gồm:
      1) dịch vụ Hỗ trợ tiếp cận: SK Light bản CH Play tự nhận ra và mở thêm tính năng đọc Gofa / Vietmap / Waze, chia đôi màn hình;
-     2) biểu tượng "SK Light Mic" (gộp từ app SK Light Mic cũ): chọn làm Ứng dụng điều hướng / trợ lý trên màn hình xe, bấm là mở mic SK Light. -->
+     2) biểu tượng "SK Light Mic" (gộp từ app SK Light Mic cũ): chọn làm Ứng dụng điều hướng / trợ lý trên màn hình xe, bấm là mở mic SK Light;
+     3) (1.2.0) nhận tốc độ, giới hạn tốc độ, cảnh báo camera và chỉ đường trực tiếp từ bản Waze Mod (nếu máy có) rồi chuyển cho SK Light. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Để kiểm tra chứng chỉ của SK Light (Android 11 trở lên chỉ thấy app được khai ở đây) -->
-    <queries><package android:name="vn.sklight.app" /></queries>
+    <queries>
+        <package android:name="vn.sklight.app" />
+        <!-- Tìm bản Waze Mod có cổng dữ liệu (Waze gốc không có) -->
+        <intent><action android:name="com.wazemod.api.action.BIND" /></intent>
+    </queries>
     <!-- Bản APK đầy đủ của SK Light chỉ cho app ký cùng khóa mở mic (quyền chữ ký); bản CH Play không đòi quyền này -->
     <uses-permission android:name="vn.sklight.app.permission.MIC" />
 
@@ -52,6 +57,11 @@
         </service>
         <service android:name=".MicSessionService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <!-- SK Light mở khi người dùng bấm "Cho phép" ở mục Waze: hỏi Waze Mod cho Plus đọc tốc độ, giới hạn, cảnh báo. Không có giao diện riêng. -->
+        <activity android:name=".WazeAccessActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="" />
 
         <!-- Cổng cho SK Light nối vào. Mọi tin nhắn đều kiểm tra app gửi theo chứng chỉ ký (PlusTrust): app khác gọi vào bị bỏ qua. -->
         <service android:name=".PlusService" android:exported="true" />

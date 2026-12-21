@@ -13,8 +13,8 @@ android {
         applicationId = "vn.sklight.plus"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     // Ký khóa sklink (như bản APK của SK Light): SK Light kiểm tra chứng chỉ này trước khi nối (Trust.CERTS).
