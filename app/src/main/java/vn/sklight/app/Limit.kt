@@ -11,7 +11,7 @@ import kotlin.math.hypot
 
 /**
  * Giới hạn tốc độ của đoạn đường đang chạy, từ hai nguồn:
- * 1) biển đọc được trên màn hình app bản đồ (ScreenReader), tươi trong 10 giây; hoặc số Waze gửi thẳng (WazeLink, ưu tiên, tươi 6 giây);
+ * 1) biển đọc được trên màn hình app bản đồ (ScreenReader), tươi trong 10 giây;
  * 2) dữ liệu OpenStreetMap theo vị trí GPS (tag maxspeed), tra qua Overpass khi không có nguồn 1. Cần mạng; nhiều đoạn đường chưa có dữ liệu.
  * Kết quả ghi vào [S.speedLimit] (0 = chưa biết). Chưa kiểm chứng trên xe thật.
  */
@@ -29,11 +29,6 @@ object Limit {
     @Volatile var source = 0
     private var src = 0          // nguồn của giới hạn đang dùng: 1 màn hình app bản đồ, 2 bản đồ mở, 0 chưa có
 
-    @Volatile private var wz = 0
-    @Volatile private var wzAt = 0L
-    /** Giới hạn Waze gửi thẳng qua SK Light Plus (0 = đoạn này Waze không có số). Chắc hơn biển đọc từ màn hình nên được ưu tiên. */
-    fun setWaze(v: Int) { if (v == wz && v == 0) return; wz = v; wzAt = System.currentTimeMillis(); update() }
-
     /** Biển đọc được trên màn hình (km/h). */
     fun setScreen(v: Int) { scr = v; scrAt = System.currentTimeMillis(); update() }
     fun clearScreen() { scr = 0; update() }
@@ -41,10 +36,8 @@ object Limit {
 
     fun update() {
         val now = System.currentTimeMillis()
-        // Waze trực tiếp tính chung nguồn 1 (app bản đồ): SK Driver và bộ xác nhận biển hiểu nguồn 1 là "biển của app bản đồ"
-        val wzOk = wz > 0 && now - wzAt < 6000
-        val from = if (wzOk || (scr > 0 && now - scrAt < 10000)) 1 else if (S.limitOsm.value && osm > 0 && now - osmAt < 90000) 2 else 0
-        val v = when (from) { 1 -> if (wzOk) wz else scr; 2 -> osm; else -> 0 }
+        val from = if (scr > 0 && now - scrAt < 10000) 1 else if (S.limitOsm.value && osm > 0 && now - osmAt < 90000) 2 else 0
+        val v = when (from) { 1 -> scr; 2 -> osm; else -> 0 }
         // 1.4.182: đã tải được dữ liệu bản đồ mở quanh xe mà đoạn đang đi không ghi giới hạn → hiện "Chưa có dữ liệu đoạn này" thay vì để trống
         val nd = from == 0 && S.limitOsm.value && !areaLat.isNaN() && now - areaAt < 15 * 60000L
         main.post {

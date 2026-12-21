@@ -166,8 +166,6 @@ object ScreenLogic {
             }
         }
         // Waze (1.4.212): dải chỉ đường là hình vẽ, không lộ chữ cho dịch vụ hỗ trợ tiếp cận. Chụp màn hình rồi nhận dạng chữ ở nửa trên cửa sổ Waze.
-        // 1.4.255: có số liệu Waze gửi thẳng qua SK Light Plus (WazeLink) thì không đọc màn hình Waze nữa
-        if (pkg.contains("waze") && WazeLink.fresh()) return
         if (dist < 0 && pkg.contains("waze")) {
             val wn = f.win
             if (wn != null && Build.VERSION.SDK_INT >= 30 && now - wazeAt > 1200L) { wazeAt = now; wazeRead(wn) }

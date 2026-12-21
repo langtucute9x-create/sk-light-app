@@ -124,7 +124,6 @@ object S {
     fun commonBox() = !dev.value && devName.value.contains("CTH", ignoreCase = true)
     val dev = mutableStateOf(false)                       // chế độ kỹ thuật: hiện mục đang thử (Chức năng gốc xe) và công cụ kiểm tra
     val screenAuto = mutableStateOf(true)                 // tự đọc màn hình app bản đồ
-    val wazeOn = mutableStateOf(true)                     // 1.4.255: nhận số liệu Waze trực tiếp qua SK Light Plus (khi máy có bản Waze hỗ trợ)
     val arrowThumb = mutableStateOf<android.graphics.Bitmap?>(null)  // hình mũi tên rẽ app cắt từ màn hình Vietmap (để kiểm tra)
     val signThumb = mutableStateOf<android.graphics.Bitmap?>(null)   // ảnh cắt biển tốc độ app đang đọc (để kiểm tra)
     val ocrNote = mutableStateOf("")                      // kết quả đọc biển tốc độ gần nhất (để kiểm tra)
@@ -275,7 +274,6 @@ object S {
         (sp.getString("drvStyle", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.take(2).forEachIndexed { i, v -> drvStyle[i] = v.coerceIn(0, 1) }
         (sp.getString("alertCol", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.let { l -> if (l.size >= 8) for (i in 0 until minOf(l.size, 10)) alertCol[i] = l[i].coerceIn(0, 6) }
         speedZone.intValue = sp.getInt("speedZoneB", 0)       // khóa mới từ 0.5.23: mặc định đổi sang cả xe
-        wazeOn.value = sp.getBoolean("wazeOn", true)
         screenAuto.value = sp.getBoolean("screenAuto2", true)      // mặc định TỰ ĐỌC app dẫn đường không có thông báo (Gofa); khóa mới từ 1.0.0
         dev.value = Act.owner()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
         (sp.getString("bri", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) bri[i] = v.coerceIn(0, 100) }
@@ -336,7 +334,7 @@ object S {
 
     fun saveSettings() {
         sp.edit().putBoolean("invert2", invert.value)
-            .putInt("speedZoneB", speedZone.intValue).putBoolean("speedWarn", speedWarn.value).putBoolean("camWarn", camWarn.value).putBoolean("redCamWarn", redCamWarn.value).putBoolean("banWarn", banWarn.value).putBoolean("limitChgWarn", limitChgWarn.value).putInt("camDist", camDist.intValue).putString("alertZone", alertZone.joinToString(",")).putString("alertCol", alertCol.joinToString(",")).putBoolean("drvOn", drvOn.value).putBoolean("drvYield", drvYield.value).putBoolean("drvLostOff", drvLostOff.value).putBoolean("drvAuto", drvAuto.value).putString("drvStyle", drvStyle.joinToString(",")).putBoolean("screenAuto2", screenAuto.value).putBoolean("wazeOn", wazeOn.value).putBoolean("warnOn", warnOn.value).putInt("turnStyle", turnStyle.intValue).putBoolean("turnFlip", turnFlip.value).putInt("turnDir", turnDir.intValue).putBoolean("txTurnRev", txTurnRev.value).putInt("turnFx", turnFx.intValue).putString("turnSpd", turnSpd.joinToString(",")).putInt("alertDist", alertDist.intValue).putInt("alertMaxSec", alertMaxSec.intValue)
+            .putInt("speedZoneB", speedZone.intValue).putBoolean("speedWarn", speedWarn.value).putBoolean("camWarn", camWarn.value).putBoolean("redCamWarn", redCamWarn.value).putBoolean("banWarn", banWarn.value).putBoolean("limitChgWarn", limitChgWarn.value).putInt("camDist", camDist.intValue).putString("alertZone", alertZone.joinToString(",")).putString("alertCol", alertCol.joinToString(",")).putBoolean("drvOn", drvOn.value).putBoolean("drvYield", drvYield.value).putBoolean("drvLostOff", drvLostOff.value).putBoolean("drvAuto", drvAuto.value).putString("drvStyle", drvStyle.joinToString(",")).putBoolean("screenAuto2", screenAuto.value).putBoolean("warnOn", warnOn.value).putInt("turnStyle", turnStyle.intValue).putBoolean("turnFlip", turnFlip.value).putInt("turnDir", turnDir.intValue).putBoolean("txTurnRev", txTurnRev.value).putInt("turnFx", turnFx.intValue).putString("turnSpd", turnSpd.joinToString(",")).putInt("alertDist", alertDist.intValue).putInt("alertMaxSec", alertMaxSec.intValue)
             .putBoolean("on", on.value).putString("bri", bri.joinToString(",")).putString("dayBri", dayBri?.joinToString(",") ?: "")
             .putBoolean("alwaysBg", alwaysBg.value).putBoolean("autoBoot", autoBoot.value).putBoolean("autoOpen", autoOpen.value).putBoolean("nightOn", nightOn.value).putInt("nightMode", nightMode.intValue)
             .putInt("nightFrom", nightFrom.intValue).putInt("nightTo", nightTo.intValue).putInt("nightBri", nightBri.intValue)
