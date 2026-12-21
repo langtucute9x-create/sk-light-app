@@ -46,6 +46,17 @@ object CarLive {
     @Volatile var supAt = 0L                                 // lúc nhận trả lời 9C gần nhất (X.onSup)
     val polling get() = S.connected.value && X.fwFeat and 4 != 0 && supAt >= connAt
     fun start() { if (started) return; started = true; h.post(loop) }
+    private var askAt = 0L
+    /**
+     * 1.4.252: hỏi 9C có điều tiết. Trước đây cứ 200 ms (màn chờ) hoặc 500 ms gửi một gói dù hộp chưa kịp trả lời gói trước, nên khi hộp / BLE chậm
+     * hàng đợi dồn lại và số liệu trên màn chờ trễ, giật. Nay chỉ hỏi tiếp khi gói trước đã có trả lời (hoặc quá 800 ms không thấy trả lời),
+     * và gói hỏi cũ chưa gửi thì bị thay bằng gói mới (cùng key) thay vì xếp hàng.
+     */
+    private fun pollStep(now: Long) {
+        val gap = if (now < fastUntil) 200L else 500L
+        val replied = at.longValue >= askAt
+        if (now - askAt >= (if (replied) gap else 800L)) { askAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01), 90) }
+    }
     private val loop = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
@@ -53,10 +64,10 @@ object CarLive {
             if (c && !wasConn) { connAt = now; probes = 0; probeAt = 0L; raw = null; fx = null }
             wasConn = c
             if (c && !Iap.busy) {
-                if (X.fwFeat and 4 != 0 && supAt >= connAt) S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01))
+                if (X.fwFeat and 4 != 0 && supAt >= connAt) pollStep(now)
                 else if (supAt < connAt && probes < 5 && now - probeAt >= 3000) { probes++; probeAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01)) }
             }
-            h.postDelayed(this, if (now < fastUntil) 200L else 500L)
+            h.postDelayed(this, if (now < fastUntil) 100L else 250L)
         }
     }
     /** Có dữ liệu xe còn mới (dưới 2 giây) từ lần nối hiện tại. */
@@ -93,7 +104,7 @@ object CarLive {
     // v5j: hỏi qua 9C (chip Bluetooth luôn chuyển xuống hộp CAN); D9 B0 chỉ còn cho v4..v5i (chip chỉ chuyển D9 lúc vừa nạp)
     fun ask() {
         if (!S.connected.value || Iap.busy) return
-        S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01))
+        S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01), 90)
         if (X.fwFeat and 4 == 0) S.ble.send(Protocol.frame(0xD9, 0xB0))
     }
     val acc get() = raw?.let { it[2] and 0x80 != 0 }
