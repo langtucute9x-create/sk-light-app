@@ -901,7 +901,7 @@ class BleLed(private val ctx: Context) {
             // v5r: sau trả lời 9C chính hộp gửi thêm khung 9C phụ 20 byte (độ dài 0x10; v5s 0x15 = thêm 5 byte dữ liệu xe, byte tính năng bit3) = khung vẽ đèn; không ghi đè X.sup / fwFeat
             if (t == 0x9C && d.size >= 19 && ((d[2].toInt() and 0xFF) == 0x10 || (d[2].toInt() and 0xFF) == 0x15) && (d[6].toInt() and 0xFF) == 0x4D && (d[7].toInt() and 0x08) != 0) {
                 val c = d.copyOf(); main.post { CarLive.onFx(c) }; android.util.Log.i("SKBT", "9C " + d.joinToString(" ") { "%02X".format(it) }); return }
-            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; val f = if ((d[2].toInt() and 0xFF) >= 5 && d.size >= 9 && (d[6].toInt() and 0xFF) == 0x4D) d[7].toInt() and 0xFF else 0; main.post { X.onSup(b1, b2, f) }
+            if (t == 0x9C && d.size >= 7) { val b1 = d[4].toInt() and 0xFF; val b2 = d[5].toInt() and 0xFF; val sig = (d[2].toInt() and 0xFF) >= 5 && d.size >= 9 && (d[6].toInt() and 0xFF) == 0x4D; val f = if (sig) d[7].toInt() and 0xFF else 0; main.post { X.onSup(b1, b2, f, sig) }
                 // firmware MG5 v5j: byte tính năng bit 2 = sau 4D và byte tính năng có 12 ô trạng thái xe + 6 ô cài đặt (cùng thứ tự trả lời D9 B0)
                 if (f and 4 != 0 && d.size >= 8 + 18) { val p = IntArray(20) { when (it) { 0 -> 0xB0; 1 -> 1; else -> d[6 + it].toInt() and 0xFF } }; main.post { CarLive.on(p) } }
                 android.util.Log.i("SKBT", "9C " + d.joinToString(" ") { "%02X".format(it) })   // bàn thử: máy tính đọc qua adb logcat -s SKBT

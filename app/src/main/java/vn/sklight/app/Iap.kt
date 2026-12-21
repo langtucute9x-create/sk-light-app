@@ -85,6 +85,8 @@ object Iap {
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
+    /** sha256 của tệp đang chọn (chữ thường), rỗng nếu chưa có tệp. */
+    fun fileSha(): String = file?.let { f -> java.security.MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } } ?: ""
 
     /** Hỏi phiên bản bộ nạp và phiên bản phần mềm CAN (chỉ đọc). */
     fun askVersions() {
@@ -179,7 +181,7 @@ object Iap {
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
                 add(status); busy = false; h.removeCallbacks(watch)
             }
-            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth. App sẽ tự đặt lại loại xe như trước khi nạp."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); h.removeCallbacks(watch) }
+            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth. App sẽ tự đặt lại loại xe như trước khi nạp."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); FwUpdate.onFlashed(fileSha()); h.removeCallbacks(watch) }
             0xB0 -> CarLive.on(p)              // trả lời câu hỏi trạng thái xe (firmware MG5 v4)
             else -> add("Hộp: " + hex(d))
         }

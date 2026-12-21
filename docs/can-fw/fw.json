@@ -1,0 +1,17 @@
+{
+  "firmwares": [
+    {
+      "id": "mg5-v5u2",
+      "name": "MG5 v5u2",
+      "build": 5221,
+      "model": "THAY-BANG-MA-CAN-HOP-BAO",
+      "match": "prefix",
+      "sk": true,
+      "notes": "Chào khi mở khoá sau khi xe ngủ. Chỉ cho MG5 STD 2022–2024.",
+      "url": "https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/mg5-v5u2.upg",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "minApp": 344
+    }
+  ]
+}

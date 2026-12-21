@@ -193,6 +193,7 @@ fun Root() {
         val cols = if (avail - leftW - 12f >= 470f) 4 else 3
         val body: @Composable ColumnScope.() -> Unit = {
             UpdateBanner()
+            FwBanner()
             PermBanner()
             if (tab == 0 || Group.active.intValue >= 0) GroupStrip()
             if (!gated) Strip()
@@ -260,6 +261,7 @@ fun Root() {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp).size(8.dp).clip(CircleShape).background(if (S.connected.value) OkGreen else Color(0xFFB8BCC6)))
             }
             UpdateBanner(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp))
+            FwBanner(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp))
             PermBanner(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp))
             if (tab == 0 || Group.active.intValue >= 0) GroupStrip(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp))
             if (!gated) Strip(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp))
@@ -289,6 +291,7 @@ fun Root() {
     SetupSheet(Setup.show.value) { Setup.show.value = false; if (Setup.pickAfter) { Setup.pickAfter = false; S.ble.scan(); pickDev = true } }
     if (pickDev) DevDialog { pickDev = false }
     UpdateDialog()
+    FwDialog()
 }
 
 @Composable

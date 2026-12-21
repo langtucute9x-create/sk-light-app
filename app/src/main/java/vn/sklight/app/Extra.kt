@@ -55,7 +55,7 @@ object X {
     private val dirBit = intArrayOf(5, 4, 0, 1, 2, 3)    // đoạn -> bit, cùng thứ tự khối 08
 
     /** Kết nối mới (có thể là hộp khác): bỏ những gì đọc từ hộp trước. */
-    fun clear() { rfModel = ""; canModel = ""; pairRaw = -1; p09 = null; sup = null; fwFeat = 0; cars.clear(); carRaw.clear(); carParts.clear(); carTotal.clear(); carCur = -1; diag.clear(); diagRaw.clear(); diagParts.clear(); diagLines.clear(); doorProbe = ""; resetState = 0; ver.intValue++ }
+    fun clear() { rfModel = ""; canModel = ""; pairRaw = -1; p09 = null; sup = null; fwFeat = 0; skSig = false; cars.clear(); carRaw.clear(); carParts.clear(); carTotal.clear(); carCur = -1; diag.clear(); diagRaw.clear(); diagParts.clear(); diagLines.clear(); doorProbe = ""; resetState = 0; ver.intValue++ }
     // Trả lời ghép nối hộp phụ (giải mã app SK Ambient Light 30/11/2026): C8 = đang ghép, 49..4F = vừa ghép xong hộp phụ (giá trị − 0x48),
     // 08 = ghép xong / về chờ, 88 = ghép thất bại. Hộp tự gửi lên trong lúc ghép; app gốc KHÔNG hỏi lại khối 03 trong lúc chờ.
     val pairOk = mutableStateListOf<Int>()
@@ -143,6 +143,8 @@ object X {
 
     // ---- Giữ loại xe qua lần nạp CAN (nạp xong hộp về Volkswagen 01 01): nhớ theo MAC hộp, nối lại sau khi nạp thì tự đặt lại.
     private var curMac = ""
+    /** MAC hộp đang nối (chữ hoa), rỗng nếu chưa nối. */
+    val mac get() = curMac
     private var restoreTries = 0
     private fun carPrefs() = S.app.getSharedPreferences("carkeep", Context.MODE_PRIVATE)
     /** Gọi khi nối xong hộp Pocket Link (không phải kết nối trần để nạp). Hỏi loại xe đang đặt để nhớ / đặt lại. */
@@ -370,9 +372,11 @@ object X {
     /** Tính năng riêng của firmware MG5 (v5g trở lên): trả lời 9C dài 5 byte, byte 4 = 0x4D ('M'), byte 5: bit0 chào khi mở khóa, bit1 tắt cả 2 công tắc chào thì không tạm biệt. Hộp gốc = 0. */
     var fwFeat = 0
     // 1.4.224: hộp trả 9C 2 lần mỗi giây (CarLive), chỉ báo giao diện vẽ lại khi giá trị đổi
-    fun onSup(b1: Int, b2: Int, feat: Int = 0) {
-        val o = sup; val ch = o == null || o[0] != b1 || o[1] != b2 || feat != fwFeat
-        sup = intArrayOf(b1, b2); fwFeat = feat; CarLive.supAt = System.currentTimeMillis(); if (ch) ver.intValue++
+    /** Hộp đang chạy firmware SK (trả lời 9C có dấu 0x4D). Dùng để chỉ báo firmware SK cho đúng hộp SK. */
+    var skSig = false
+    fun onSup(b1: Int, b2: Int, feat: Int = 0, sig: Boolean = false) {
+        val o = sup; val ch = o == null || o[0] != b1 || o[1] != b2 || feat != fwFeat || sig != skSig
+        sup = intArrayOf(b1, b2); fwFeat = feat; skSig = sig; CarLive.supAt = System.currentTimeMillis(); if (ch) ver.intValue++
     }
     val unlockWelcome get() = fwFeat and 1 != 0
 
@@ -535,6 +539,25 @@ fun UpgradePage() {
         if (Iap.appVer.isNotEmpty()) Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
         if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
         if (can) { Spacer(Modifier.height(6.dp)); OutlineBtn("Đọc phiên bản CAN", Modifier.fillMaxWidth()) { if (!Iap.busy) Iap.askVersions() } }
+    }
+    if (can) Card {
+        GroupTitle(Icons.Filled.CloudDownload, "Firmware trên máy chủ", 16)
+        Spacer(Modifier.height(6.dp))
+        val off = FwUpdate.offer.value
+        val have = FwUpdate.known(X.mac)
+        Kv("Bản dựng đã biết của hộp", if (have > 0) "$have" else "Chưa rõ")
+        if (off != null) {
+            Kv("Bản mới", "${off.name} (bản dựng ${off.build})")
+            if (off.notes.isNotBlank()) Hint(off.notes, 11)
+            Spacer(Modifier.height(6.dp))
+            val p = FwUpdate.progress.intValue
+            FillBtn(if (p in 0..100) "Đang tải… $p%" else "Tải bản ${off.name}", Icons.Filled.CloudDownload, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy && S.speedKmh.floatValue < 3f) FwUpdate.download() }
+            if (FwUpdate.msg.value.isNotEmpty()) { Spacer(Modifier.height(6.dp)); T(FwUpdate.msg.value, 12, color = Pink) }
+        } else FwUpdate.loaded?.let { if (Iap.fileName == it.id + ".upg") Kv("Đã tải sẵn", "${it.name} (bản dựng ${it.build})") }
+        Spacer(Modifier.height(6.dp))
+        OutlineBtn(if (FwUpdate.checking.value) "Đang kiểm tra…" else "Kiểm tra firmware mới", Modifier.fillMaxWidth()) { FwUpdate.fetch(true) }
+        Spacer(Modifier.height(4.dp))
+        Hint("App chỉ đưa ra bản đúng Mã CAN của hộp và kiểm tra tệp trước khi nạp. Tải xong vẫn phải bấm Bắt đầu nâng cấp bên dưới.", 11)
     }
     Card {
         GroupTitle(Icons.Filled.Folder, "Tệp nâng cấp", 16)
