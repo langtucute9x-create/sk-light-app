@@ -81,16 +81,24 @@ object FwUpdate {
             try {
                 val u = URL(INFO_URL).openConnection() as HttpURLConnection
                 u.connectTimeout = 8000; u.readTimeout = 8000
-                if (u.responseCode != 200) throw Exception("HTTP ${u.responseCode}")
-                val txt = u.inputStream.bufferedReader().use { it.readText() }
-                val l = parse(txt)
-                list = l; sp().edit().putString("json", txt).putLong("last", System.currentTimeMillis()).apply()
-            } catch (e: Exception) { err = e.message ?: "lỗi" }
+                val code = u.responseCode
+                // 22/12/2026: chưa tạo release can-fw thì GitHub trả 404 -> coi là danh sách rỗng, không phải mất mạng
+                val txt = when (code) {
+                    200 -> u.inputStream.bufferedReader().use { it.readText() }
+                    404 -> "{\"firmwares\":[]}"
+                    else -> { err = "Máy chủ firmware đang lỗi (HTTP $code). Thử lại sau."; null }
+                }
+                if (txt != null) {
+                    val l = try { parse(txt) } catch (_: Exception) { err = "Danh sách firmware trên máy chủ bị lỗi."; null }
+                    if (l != null) { list = l; sp().edit().putString("json", txt).putLong("last", System.currentTimeMillis()).apply() }
+                }
+            } catch (e: java.io.IOException) { err = "Không kiểm tra được firmware (cần có mạng)." }
+            catch (e: Exception) { err = "Không kiểm tra được firmware (${e.message ?: "lỗi"})." }
             main.post {
                 checking.value = false
                 evaluate()
                 if (manual) Notice.show(S.app, L.tr(when {
-                    err.isNotEmpty() -> "Không kiểm tra được firmware (cần có mạng)."
+                    err.isNotEmpty() -> err
                     offer.value != null -> "Có firmware CAN mới cho hộp này."
                     X.canModel.isEmpty() -> "Chưa đọc được Mã CAN của hộp. Nối hộp rồi thử lại."
                     else -> "Chưa có firmware CAN mới cho hộp này."
