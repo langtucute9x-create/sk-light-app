@@ -163,7 +163,6 @@ fun LiveCarPage() {
         if (r.size >= 20) {   // firmware MG5 v5i: 6 ô cài đặt hộp CAN đang giữ (khối 05 b1..b6)
             Kv("Cài đặt hộp CAN nhận (b1..b6)", (14 until 20).joinToString(" ") { "%02X".format(r[it]) })
             Kv("Chào khi mở cửa lái (b4 bit 3)", if (b(r[17], 3)) "bật" else "tắt")
-            Kv("Chào khi mở khóa (b4 bit 5)", if (b(r[17], 5)) "bật" else "tắt")
         }
         CarLive.ext?.let { x ->
             fun f(bit: Int) = (x[0] shr bit) and 1 == 1

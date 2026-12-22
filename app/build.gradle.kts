@@ -12,8 +12,8 @@ android {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 351
-        versionName = "1.4.261"
+        versionCode = 352
+        versionName = "1.4.262"
     }
 
     // Hai bản: "full" = bản tải ngoài (APK, đủ tính năng như trước); "play" = bản lên CH Play: bỏ Hỗ trợ tiếp cận, tự cập nhật,

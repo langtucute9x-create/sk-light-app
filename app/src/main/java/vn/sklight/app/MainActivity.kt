@@ -1125,7 +1125,9 @@ fun SetTitle(icon: ImageVector, text: String) {
 fun Kv(k: String, v: String) {
     Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         T(k, 13, modifier = Modifier.weight(1f))
-        T(v, 13, FontWeight.SemiBold)
+        Spacer(Modifier.width(10.dp))
+        // 23/12/2026: giá trị dài (vd "Nguyên bản nhà cung cấp…") chiếm hết hàng làm tên bị xuống dòng từng chữ; giới hạn để giá trị tự xuống dòng
+        T(v, 13, FontWeight.SemiBold, align = TextAlign.End, modifier = Modifier.widthIn(max = 210.dp))
     }
 }
 

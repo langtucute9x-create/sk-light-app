@@ -376,8 +376,12 @@ object X {
     var skSig = false
     fun onSup(b1: Int, b2: Int, feat: Int = 0, sig: Boolean = false) {
         val o = sup; val ch = o == null || o[0] != b1 || o[1] != b2 || feat != fwFeat || sig != skSig
+        if (sig && !skSig && mac.isNotEmpty()) S.app.getSharedPreferences("sklight_fw", Context.MODE_PRIVATE).edit().putBoolean("sk_$mac", true).apply()
         sup = intArrayOf(b1, b2); fwFeat = feat; skSig = sig; CarLive.supAt = System.currentTimeMillis(); if (ch) ver.intValue++
+        S.boChaoMoKhoa()
     }
+    /** Hộp này (theo MAC) từng trả lời có dấu SK. Lúc đang nạp / vừa nạp xong chip Bluetooth trả lời 9C không kèm dữ liệu, giống hộp nguyên bản, nên phải nhớ để không báo nhầm. */
+    private fun wasSk() = mac.isNotEmpty() && S.app.getSharedPreferences("sklight_fw", Context.MODE_PRIVATE).getBoolean("sk_$mac", false)
     val unlockWelcome get() = fwFeat and 1 != 0
     /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
     val fwGen get() = if (skSig) fwFeat shr 4 else 0
@@ -385,6 +389,7 @@ object X {
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
         sup == null -> "Đang hỏi hộp…"
+        !skSig && wasSk() -> "Hộp chưa báo số bản (đã từng chạy firmware SK)"
         !skSig -> "Nguyên bản nhà cung cấp (chưa nạp firmware SK)"
         fwGen == 0 -> "SK MG5 bản cũ (v5j–v5v, không báo số bản)"
         else -> "SK MG5 " + (GEN_NAME[fwGen] ?: "đời $fwGen")
@@ -545,6 +550,13 @@ fun UpgradePage() {
         DeviceInfoRows()
         if (can) { Spacer(Modifier.height(6.dp)); OutlineBtn("Đọc phiên bản CAN", Modifier.fillMaxWidth()) { if (!Iap.busy) Iap.askVersions() } }
     }
+    Card {
+        GroupTitle(Icons.Filled.Folder, "Tệp nâng cấp", 16)
+        Spacer(Modifier.height(10.dp))
+        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy) try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { Notice.show(ctx, L.tr("Máy không có trình chọn file.")) } }
+        if (Iap.fileName.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Kv("Đã chọn", Iap.fileName) }
+        if (can && Iap.fileName.isNotEmpty() && !upg) Hint("Nâng cấp CAN cần tệp đuôi .upg.", 11)
+    }
     if (can) Card {
         GroupTitle(Icons.Filled.CloudDownload, "Firmware trên máy chủ", 16)
         Spacer(Modifier.height(6.dp))
@@ -563,13 +575,6 @@ fun UpgradePage() {
         OutlineBtn(if (FwUpdate.checking.value) "Đang kiểm tra…" else "Kiểm tra firmware mới", Modifier.fillMaxWidth()) { FwUpdate.fetch(true) }
         Spacer(Modifier.height(4.dp))
         Hint("App chỉ đưa ra bản đúng Mã CAN của hộp và kiểm tra tệp trước khi nạp. Tải xong vẫn phải bấm Bắt đầu nâng cấp bên dưới.", 11)
-    }
-    Card {
-        GroupTitle(Icons.Filled.Folder, "Tệp nâng cấp", 16)
-        Spacer(Modifier.height(10.dp))
-        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy) try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { Notice.show(ctx, L.tr("Máy không có trình chọn file.")) } }
-        if (Iap.fileName.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Kv("Đã chọn", Iap.fileName) }
-        if (can && Iap.fileName.isNotEmpty() && !upg) Hint("Nâng cấp CAN cần tệp đuôi .upg.", 11)
     }
     Card {
         if (can) {
@@ -1112,9 +1117,8 @@ fun CarFuncPage() {
     }
     Card {
         T("Chào mừng", 15, FontWeight.Bold)
-        SwitchRow("Chào mừng khi mở cửa lái chính", "Xe chưa nổ máy mà mở cửa lái: đèn chạy hiệu ứng chào mừng. Tắt máy: đèn chạy hiệu ứng tạm biệt (ngược với chào). Màu, độ sáng, kiểu chạy theo cài đặt Chào mừng.", S.blkBit(3, 0x08)) { val m = if (X.unlockWelcome) 0x28 else 0x08; if (!S.setBlk(3, m, if (it) 0x08 else 0)) need(ctx) } // firmware MG5 mới: bật cái này thì tắt "mở khóa" (chỉ chọn 1)
-        // 11/12/2026: khối 05 b4 bit 5 (app gốc để trống). Firmware MG5 v5e đọc bit này (v5 → v5d vẫn dùng công tắc "Chào mừng" chung). Hai công tắc loại trừ nhau. Chưa kiểm chip Bluetooth có giữ bit 5 khi chuyển khối 05 xuống hộp CAN.
-        if (X.unlockWelcome) SwitchRow("Chào mừng khi mở khóa xe", "Xe đang khóa, bấm mở khóa trên chìa: đèn chạy hiệu ứng chào. Chỉ chọn 1 trong 2: bật cái này sẽ tắt \"Chào mừng khi mở cửa lái chính\". Chỉ hiện với phần mềm CAN có tính năng này (MG5 v5g trở lên).", S.blkBit(3, 0x20)) { if (!S.setBlk(3, 0x28, if (it) 0x20 else 0)) need(ctx) }
+        SwitchRow("Chào mừng khi mở cửa lái chính", "Xe chưa nổ máy mà mở cửa lái: đèn chạy hiệu ứng chào mừng. Tắt máy: đèn chạy hiệu ứng tạm biệt (ngược với chào). Màu, độ sáng, kiểu chạy theo cài đặt Chào mừng.", S.blkBit(3, 0x08)) { val m = if (X.unlockWelcome) 0x28 else 0x08; if (!S.setBlk(3, m, if (it) 0x08 else 0)) need(ctx) } // firmware MG5: ghi kèm bit 5 = 0 để tắt hẳn "chào khi mở khóa" đã bỏ
+        // 23/12/2026: chủ dự án bỏ "Chào mừng khi mở khóa xe" (khối 05 b4 bit 5). Hộp đang bật cái cũ thì S.boChaoMoKhoa tự chuyển về mở cửa lái.
     }
 }
 

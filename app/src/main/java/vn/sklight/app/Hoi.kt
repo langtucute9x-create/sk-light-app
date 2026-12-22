@@ -59,7 +59,7 @@ object Hoi {
             carFeat("chế độ khí hậu", listOf("che do khi hau", "khi hau", "den theo dieu hoa"), 1, 0x08, false, "đèn đổi màu theo điều hòa, giảm nhiệt màu xanh, tăng nhiệt màu đỏ"),
             carFeat("đèn theo đèn xe", listOf("theo den xe", "theo den pha"), 0, 0x10, false, "đèn trong xe sáng theo đèn pha, đèn vị trí",
                 blkOpt("Anh muốn để mức sáng theo đèn xe mức mấy, từ 1 đến 4", (1..4).map { "mức $it" }, 1, 6, 0xC0)),
-            Feat("hiệu ứng chào mừng", listOf("hieu ung chao mung", "chao mung"), 3, false, "mở cửa hoặc mở khóa thì đèn chạy hiệu ứng chào, tắt máy chạy hiệu ứng tạm biệt",
+            Feat("hiệu ứng chào mừng", listOf("hieu ung chao mung", "chao mung"), 3, false, "mở cửa thì đèn chạy hiệu ứng chào, tắt máy chạy hiệu ứng tạm biệt",
                 { S.connected.value }, { if (S.blk == null) null else S.blkBit(1, 0x04) }, { v -> box() ?: if (S.setBlk(1, 0x04, if (v) 0x04 else 0)) null else "Em chưa ghi được vào hộp đèn" },
                 Opt("Anh muốn để chào mừng chế độ mấy, từ 1 đến 6", (1..6).map { "chế độ $it" }, { S.blk?.getOrNull(3)?.let { (it and 0x07).takeIf { v -> v < 6 } } }, { v -> S.setBlk(3, 0x07, v) })),
             Feat("nháy theo nhạc", listOf("nhay theo nhac", "nhay theo nhac", "theo nhac"), 3, false, "đèn nhảy theo nhạc trong xe",

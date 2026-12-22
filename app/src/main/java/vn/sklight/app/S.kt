@@ -588,6 +588,19 @@ object S {
         main.postDelayed({ ble.send(Protocol.query(0x05)); main.postDelayed(blkCheck, 900) }, 1000)
         return true
     }
+    /** 23/12/2026: bỏ tính năng chào khi mở khóa. Hộp MG5 còn bật (khối 05 b4 bit 5) thì chuyển sang chào khi mở cửa lái (bit 3).
+     *  Hộp chỉ nhận ghi khi ACC bật nên thử lại mỗi 20 giây khi hộp trả lời, tối đa 10 lần mỗi lần nối; không báo lỗi vì người dùng không bấm gì. */
+    fun boChaoMoKhoa() {
+        val b = blk?.copyOf() ?: return
+        val now = System.currentTimeMillis()
+        if (!connected.value || !X.unlockWelcome || b[3] and 0x20 == 0 || Iap.busy || moKhoaLan >= 10 || now - moKhoaLuc < 20_000) return
+        moKhoaLan++; moKhoaLuc = now
+        b[3] = (b[3] and 0x28.inv()) or 0x08
+        ble.send(Protocol.block05(b), 10, true)      // không đổi blk trước: đọc lại từ hộp mới biết hộp đã nhận
+        main.postDelayed({ if (connected.value) ble.send(Protocol.query(0x05)) }, 1000)
+    }
+    var moKhoaLan = 0
+    private var moKhoaLuc = 0L
     private var blkChk: List<Triple<Int, Int, Int>> = emptyList()
     private val blkCheck: Runnable = Runnable {
         val cur = blk ?: return@Runnable
