@@ -34,11 +34,13 @@ class KeepService : Service() {
     companion object { @Volatile var alive = false }
     private val h = Handler(Looper.getMainLooper())
     private var lostSince = 0L
+    private var swiped = false      // 1.4.263: app bị vuốt tắt lúc đang nạp firmware, nạp xong mới ngắt hộp
     private val loop = object : Runnable {
         override fun run() {
             try { S.autoConnect() } catch (_: Exception) {}
             try { permNotice() } catch (_: Exception) {}
             val now = System.currentTimeMillis()
+            if (swiped && Upg.stopOnSwipe(S.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf(); return }
             if (S.connected.value || S.appVisible || S.bgAlways()) lostSince = 0L
             else {
                 if (lostSince == 0L) lostSince = now
@@ -97,7 +99,7 @@ class KeepService : Service() {
         } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         alive = true
         if (S.bgGps()) Gps.start(this)
-        lostSince = 0L
+        lostSince = 0L; swiped = false
         h.removeCallbacks(loop); h.post(loop)
         FloatButton.sync(this)
         return START_STICKY
@@ -105,7 +107,8 @@ class KeepService : Service() {
 
     /** 1.4.193: điện thoại vuốt tắt hẳn app (không phải màn xe / Android box, không bật "Luôn chạy nền") thì ngắt hộp và dừng chạy nền ngay. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        try { if (!S.bgAlways()) { S.ble.disconnect(); stopSelf() } } catch (_: Exception) {}
+        // 1.4.263: đang nạp firmware CAN thì không ngắt (ngắt giữa chừng là hộp kẹt ở bộ nạp); vòng lặp sẽ ngắt khi nạp xong hoặc lỗi
+        try { if (Upg.stopOnSwipe(S.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf() } else if (!S.bgAlways()) swiped = true } catch (_: Exception) {}
         super.onTaskRemoved(rootIntent)
     }
 

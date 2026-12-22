@@ -134,8 +134,13 @@ class BleLed(private val ctx: Context) {
     fun scan() {
         val sc = adapter?.bluetoothLeScanner ?: run { val no = btState == 1; S.conn.value = if (no) "Máy này không có Bluetooth" else "Bluetooth đang tắt"; Speaker.err(ctx, if (no) "Máy này không có Bluetooth, không nối được hộp đèn." else "Bluetooth đang tắt. Hãy bật Bluetooth rồi thử lại."); return }
         if (scanning) return
+        // 1.4.263: thiếu quyền thì báo rõ trong hộp chọn hộp đèn, trước đây chỉ hiện "Chưa thấy hộp nào"
+        val need = if (Build.VERSION.SDK_INT >= 31) android.Manifest.permission.BLUETOOTH_SCAN else android.Manifest.permission.ACCESS_FINE_LOCATION
+        val noPerm = ctx.checkSelfPermission(need) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        val permMsg = if (Build.VERSION.SDK_INT >= 31) "SK Light chưa có quyền Thiết bị ở gần (Bluetooth). Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật." else "SK Light chưa có quyền Vị trí nên máy không cho tìm hộp đèn. Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật."
+        scanErr.value = if (noPerm) permMsg else ""
         scanning = true; S.devices.clear(); S.scanning.value = true
-        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; return }      // 15/12: trả về đúng như 1.4.216 (bỏ phần chẩn đoán quét)
+        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; if (scanErr.value.isEmpty()) scanErr.value = permMsg; return }      // 15/12: trả về đúng như 1.4.216 (bỏ phần chẩn đoán quét)
         main.postDelayed({ stopScan() }, 7000)
     }
 

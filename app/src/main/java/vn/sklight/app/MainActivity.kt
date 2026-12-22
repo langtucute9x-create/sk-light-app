@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); if (crashShown) return; PlusLink.start(this); Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
-        if (S.pendingMic) { S.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) }
+        if (S.pendingMic) { S.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
     }
     override fun onPause() { if (!crashShown) { S.appVisible = false; Voice.close(); FloatButton.sync(this) }; super.onPause() }
 }
@@ -125,7 +125,7 @@ fun Root() {
     var pickDev by remember { mutableStateOf(false) }
     val ctx0 = LocalContext.current
     val perms = remember {
-        val l = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val l = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)      // 1.4.263: Android 12+ đòi xin kèm vị trí gần đúng
         if (Build.VERSION.SDK_INT >= 31) { l.add(Manifest.permission.BLUETOOTH_SCAN); l.add(Manifest.permission.BLUETOOTH_CONNECT) }
         if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS)
         l.toTypedArray()
@@ -162,7 +162,7 @@ fun Root() {
     LaunchedEffect(S.subPage.intValue) { if (S.subPage.intValue == 13 && tab != 3) tab = 3 }
     // lệnh giọng nói "mở trang …": chuyển trang rồi xóa yêu cầu
     LaunchedEffect(S.goTab.intValue) { val g = S.goTab.intValue; if (g in 0..3) { tab = g; S.goTab.intValue = -1 } }
-    LaunchedEffect(gated, S.subPage.intValue) { if (gated && S.subPage.intValue !in intArrayOf(0, 1, 2, 12, 13, 19) && !(S.dev.value && S.subPage.intValue == 11)) S.subPage.intValue = 0 }
+    LaunchedEffect(gated, S.subPage.intValue) { if (gated && S.subPage.intValue !in intArrayOf(0, 1, 2, 12, 13, 19) && !(S.dev.value && S.subPage.intValue == 11) && !Upg.keepPage(S.subPage.intValue, Iap.active())) S.subPage.intValue = 0 }      // 1.4.263: đang nạp thì giữ trang Nâng cấp
     CompositionLocalProvider(LocalCompact provides wide) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); S.lastTouch = System.currentTimeMillis() } }
@@ -1064,7 +1064,7 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp") { S.subPage.intValue = 20 }
     }
     Card {
-        if (BuildConfig.PLAY) Feature(Icons.Filled.SystemUpdate, "Phiên bản", "Đang dùng ${S.VER} · cập nhật qua CH Play") {}
+        if (BuildConfig.PLAY) Feature(Icons.Filled.SystemUpdate, "Phiên bản", "Đang dùng ${S.VER} · cập nhật qua CH Play") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
         else Feature(Icons.Filled.SystemUpdate, "Kiểm tra cập nhật", if (Updater.checking.value) "Đang kiểm tra…" else if (Updater.info.value != null) "Có bản mới ${Updater.info.value?.name}" else "Đang dùng ${S.VER}") { Updater.check(ctx, true) }
     }
     // chạm 7 lần liên tiếp vào dòng phiên bản để bật / tắt chế độ nghiên cứu (hiện thẻ Kiểm tra và công cụ nghiên cứu)

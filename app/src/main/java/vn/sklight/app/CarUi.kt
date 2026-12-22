@@ -107,7 +107,8 @@ class CarHome(c: CarContext) : Screen(c) {
             Handler(Looper.getMainLooper()).postDelayed({ try { invalidate() } catch (_: Exception) {} }, 3000)
             return androidx.car.app.model.MessageTemplate.Builder(L.tr(msg)).setTitle(who).setHeaderAction(Action.APP_ICON)
                 .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build())
-                .addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()).build()
+                // 1.4.263: máy đã có hộp thì không hiện nút Demo lúc đang nối lại (bấm nhầm là lệnh thật bị bỏ)
+                .also { b -> if (S.savedMac.isEmpty()) b.addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()) }.build()
         }
         val b = CarModes.bri9()
         val items = androidx.car.app.model.ItemList.Builder()

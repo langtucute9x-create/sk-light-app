@@ -44,7 +44,7 @@ object Setup {
     fun markAsked(c: Context) = sp(c).edit().putBoolean("setupAsked", true).apply()
     fun open(c: Context, action: String) {
         try { c.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Exception) { Notice.show(c, L.tr("Không mở được trang cấp quyền. Vào Cài đặt máy, tìm \"Truy cập thông báo\"."), true) }
+        catch (_: Exception) { Notice.show(c, if (action == android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS) L.tr("Không mở được trang cấp quyền. Vào Cài đặt máy, tìm \"Hỗ trợ tiếp cận\".") else L.tr("Không mở được trang cấp quyền. Vào Cài đặt máy, tìm \"Truy cập thông báo\"."), true) }
     }
     fun openAppInfo(c: Context) {
         try { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + Acc.pkg(c))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}

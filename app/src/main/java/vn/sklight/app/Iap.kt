@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
  *   Hộp gửi:  01 yêu cầu nâng cấp, 02 | số byte | vị trí (3 byte) = xin một đoạn tệp, 83 | phần trăm,
  *             84 | lỗi | tham số 1 | tham số 2, 85 xong, 86 chuỗi phiên bản bộ nạp, 87 chuỗi phiên bản phần mềm.
  * Hộp tự hỏi từng đoạn tệp và tự kiểm tra tệp (lỗi 5 = sai phiên bản); app chỉ trả đúng đoạn được hỏi, gửi nguyên văn tệp (không giải mã).
- * CHƯA thử trên hộp thật. Nạp giữa chừng mà mất kết nối thì theo app gốc hộp sẽ tự gửi lại loại 01 khi nối lại, nạp tiếp được.
+ * Đã nạp thành công trên hộp thật (12/2026). Nạp giữa chừng mà mất kết nối thì theo app gốc hộp sẽ tự gửi lại loại 01 khi nối lại, nạp tiếp được.
  */
 object Iap {
     private val h = Handler(Looper.getMainLooper())
@@ -85,6 +85,10 @@ object Iap {
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
+    /** 1.4.263: đang trong một lượt nạp, tính cả lúc ngắt Bluetooth để nối lại (busy chưa bật). Dùng để giữ trang Nâng cấp và không ngắt hộp khi vuốt tắt app. */
+    fun active() = busy || S.ble.rawNext || S.ble.rawHold
+    /** 1.4.263: lý do tệp đang chọn không nạp được vào hộp đang nối (null = được). Xem Upg.problem. */
+    fun fileProblem(): String? = file?.let { Upg.problem(it, X.canModel) }
     /** sha256 của tệp đang chọn (chữ thường), rỗng nếu chưa có tệp. */
     fun fileSha(): String = file?.let { f -> java.security.MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } } ?: ""
 
