@@ -898,6 +898,8 @@ class BleLed(private val ctx: Context) {
             }
             if (t == 0x8C) { main.post { X.onCarFrame(d) }; return }
             if (t == 0xAC) { main.post { X.onDiagFrame(d) }; return }
+            // v6a: trả lời 9C D1 (chế độ đọc lỗi) kèm khung chẩn đoán dấu 'D'
+            if (t == 0x9C && d.size >= 24 && (d[2].toInt() and 0xFF) == 0x15 && (d[6].toInt() and 0xFF) == 0x44) { val c = d.copyOf(); main.post { GhiXe.onDiag(c) }; return }
             // v5r: sau trả lời 9C chính hộp gửi thêm khung 9C phụ 20 byte (độ dài 0x10; v5s 0x15 = thêm 5 byte dữ liệu xe, byte tính năng bit3) = khung vẽ đèn; không ghi đè X.sup / fwFeat
             if (t == 0x9C && d.size >= 19 && ((d[2].toInt() and 0xFF) == 0x10 || (d[2].toInt() and 0xFF) == 0x15) && (d[6].toInt() and 0xFF) == 0x4D && (d[7].toInt() and 0x08) != 0) {
                 val c = d.copyOf(); main.post { CarLive.onFx(c) }; android.util.Log.i("SKBT", "9C " + d.joinToString(" ") { "%02X".format(it) }); return }

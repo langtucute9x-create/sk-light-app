@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
 object CarLive {
     var raw by mutableStateOf<IntArray?>(null)
     val at = mutableLongStateOf(0L)
-    fun on(p: IntArray) { if (p.size >= 14 && p[1] == 1) { raw = p.copyOf(); at.longValue = System.currentTimeMillis() } }
+    fun on(p: IntArray) { if (p.size >= 14 && p[1] == 1) { raw = p.copyOf(); at.longValue = System.currentTimeMillis(); GhiXe.onStatus(p) } }
 
     /**
      * 1.4.224: đọc ngầm. Khi đã nối hộp, hộp báo 9C có ô trạng thái (X.fwFeat bit2, firmware MG5 v5j trở lên) thì hỏi 9C 2 lần mỗi giây,
@@ -53,9 +53,9 @@ object CarLive {
      * và gói hỏi cũ chưa gửi thì bị thay bằng gói mới (cùng key) thay vì xếp hàng.
      */
     private fun pollStep(now: Long) {
-        val gap = if (now < fastUntil) 200L else 500L
+        val gap = if (now < fastUntil || GhiXe.on) 200L else 500L
         val replied = at.longValue >= askAt
-        if (now - askAt >= (if (replied) gap else 800L)) { askAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01), 90) }
+        if (now - askAt >= (if (replied) gap else 800L)) { askAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, GhiXe.askParam()), 90) }
     }
     private val loop = object : Runnable {
         override fun run() {
@@ -67,7 +67,7 @@ object CarLive {
                 if (X.fwFeat and 4 != 0 && supAt >= connAt) pollStep(now)
                 else if (supAt < connAt && probes < 5 && now - probeAt >= 3000) { probes++; probeAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01)) }
             }
-            h.postDelayed(this, if (now < fastUntil) 100L else 250L)
+            h.postDelayed(this, if (now < fastUntil || GhiXe.on) 100L else 250L)
         }
     }
     /** Có dữ liệu xe còn mới (dưới 2 giây) từ lần nối hiện tại. */
@@ -112,7 +112,7 @@ object CarLive {
     val gear get() = raw?.let { when (it[6] and 0x0F) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4, 5 -> "D"; else -> "—" } }
 }
 
-private val MODS = listOf("không", "chào mừng", "radar lùi", "quá tốc độ", "điểm mù", "dây an toàn", "phanh tay", "cửa", "xi-nhan", "áp suất lốp", "xi-nhan video", "phím")
+internal val MODS = listOf("không", "chào mừng", "radar lùi", "quá tốc độ", "điểm mù", "dây an toàn", "phanh tay", "cửa", "xi-nhan", "áp suất lốp", "xi-nhan video", "phím")
 
 @Composable
 fun LiveCarPage() {

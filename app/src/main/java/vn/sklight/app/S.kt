@@ -148,7 +148,7 @@ object S {
     /** Máy đang dùng: 0 chưa chọn (giữ cách cũ: chạy nền), 1 điện thoại (chỉ nối khi mở app), 2 màn hình xe / Android box (chạy nền). */
     /** Máy là màn hình xe / Android box (không có pin, hoặc Android khai là thiết bị ô tô): app tự luôn chạy nền, không cần công tắc. */
     val isCar = mutableStateOf(false)
-    fun bgAlways() = isCar.value || alwaysBg.value
+    fun bgAlways() = isCar.value || alwaysBg.value || GhiXe.on      // đang ghi lịch sử xe: giữ kết nối cả khi vuốt tắt app
     private fun detectCar(c: Context) {
         try {
             val b = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
