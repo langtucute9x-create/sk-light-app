@@ -68,6 +68,8 @@ fun AlertsCard() {
         FoldTitle(Icons.Filled.NotificationsNone, "Cảnh báo dẫn đường", S.alertsFold.value) { S.setFold(false, !S.alertsFold.value) }
         Spacer(Modifier.height(4.dp))
 
+        // 1.4.263: Android 10 trở xuống app không chụp được màn hình app bản đồ, trước đây không nói gì
+        if (android.os.Build.VERSION.SDK_INT < 30) T("Máy này chạy Android 10 trở xuống: app chỉ báo rẽ theo thông báo của Google Maps; Gofa, Vietmap, Waze và các cảnh báo đọc từ màn hình (camera, biển) không dùng được.", 12, color = Pink)
         AlertItem("Báo rẽ", "Đèn chạy theo hướng rẽ.", S.warnOn.value, { S.warnOn.value = it; S.saveSettings(); S.syncService() }) {
             T("Màu đèn báo rẽ là màu của hiệu ứng đã chọn.", 12, color = Grey)
             Spacer(Modifier.height(8.dp))

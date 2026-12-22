@@ -254,6 +254,7 @@ object S {
         CarLive.start()                  // 1.4.224: đọc trạng thái xe ngầm khi hộp có firmware CAN báo được
         detectCar(app)
         sp = app.getSharedPreferences("sklight", Context.MODE_PRIVATE)
+        Voice.unstick(app)
         invert.value = sp.getBoolean("invert2", false)        // khóa mới từ 0.5.28, bỏ giá trị "invert" cũ (mặc định sai)
         warnOn.value = sp.getBoolean("warnOn", false)
         turnStyle.intValue = sp.getInt("turnStyle", 0).coerceIn(0, 1)

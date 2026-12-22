@@ -100,12 +100,25 @@ object Voice {
             if (on) {
                 if (!S.voiceQuiet.value || mutedStreams.isNotEmpty()) return
                 for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) {
-                    try { if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); mutedStreams.add(st); mutedAt = System.currentTimeMillis() } } catch (e: Exception) {}
+                    try { if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); mutedStreams.add(st); mutedAt = System.currentTimeMillis(); saveMuted() } } catch (e: Exception) {}
                 }
             } else {
                 for (st in mutedStreams) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
-                mutedStreams.clear()
+                mutedStreams.clear(); saveMuted()
             }
+        } catch (e: Exception) {}
+    }
+
+    // 1.4.263: nhớ các luồng đang tạm tắt tiếng; app bị tắt giữa lúc nghe thì lần mở sau bật tiếng lại (trước đây nhạc và lời dẫn đường có thể kẹt tắt tiếng)
+    private fun saveMuted() { try { S.app.getSharedPreferences("sklight", Context.MODE_PRIVATE).edit().putString("voiceMuted", mutedStreams.joinToString(",")).apply() } catch (e: Exception) {} }
+    fun unstick(c: Context) {
+        try {
+            val p = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
+            val v = (p.getString("voiceMuted", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
+            if (v.isEmpty()) return
+            val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            for (st in v) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
+            p.edit().remove("voiceMuted").apply()
         } catch (e: Exception) {}
     }
 
