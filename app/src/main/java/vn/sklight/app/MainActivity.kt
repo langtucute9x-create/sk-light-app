@@ -1088,17 +1088,11 @@ fun SettingsFeatures() {
             Column {
                 T("Nhập mật khẩu để bật.", 13, color = Grey)
                 Spacer(Modifier.height(8.dp))
-                T(if (pw.isEmpty()) "–" else "●".repeat(pw.length), 22, FontWeight.ExtraBold, color = if (pwErr) androidx.compose.ui.graphics.Color(0xFFE53935) else Pink, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                for (row in listOf("123", "456", "789", "C0<")) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (ch in row) {
-                            Box(Modifier.weight(1f).padding(vertical = 3.dp).height(40.dp).clip(RoundedCornerShape(10.dp)).background(ChipBg).clickable {
-                                pwErr = false
-                                when (ch) { 'C' -> pw = ""; '<' -> pw = pw.dropLast(1); else -> if (pw.length < 12) pw += ch }
-                            }, contentAlignment = Alignment.Center) { T(if (ch == '<') "⌫" else ch.toString(), 16, FontWeight.Bold) }
-                        }
-                    }
-                }
+                // 1.4.263: nhận cả chữ, số và ký hiệu (trước đây chỉ có bàn phím số 12 chữ số, quá dễ dò từ mã băm)
+                androidx.compose.material3.OutlinedTextField(value = pw, onValueChange = { if (it.length <= 64) { pw = it; pwErr = false } }, singleLine = true, isError = pwErr,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 if (pwErr) T("Mật khẩu chưa đúng.", 12, color = androidx.compose.ui.graphics.Color(0xFFE53935))
             }
         },
