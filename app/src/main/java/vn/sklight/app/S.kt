@@ -220,6 +220,8 @@ object S {
      */
     fun carSpeed(): Int = CarLive.speedNow() ?: gpsSpeed()
     /** 1.4.224: hộp CAN báo tốc độ (firmware MG5 v5j trở lên, đang nối, ACC bật) thì dùng tốc độ xe; không thì GPS như trên. */
+    /** 1.4.263: tốc độ cho đồng hồ khi hộp không báo: -1 nếu GPS đã mất quá 5 giây (đồng hồ hiện gạch thay vì 0). */
+    fun dialSpeed(): Int = CarLive.speedNow() ?: if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else -1
     fun gpsSpeed(): Int = if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else 0
     /** Nguồn tốc độ đang dùng, để hiện cho người dùng. */
     fun speedSrc(): String = if (CarLive.speedNow() != null) "xe" else "GPS"

@@ -159,7 +159,7 @@ fun AlertsCard() {
             }
         }
 
-        // 1.4.263: ba cảnh báo này cần SK Light Plus đọc màn hình; bản CH Play chưa cài Plus thì ẩn (bật cũng không bao giờ báo)
+        // 1.4.263: bốn cảnh báo này cần SK Light Plus đọc màn hình; bản CH Play chưa cài Plus thì ẩn (bật cũng không bao giờ báo)
         if (!BuildConfig.PLAY || PlusLink.installed(androidx.compose.ui.platform.LocalContext.current)) {
         AlertItem("Camera phạt nguội / AI / đo tốc độ", "Báo khi biển camera còn gần.", S.camWarn.value, { S.camWarn.value = it; S.saveSettings(); S.syncService() }) {
             ColorPick(4)
@@ -177,10 +177,10 @@ fun AlertsCard() {
         AlertItem("Biển cấm (cấm vượt...)", "Nháy 2 giây.", S.banWarn.value, { S.banWarn.value = it; S.saveSettings(); S.syncService() }) {
             ColorPick(6); Spacer(Modifier.height(10.dp)); ZonePick(6)
         }
-        }
 
         AlertItem("Giới hạn tốc độ giảm", "Nháy khi giới hạn tụt từ 10 km/h trở lên.", S.limitChgWarn.value, { S.limitChgWarn.value = it; S.saveSettings(); S.syncService() }) {
             ColorPick(7); Spacer(Modifier.height(10.dp)); ZonePick(7)
+        }
         }
 
         Spacer(Modifier.height(2.dp))
