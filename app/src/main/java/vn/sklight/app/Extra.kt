@@ -512,8 +512,10 @@ fun UpgradePage() {
     var logOpen by remember { mutableStateOf(true) }
     var ask by remember { mutableStateOf(false) }
     var radarAsk by remember { mutableStateOf(false) }
+    var rfAsk by remember { mutableStateOf(false) }
     val view = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(Iap.busy) { view.keepScreenOn = Iap.busy; onDispose { view.keepScreenOn = false } }
+    val working = Iap.busy || Rf.busy
+    DisposableEffect(working) { view.keepScreenOn = working; onDispose { view.keepScreenOn = false } }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri: android.net.Uri? ->
         if (uri != null) {
             val name = try {
@@ -528,6 +530,7 @@ fun UpgradePage() {
     }
     val can = kind == 0 && !S.commonBox()
     val upg = Iap.fileName.lowercase().endsWith(".upg")
+    val ufw = Iap.fileName.lowercase().endsWith(".ufw")
     BackRow(8, "Cài đặt nhà máy")
     Card {
         GroupTitle(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm", 16)
@@ -535,8 +538,8 @@ fun UpgradePage() {
         T("Loại nâng cấp", 13, FontWeight.Bold, SubTxt)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (!S.commonBox()) Chip("Nâng cấp CAN", kind == 0, Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 0 }
-            if (S.dev.value || S.commonBox()) Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 1 }
+            if (!S.commonBox()) Chip("Nâng cấp CAN", kind == 0, Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy && !Rf.busy) kind = 0 }
+            if (S.dev.value || S.commonBox()) Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy && !Rf.busy) kind = 1 }
         }
     }
     Card {
@@ -567,9 +570,10 @@ fun UpgradePage() {
     Card {
         GroupTitle(Icons.Filled.Folder, "Tệp nâng cấp", 16)
         Spacer(Modifier.height(10.dp))
-        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy) try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { Notice.show(ctx, L.tr("Máy không có trình chọn file.")) } }
+        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy && !Rf.busy) try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { Notice.show(ctx, L.tr("Máy không có trình chọn file.")) } }
         if (Iap.fileName.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Kv("Đã chọn", Iap.fileName) }
         if (can && Iap.fileName.isNotEmpty() && !upg) Hint("Nâng cấp CAN cần tệp đuôi .upg.", 11)
+        if (!can && Iap.fileName.isNotEmpty() && !ufw) Hint("Nâng cấp RF cần tệp đuôi .ufw.", 11)
     }
     Card {
         if (can) {
@@ -593,9 +597,23 @@ fun UpgradePage() {
             Spacer(Modifier.height(6.dp))
             Hint("Theo hướng dẫn của app cũ: khi chạy tới 98–99% thì chờ vài giây rồi thoát ra, sau đó nối lại Bluetooth.", 11)
         } else {
-            Chip("Bắt đầu nâng cấp", false, Modifier.fillMaxWidth(), 48.dp, 14) { Notice.show(ctx, L.tr("Chưa làm được nâng cấp RF trong app này.")) }
+            // 22/12/2026: nâng cấp RF (tệp .ufw của chip Bluetooth JieLi) bằng thư viện chính hãng jl_bt_ota, xem Rf.kt.
+            if (!Rf.busy) Chip("Bắt đầu nâng cấp", S.connected.value && Iap.hasFile() && ufw, Modifier.fillMaxWidth(), 48.dp, 14) {
+                if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn."))
+                else if (!Iap.hasFile() || !ufw) Notice.show(ctx, L.tr("Hãy chọn tệp .ufw trước."))
+                else if (!Iap.busy) rfAsk = true
+            }
+            if (Rf.progress.intValue >= 0) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(ChipBg)) {
+                    Box(Modifier.fillMaxWidth(Rf.progress.intValue / 100f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Pink))
+                }
+            }
+            if (Rf.status.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(Rf.status, 13, FontWeight.SemiBold) }
             Spacer(Modifier.height(6.dp))
-            Hint("Nâng cấp RF (tệp .ufw của chip Bluetooth) cần bộ thư viện riêng của hãng chip, app này chưa có. Dùng app cũ cho việc này.", 11)
+            Hint("Trong lúc nạp: giữ app mở, để điện thoại sát hộp, không tắt nguồn hộp, không tắt Bluetooth. Giữa chừng hộp tự khởi động lại một lần, app tự tìm lại hộp rồi nạp tiếp.", 11)
+            Spacer(Modifier.height(6.dp))
+            Hint("Không có nút dừng: dừng giữa chừng thì hộp không chạy được cho tới khi nạp lại.", 11)
         }
     }
     Card {
@@ -612,7 +630,7 @@ fun UpgradePage() {
             Spacer(Modifier.height(8.dp))
             OutlineBtn("Sao chép nhật ký", Modifier.fillMaxWidth()) {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("iap", "SK Light ${S.VER}, nâng cấp CAN (mới nhất ở trên):\n" + Iap.log.joinToString("\n")))
+                cm.setPrimaryClip(ClipData.newPlainText("iap", "SK Light ${S.VER}, nâng cấp (mới nhất ở trên):\n" + Iap.log.joinToString("\n")))
                 Notice.show(ctx, L.tr("Đã sao chép"))
             }
         }
@@ -629,6 +647,20 @@ fun UpgradePage() {
         },
         confirmButton = { TextButton(onClick = { radarAsk = false; S.subPage.intValue = 9 }) { T("Tới Đèn thích ứng môi trường", 14, FontWeight.Bold, color = Pink) } },
         dismissButton = { TextButton(onClick = { radarAsk = false; ask = true }) { T("Vẫn nạp", 14, color = Grey) } }
+    )
+    if (rfAsk) AlertDialog(
+        onDismissRequest = { rfAsk = false },
+        title = { T("Nạp phần mềm RF vào hộp?", 16, FontWeight.ExtraBold) },
+        text = {
+            Column {
+                T("Tệp: ${Iap.fileName}", 13, FontWeight.Bold)
+                if (X.rfModel.isNotEmpty()) T("Phiên bản hộp: ${X.rfModel}", 13)
+                Spacer(Modifier.height(8.dp))
+                T("Nạp sai tệp hoặc mất điện giữa chừng có thể làm hộp mất Bluetooth. Chỉ nạp khi chắc tệp đúng loại hộp, hộp đang được cấp điện ổn định và điện thoại để sát hộp.", 13, color = Grey)
+            }
+        },
+        confirmButton = { TextButton(onClick = { rfAsk = false; Rf.start(ctx) }) { T("Nạp", 14, FontWeight.Bold, color = Pink) } },
+        dismissButton = { TextButton(onClick = { rfAsk = false }) { T("Hủy", 14, color = Grey) } }
     )
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
@@ -956,7 +988,8 @@ fun FactoryPage() {
         if (!S.commonBox()) Feature(Icons.Filled.DirectionsCar, "Chọn loại xe", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "") { S.subPage.intValue = 11 }
         Feature(Icons.Filled.BluetoothSearching, "Ghép nối hộp phụ", "") { S.subPage.intValue = 5 }
         // 14/12/2026 (chủ dự án): Nâng cấp phần mềm hộp nằm trong Cài đặt nhà máy. Chỉ hộp Pocket Link (trang này không mở cho ATW / RCH)
-        if (!S.commonBox()) Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm hộp", "") { S.subPage.intValue = 17 }
+        // 22/12/2026: hộp dùng chung (CTH) cũng mở trang này để nâng cấp RF (tệp .ufw)
+        Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm hộp", "") { S.subPage.intValue = 17 }
         // 18/12/2026 (chủ dự án): bảng đồng hồ xe chuyển thành bố cục màn hình chờ "Mô phỏng xe 3D" (Cài đặt giao diện), không còn mục ở đây
     }
     Card {

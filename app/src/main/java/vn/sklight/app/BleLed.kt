@@ -146,7 +146,18 @@ class BleLed(private val ctx: Context) {
     }
 
     // ---------------- kết nối ----------------
+    /** Đang nạp phần mềm chip Bluetooth (tệp .ufw, Rf.kt): Rf tự giữ kết nối riêng tới hộp, ở đây không được tự nối lại. */
+    @Volatile var otaHold = false
+    /** Nhả kết nối cho việc nạp .ufw: đóng kết nối, không tự nối lại. Trả về địa chỉ hộp đang nối. */
+    fun releaseForOta(): String? {
+        val m = gatt?.device?.address ?: wantMac ?: return null
+        otaHold = true; Group.stop(); stopScan(); wantMac = null; connTok++
+        closeGatt(); S.connected.value = false; S.conn.value = "Đang nạp phần mềm hộp…"
+        return m
+    }
+
     fun connect(mac: String) {
+        if (otaHold) return
         if (Demo.on.value) Demo.stop(ctx, false)          // chọn hộp thật thì thoát chế độ demo
         // nối một hộp khác hộp chính của nhóm đang điều khiển: thôi điều khiển nhóm
         if (Group.active.intValue >= 0 && Group.groups.getOrNull(Group.active.intValue)?.macs?.firstOrNull()?.equals(mac, true) != true) Group.stop()
@@ -360,7 +371,7 @@ class BleLed(private val ctx: Context) {
         if (h == null || own) rx(v)               // báo từ kênh khác (chỉ bật lúc thử) không đưa vào bộ đọc lệnh đèn
     }
 
-    class JlResult(val log: List<String>, val bleAddr: String?, val edrAddr: String?, val channel: String?)
+    class JlResult(val log: List<String>, val bleAddr: String?, val edrAddr: String?, val channel: String?, val auth: Boolean = false, val svc: UUID? = null, val wr: UUID? = null)
 
     fun jlProbe(done: (JlResult) -> Unit) {
         val g = gatt ?: run { done(JlResult(listOf("Chưa kết nối hộp đèn."), null, null, null)); return }
@@ -368,6 +379,7 @@ class BleLed(private val ctx: Context) {
         Thread {
             val log = ArrayList<String>()
             var ble: String? = null; var edr: String? = null; var chan: String? = null
+            var needAuth = false; var cs: UUID? = null; var cw: UUID? = null
             try {
                 val inbox = java.util.concurrent.LinkedBlockingQueue<Pair<String, ByteArray>>()
                 tap = { ch, v -> inbox.offer(ch to v) }
@@ -466,8 +478,16 @@ class BleLed(private val ctx: Context) {
                     else -> 3
                 }
                 ws.sortBy { rank(it) }
-                val auth = try { com.jieli.jl_bt_ota.impl.RcspAuth.open() } catch (t: Throwable) { null }
-                if (auth == null) log.add("Máy này không nạp được thư viện xác thực JieLi (" + com.jieli.jl_bt_ota.impl.RcspAuth.error + "): chỉ thử hỏi thẳng.")
+                var authErr = ""
+                // Lớp xác thực của thư viện JieLi (jl_bt_ota): ở đây chỉ mượn hai hàm tạo số ngẫu nhiên và mã hóa, không dùng luồng xác thực tự động của nó.
+                val auth = try {
+                    com.jieli.jl_bt_ota.impl.RcspAuth(ctx, com.jieli.jl_bt_ota.impl.RcspAuth.IRcspAuthOp { _, _ -> false }, object : com.jieli.jl_bt_ota.impl.RcspAuth.OnRcspAuthListener {
+                        override fun onInitResult(ok: Boolean) {}
+                        override fun onAuthSuccess(d: BluetoothDevice?) {}
+                        override fun onAuthFailed(d: BluetoothDevice?, code: Int, msg: String?) {}
+                    })
+                } catch (t: Throwable) { authErr = t.toString(); null }
+                if (auth == null) log.add("Máy này không nạp được thư viện xác thực JieLi ($authErr): chỉ thử hỏi thẳng.")
                 var sn = 0
                 for ((s, c) in ws) {
                     if (chan != null || gatt !== g) break
@@ -481,23 +501,23 @@ class BleLed(private val ctx: Context) {
                         return collect(1300) { v ->
                             acc.write(v)
                             val r = reply03(acc.toByteArray())
-                            if (r != null) { chan = name; log.add("   Hộp TRẢ LỜI lệnh hỏi thông tin, trạng thái " + r.first + ":"); attrs(r.second); true } else false
+                            if (r != null) { chan = name; cs = s.uuid; cw = c.uuid; log.add("   Hộp TRẢ LỜI lệnh hỏi thông tin, trạng thái " + r.first + ":"); attrs(r.second); true } else false
                         }
                     }
                     if (ask()) break
                     if (auth == null) { log.add("   Không trả lời."); continue }
                     // Bước xác thực của JieLi: app gửi số ngẫu nhiên → hộp trả bản mã hóa → app báo "pass" → hộp gửi số của nó → app trả bản mã hóa → hộp báo "pass".
                     log.add("   Không trả lời khi hỏi thẳng, thử xác thực JieLi:")
-                    var rnd = auth.getRandomAuthData()
+                    var rnd = auth.getRandomData()
                     var k = 0
-                    while (rnd != null && rnd.any { (it.toInt() and 0xFF) == 0x2E } && k++ < 30) rnd = auth.getRandomAuthData()      // tránh byte mở đầu lệnh đèn
+                    while (rnd != null && rnd.any { (it.toInt() and 0xFF) == 0x2E } && k++ < 30) rnd = auth.getRandomData()      // tránh byte mở đầu lệnh đèn
                     if (rnd == null || rnd.size != 17) { log.add("   Thư viện không tạo được số ngẫu nhiên."); continue }
                     if (!wr(c, rnd)) continue
                     var devEnc: ByteArray? = null
                     collect(1500) { v -> if (v.size == 17 && v[0].toInt() == 1) { devEnc = v; true } else false }
                     val de = devEnc
                     if (de == null) { log.add("   Hộp không trả lời xác thực ở kênh này."); continue }
-                    val exp = auth.getEncryptedAuthData(rnd)
+                    val exp = auth.getAuthData(rnd)
                     log.add("   Hộp trả lời xác thực: " + if (exp != null && exp.contentEquals(de)) "KHỚP khóa chuẩn của JieLi" else "KHÔNG khớp khóa chuẩn (hộp dùng khóa riêng)")
                     wr(c, byteArrayOf(2, 0x70, 0x61, 0x73, 0x73))
                     var devRnd: ByteArray? = null
@@ -505,18 +525,19 @@ class BleLed(private val ctx: Context) {
                     val dr = devRnd
                     if (dr == null) log.add("   Hộp không gửi số của nó.")
                     else {
-                        val e = auth.getEncryptedAuthData(dr)
+                        val e = auth.getAuthData(dr)
                         if (e != null) wr(c, e)
                         val pass = collect(2500) { v -> v.size == 5 && v[0].toInt() == 2 }
                         log.add(if (pass) "   Xác thực XONG." else "   Hộp không báo xác thực xong.")
                     }
-                    if (ask()) break
+                    if (ask()) { needAuth = true; break }
                     log.add("   Sau xác thực vẫn không trả lời lệnh hỏi thông tin.")
                 }
+                try { auth?.destroy() } catch (_: Throwable) {}
                 if (ws.isEmpty()) log.add("Hộp không có kênh ghi nào để thử.")
             } catch (t: Throwable) { log.add("Lỗi khi thử: $t") }
             tap = null; descDone = null; paused = false
-            val r = JlResult(log, ble, edr, chan)
+            val r = JlResult(log, ble, edr, chan, needAuth, cs, cw)
             main.post { done(r) }
         }.start()
     }

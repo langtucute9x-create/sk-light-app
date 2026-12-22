@@ -85,6 +85,10 @@ object Iap {
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
+    /** Tệp đang chọn (Rf.kt dùng cho nâng cấp RF). */
+    fun fileData(): ByteArray? = file
+    /** Ghi một dòng vào nhật ký nâng cấp từ nơi khác (Rf.kt). Gọi trên luồng chính. */
+    fun note(s: String) = add(s)
     /** sha256 của tệp đang chọn (chữ thường), rỗng nếu chưa có tệp. */
     fun fileSha(): String = file?.let { f -> java.security.MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } } ?: ""
 
