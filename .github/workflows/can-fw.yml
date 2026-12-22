@@ -1,0 +1,28 @@
+# Phat hanh firmware CAN (the can-fw). Chi chay khi day len nhanh phat-hanh-can-fw, khong dung lai APK.
+name: Phat hanh firmware CAN
+on:
+  push:
+    branches: [phat-hanh-can-fw]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiem tra fw.json khop tep .upg
+        run: |
+          python3 - <<'PY'
+          import json, hashlib, os
+          for f in json.load(open('docs/can-fw/fw.json', encoding='utf-8'))['firmwares']:
+              b = open('docs/can-fw/' + os.path.basename(f['url']), 'rb').read()
+              assert hashlib.sha256(b).hexdigest() == f['sha256'] and len(b) == f['size'], f['id']
+              assert f['sk'] is True and len(f['model']) >= 10, f['id']
+              print('dat', f['id'], f['build'])
+          PY
+      - name: Dua len the can-fw
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view can-fw >/dev/null 2>&1 || gh release create can-fw --target "$GITHUB_SHA" --prerelease --title "Firmware CAN" --notes "Tep nap cho hop CAN, app SK Light tu doc."
+          gh release upload can-fw docs/can-fw/*.upg --clobber
+          gh release upload can-fw docs/can-fw/fw.json --clobber
