@@ -20,15 +20,18 @@ jobs:
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
       # full = APK cai ngoai (du tinh nang); play = ban CH Play (AAB); plus = app mo rong cho ban CH Play (gom ca SK Light Mic)
-      - name: Kiem khoa SK_DEV_HASH (chi in do dai, khong in gia tri)
+      # Khoa SK_DEV_HASH: dan thang mat khau che do nghien cuu (may dung tu bam SHA-256), hoac dan san ma bam 64 ky tu hex.
+      # Chi in do dai, khong in gia tri. Mat khau khong bao gio nam trong kho hay trong tep cai, chi co ma bam.
+      - name: Ma bam mat khau nghien cuu
         env:
-          SK_DEV_HASH: ${{ secrets.SK_DEV_HASH }}
+          SK_DEV_SECRET: ${{ secrets.SK_DEV_HASH }}
         run: |
-          H=$(printf '%s' "$SK_DEV_HASH" | tr -d '[:space:]')
-          if printf '%s' "$H" | grep -Eq '^[0-9a-fA-F]{64}$'; then echo "::notice::SK_DEV_HASH hop le: 64 ky tu hex"; else echo "::warning::SK_DEV_HASH KHONG hop le: dai ${#H} ky tu, can dung 64 ky tu 0-9 a-f"; fi
+          V=$(printf '%s' "$SK_DEV_SECRET" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          if [ -z "$V" ]; then echo "::warning::SK_DEV_HASH chua dat: ban nay khong vao duoc che do nghien cuu bang mat khau"; H="";
+          elif printf '%s' "$V" | grep -Eq '^[0-9a-fA-F]{64}$'; then echo "::notice::SK_DEV_HASH la ma bam 64 ky tu hex"; H="$V";
+          else H=$(printf '%s' "$V" | sha256sum | cut -c1-64); echo "::notice::SK_DEV_HASH la mat khau dai ${#V} ky tu, da bam luc dung"; fi
+          echo "SK_DEV_HASH=$H" >> $GITHUB_ENV
       - name: Build
-        env:
-          SK_DEV_HASH: ${{ secrets.SK_DEV_HASH }}      # ma bam SHA-256 cua mat khau che do nghien cuu (khong ghi mat khau trong kho)
         run: gradle --no-daemon :app:assembleFullRelease :app:bundlePlayRelease :app:assemblePlayRelease :plus:assembleRelease
       - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
       - run: cp plus/build/outputs/apk/release/plus-release.apk sk-light-plus.apk
