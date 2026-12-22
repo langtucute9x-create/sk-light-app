@@ -47,11 +47,18 @@ object GhiXe {
     private var dg: IntArray? = null
     private var conn = false
     private var beatAt = 0L
+    private var rxAt = 0L            // lần cuối nhận khung của hộp: Android chỉ báo mất kết nối sau khoảng 20 giây, nên tự báo hộp im sớm hơn
+    private var silent = false
+    private var whyAsk = 0           // v6b: số lần còn hỏi "lần trước hộp dừng vì sao" (9C D2) sau mỗi lần nối
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
 
     val stayAwake get() = X.fwGen >= 5
     /** Tham số câu hỏi 9C của vòng đọc nền. */
-    fun askParam() = if (on && stayAwake) 0xD1 else 0x01
+    fun askParam(): Int {
+        if (!on || !stayAwake) return 0x01
+        if (X.fwGen >= 6 && whyAsk > 0) { whyAsk--; return 0xD2 }
+        return 0xD1
+    }
 
     fun path(c: Context) = File(File(c.cacheDir, "update").apply { mkdirs() }, "ghi-lich-su-xe.txt")
     fun hasFile(c: Context) = path(c).let { it.exists() && it.length() > 0 }
@@ -65,7 +72,7 @@ object GhiXe {
                 (if (stayAwake) "Hộp được giữ thức trong lúc ghi\n" else "Hộp chưa có chế độ đọc lỗi: lúc hộp ngủ sẽ mất dữ liệu\n"))
         } catch (_: Exception) { return }
         file = f; st = null; dg = null; conn = S.connected.value; count = 0; recent.clear()
-        t0 = System.currentTimeMillis(); beatAt = t0; on = true
+        t0 = System.currentTimeMillis(); beatAt = t0; rxAt = t0; silent = false; whyAsk = 8; on = true
         add("BẮT ĐẦU GHI")
         h.removeCallbacks(tick); h.post(tick)
     }
@@ -83,8 +90,9 @@ object GhiXe {
             if (!on) return
             val now = System.currentTimeMillis()
             val c = S.connected.value
-            if (c != conn) { conn = c; add(if (c) "Bluetooth nối lại" else "MẤT Bluetooth") }
-            if (now - beatAt >= 30_000) { beatAt = now; add("còn ghi" + (st?.let { ", " + car(it) } ?: ", chưa có dữ liệu xe") + raw()) }
+            if (c != conn) { conn = c; if (c) whyAsk = 8; add(if (c) "Bluetooth nối lại" else "MẤT Bluetooth") }
+            if (!silent && now - rxAt >= 3000) { silent = true; add("HỘP NGỪNG TRẢ LỜI, gói cuối lúc " + tf.format(Date(rxAt)) + raw()) }
+            if (now - beatAt >= 30_000) { beatAt = now; add("còn ghi" + (if (silent) ", hộp không trả lời ${(now - rxAt) / 1000} giây, trạng thái cũ: " else ", ") + (st?.let { car(it) } ?: "chưa có dữ liệu xe") + raw()) }
             if (now - t0 >= MAX_MS || count >= MAX_LINES) { add("Tự dừng: đủ 60 phút hoặc đầy"); stop(); return }
             h.postDelayed(this, 500)
         }
@@ -94,6 +102,12 @@ object GhiXe {
         val l = tf.format(Date()) + "  " + s
         try { file?.appendText(l + "\n") } catch (_: Exception) {}
         count++; recent.add(0, l); while (recent.size > 30) recent.removeAt(recent.size - 1)
+    }
+
+    /** Có khung từ hộp. Nếu vừa im thì ghi mốc hộp trả lời lại. */
+    private fun seen() {
+        rxAt = System.currentTimeMillis()
+        if (silent) { silent = false; add("HỘP TRẢ LỜI LẠI") }
     }
 
     private fun hx(v: IntArray?) = v?.joinToString(" ") { "%02X".format(it) } ?: "-"
@@ -106,6 +120,7 @@ object GhiXe {
     /** 20 ô trạng thái (CarLive.on). */
     fun onStatus(p: IntArray) {
         if (!on || p.size < 20) return
+        seen()
         val o = st; st = p.copyOf()
         if (o == null) { add("Trạng thái đầu: " + car(p) + raw()); return }
         val e = ArrayList<String>()
@@ -122,6 +137,8 @@ object GhiXe {
     /** Khung chẩn đoán v6a (d nguyên khung 25 byte): 8 cờ xe thô, 9 cờ trong, 10-11 cửa sổ, 12-13 pha, 14-16 đồng hồ 10 ms, 17 số lần khởi động, 18 điện chip đèn, 19 S3, 20 vùng, 21 sáng, 22 giữ thức, 23 khóa nhớ. */
     fun onDiag(d: ByteArray) {
         if (!on || d.size < 24) return
+        seen()
+        if (d[7].toInt() == 2) { whyAsk = 0; add(why(IntArray(16) { d[8 + it].toInt() and 0xFF })); return }
         val v = IntArray(16) { d[8 + it].toInt() and 0xFF }
         val o = dg; dg = v
         fun up(x: IntArray) = x[6] or (x[7] shl 8) or (x[8] shl 16)
@@ -140,6 +157,23 @@ object GhiXe {
         if (e.isNotEmpty()) add(e.joinToString("; ") + raw())
     }
 
+    /** v6b, trả lời 9C D2: lý do hộp dừng ở lần chạy trước (bố cục: can-tools/mg5v4/build_v6b.py). Thời gian đơn vị 160 ms từ lúc hộp khởi động. */
+    private fun why(v: IntArray): String {
+        fun w(i: Int) = v[i] or (v[i + 1] shl 8)
+        fun s(i: Int) = "%.1f giây".format(Locale.US, w(i) * 0.16)
+        fun a(i: Int) = "0x%08X".format(0x08000000 + w(i) * 2)
+        val csr = listOf(2 to "chân reset", 3 to "cấp nguồn", 4 to "phần mềm", 5 to "watchdog riêng", 6 to "watchdog", 7 to "nguồn thấp").filter { v[0] and (1 shl it.first) != 0 }.joinToString(", ") { it.second }
+        val t = when (v[1]) {
+            0xFF -> "bộ nhớ tạm đã bị xóa"
+            2 -> "phần mềm lỗi tại ${a(2)}, gọi từ ${a(4)}, lúc ${s(6)}"
+            3 -> "phần mềm bị treo tại ${a(2)}, gọi từ ${a(4)}, lúc ${s(6)}"
+            4 -> "có lỗi đường CAN lúc ${s(6)}"
+            else -> "không ghi nhận lỗi"
+        }
+        return "LẦN CHẠY TRƯỚC: $t" + (if (v[1] == 0xFF) "" else "; chạy tới ${s(14)}" + (if (w(8) != 0) "; cắt điện chip đèn lúc ${s(10)} từ ${a(8)}" else "") + (if (w(12) != 0) "; vào ngủ lúc ${s(12)}" else "")) +
+            "; cờ khởi động: ${csr.ifEmpty { "không có" }}  [" + hx(v) + "]"
+    }
+
     fun share(ctx: Context) {
         try {
             val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", path(ctx))
@@ -153,7 +187,7 @@ object GhiXe {
 fun GhiXePage() {
     val ctx = LocalContext.current
     X.ver.intValue
-    BackRow(8, "Cài đặt nhà máy")
+    BackRow(20, "Khu kiểm tra")
     Card {
         GroupTitle(Icons.Filled.Receipt, "Ghi lịch sử xe", 16)
         Spacer(Modifier.height(6.dp))

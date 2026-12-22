@@ -1,17 +1,17 @@
 {
   "firmwares": [
     {
-      "id": "mg5-v6a",
-      "name": "MG5 v6a",
-      "build": 6010,
+      "id": "mg5-v6b",
+      "name": "MG5 v6b",
+      "build": 6020,
       "model": "N12-ZHQ5-U-13",
       "match": "exact",
       "sk": true,
-      "notes": "BẢN THỬ cho MG5 STD 2022–2024. Thêm chế độ đọc lỗi: hộp luôn thức khi dùng Ghi lịch sử xe. Nạp xong phải chọn lại xe GM · Regal 2022 và bật lại công tắc chào.",
-      "url": "https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/mg5-v6a.upg",
-      "sha256": "a784e4e9a71e085e9955c92aad5cbafdc79da2ff037fb76c464274d5ba8b89c8",
-      "size": 82016,
-      "minApp": 350
+      "notes": "BẢN THỬ cho MG5 STD 2022–2024. Đường CAN lỗi thì hộp không tự khởi động lại nữa, và hộp nhớ lý do dừng để Ghi lịch sử xe đọc ra. Nạp xong phải chọn lại xe GM · Regal 2022 và bật lại công tắc chào.",
+      "url": "https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/mg5-v6b.upg",
+      "sha256": "eb3d4fa7f93d7123d6f9c3ff2eb4e3b42bb4320f56074697a4ae655d0a100b6f",
+      "size": 82392,
+      "minApp": 351
     }
   ]
 }

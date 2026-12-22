@@ -381,7 +381,7 @@ object X {
     val unlockWelcome get() = fwFeat and 1 != 0
     /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
     val fwGen get() = if (skSig) fwFeat shr 4 else 0
-    private val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a")
+    private val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
         sup == null -> "Đang hỏi hộp…"
@@ -647,7 +647,7 @@ fun UpgradePage() {
 }
 
 /** Các trang kiểm tra / thử nghiệm, chỉ có ở chế độ nghiên cứu. */
-val TEST_PAGES = intArrayOf(3, 10, 16, 20, 21, 22, 23)
+val TEST_PAGES = intArrayOf(3, 10, 16, 20, 21, 22, 23, 26)
 
 // ===================== KHU KIỂM TRA (chỉ chế độ nghiên cứu) =====================
 @Composable
@@ -662,6 +662,7 @@ fun TestHubPage() {
         SetTitle(Icons.Filled.Info, "Đọc từ hộp")
         Feature(Icons.Filled.Speed, "Trạng thái xe trực tiếp", "Tốc độ, số, cửa, dây an toàn. Cần firmware MG5 v4") { S.subPage.intValue = 23 }
         Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "ACC, đèn xe, cảnh báo đang chạy") { S.subPage.intValue = 10 }
+        if (!S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi ${GhiXe.count} dòng" else "Khóa, mở khóa, cửa, lệnh chào. Gửi file") { S.subPage.intValue = 26 }
         Feature(Icons.Filled.Receipt, "Nhật ký khung và ghi dài trên xe", if (X.recOn) "Đang ghi ${X.recCount} dòng" else "") { S.subPage.intValue = 21 }
     }
     Card {
@@ -958,7 +959,6 @@ fun FactoryPage() {
         Feature(Icons.Filled.BluetoothSearching, "Ghép nối hộp phụ", "") { S.subPage.intValue = 5 }
         // 14/12/2026 (chủ dự án): Nâng cấp phần mềm hộp nằm trong Cài đặt nhà máy. Chỉ hộp Pocket Link (trang này không mở cho ATW / RCH)
         if (!S.commonBox()) Feature(Icons.Filled.SystemUpdate, "Nâng cấp phần mềm hộp", "") { S.subPage.intValue = 17 }
-        if (!S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi" else "") { S.subPage.intValue = 26 }
         // 18/12/2026 (chủ dự án): bảng đồng hồ xe chuyển thành bố cục màn hình chờ "Mô phỏng xe 3D" (Cài đặt giao diện), không còn mục ở đây
     }
     Card {
