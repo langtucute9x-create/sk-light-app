@@ -160,7 +160,7 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
             delay(100); n++
             if (!car3dOn.value) roll = (roll + spd.value * 0.012f) % 1000f
             if (n % 4 == 0) blink = !blink
-            if (n % 5 == 0 && !CarLive.polling) CarLive.ask()
+            if (n % 5 == 0 && !CarLive.polling && X.skSig) CarLive.ask()      // 1.4.263: chỉ hỏi dồn hộp có firmware SK; hộp nguyên bản không có số liệu xe để trả
             CarLive.fastUntil = System.currentTimeMillis() + 1500
         }
     }

@@ -159,7 +159,7 @@ class BleLed(private val ctx: Context) {
         S.userOff = false
         wantMac = mac
         S.savedMac = mac
-        S.blk = null; S.moKhoaLan = 0; S.clim = null; S.blkVer.intValue++; S.fac = null; S.p07 = null; S.m1 = 0; main.post { X.clear() }          // cài đặt đọc từ hộp trước không dùng cho lần kết nối mới (có thể là hộp khác)
+        S.blk = null; S.moKhoaLan = 0; S.clim = null; S.blkVer.intValue++; S.fac = null; S.p07 = null; S.got06 = false; S.got08 = false; S.m1 = 0; main.post { X.clear() }          // cài đặt đọc từ hộp trước không dùng cho lần kết nối mới (có thể là hộp khác)
         val dev = try { adapter?.getRemoteDevice(mac) } catch (e: Exception) { null } ?: return
         val had = gatt != null
         closeGatt()

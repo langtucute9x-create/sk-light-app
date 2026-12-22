@@ -409,13 +409,25 @@ object S {
 
     /** Số giá trị hộp trả về ở khối 06; ghi lại đúng chừng đó (app SK Ambient Light gửi 6: táp lô giữa, trước T, trước P, sau T, sau P, đồng hồ). */
     private var ledN = 6
+    // 1.4.263: khối 06 (số LED) và 08 (chào mừng) ghi cả khối. Chưa nhận được khối đó từ hộp trong lần nối này thì không ghi,
+    // nếu không số mặc định trong app (50 bóng, tốc độ 0) đè lên cài đặt thợ đã làm. Chế độ Demo không có hộp nên không chặn.
+    @Volatile var got06 = false
+    @Volatile var got08 = false
+    private fun blockRead(got: Boolean, q: Int): Boolean {
+        if (got || Demo.on.value || !connected.value) return true
+        ble.send(Protocol.query(q))
+        Notice.show(app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại."))
+        return false
+    }
     fun onLeds(v: IntArray) {
+        got06 = true
         ledN = v.size.coerceIn(6, 16)
         for (i in v.indices) if (i < 16) ledRaw[i] = v[i]
         for (s in 0 until 6) leds[s] = ledRaw[ledIdx[s]]
     }
 
     fun on08(data1: Int, mid: Int, data3: Int) {
+        got08 = true
         for (s in 0 until 6) wDir[s] = (data1 shr dirBit[s]) and 1 == 1
         wSpeed.intValue = (mid shr 3) and 3
         wStart.intValue = mid and 7
@@ -620,11 +632,12 @@ object S {
     }
     private val reread08 = Runnable { if (connected.value) ble.send(Protocol.query(0x08)) }
 
-    fun setWSpeed(v: Int) { wSpeed.intValue = v; send08() }
-    fun setWStart(code: Int) { wStart.intValue = code; send08() }
-    fun setWDir(seg: Int, right: Boolean) { wDir[seg] = right; send08() }
+    fun setWSpeed(v: Int) { if (!blockRead(got08, 0x08)) return; wSpeed.intValue = v; send08() }
+    fun setWStart(code: Int) { if (!blockRead(got08, 0x08)) return; wStart.intValue = code; send08() }
+    fun setWDir(seg: Int, right: Boolean) { if (!blockRead(got08, 0x08)) return; wDir[seg] = right; send08() }
 
     fun setLed(seg: Int, v: Int) {
+        if (!blockRead(got06, 0x06)) return
         val n = v.coerceIn(1, 200)
         leds[seg] = n; ledRaw[ledIdx[seg]] = n
         ble.send(Protocol.leds(ledRaw.copyOf(ledN)), 20, true)      // 1.4.174: trước đây luôn gửi 16 giá trị
