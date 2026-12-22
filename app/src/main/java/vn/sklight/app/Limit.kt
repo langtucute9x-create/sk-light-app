@@ -44,7 +44,7 @@ object Limit {
             if (S.limitNoData.value != nd) S.limitNoData.value = nd
             val o = S.speedLimit.intValue; val same = from == src; src = from; source = from
             // "giới hạn giảm" chỉ báo khi cùng một nguồn đổi số; đổi nguồn (biển trên màn hình hết hạn, chuyển sang số của bản đồ mở) không phải biển mới
-            if (o != v) { S.speedLimit.intValue = v; if (same && o > 0 && v > 0 && o - v >= 10) AlertBridge.event(7); AlertBridge.refresh() }
+            if (o != v) { S.speedLimit.intValue = v; if (same && from != 2 && o > 0 && v > 0 && o - v >= 10) AlertBridge.event(7); AlertBridge.refresh() }
             LimitSign.sync()
         }
     }

@@ -937,7 +937,7 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
 
     // ---- tra giới hạn tốc độ theo vị trí (cách 2), luôn ở cuối màn hình dẫn đường ----
     Card {
-        SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Cần mạng; gửi vị trí tới máy chủ OpenStreetMap, nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); S.syncService(); if (!it) Limit.clearOsm() }
+        SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); S.syncService(); if (!it) Limit.clearOsm() }
         if (S.limitOsm.value) {
             T(if (S.limitNote.value.isEmpty()) "Chưa tra lần nào (cần xe chạy trên 5 km/h và có GPS)." else S.limitNote.value, 11, color = Grey)
             if (S.uiStarted && Limit.source == 2) T("Biển nổi OSM đang bị ẩn vì SK Light đang hiện trên màn hình (kể cả khi chia đôi màn hình).", 11, color = Grey)
@@ -1104,7 +1104,7 @@ fun SettingsFeatures() {
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
-                if (pw == "00000") { S.dev.value = true; askPw = false; Notice.show(ctx, L.tr("Đã bật chế độ nghiên cứu.")) } else pwErr = true
+                if (Upg.pwOk(pw, BuildConfig.DEV_HASH)) { S.dev.value = true; askPw = false; Notice.show(ctx, L.tr("Đã bật chế độ nghiên cứu.")) } else pwErr = true
             }) { T("Mở", 14, FontWeight.Bold, color = Pink) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { askPw = false }) { T("Hủy", 14, color = Grey) } }

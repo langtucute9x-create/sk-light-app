@@ -140,10 +140,8 @@ object AlertBridge {
         // Quá tốc độ: vượt giới hạn quá 3 km/h thì báo, xuống bằng giới hạn thì tắt
         if (simK == 3) return if (Math.round(Sim.speed.floatValue) > (if (kind == 3) Sim.LIMIT else Sim.LIMIT + 3)) 3 else 0
         val lim = S.speedLimit.intValue
-        if (simK == 0 && S.speedWarn.value && lim > 0) {
-            val v = S.carSpeed()
-            if (v > (if (kind == 3) lim else lim + 3)) return 3
-        }
+        // 1.4.263: giới hạn lấy từ bản đồ mở (OpenStreetMap) chỉ hiện biển, không nháy đèn (xem Upg.speedAlert)
+        if (simK == 0 && S.speedWarn.value && Upg.speedAlert(Limit.source, lim, S.carSpeed(), kind == 3)) return 3
         if (dk != 0) return dk
         return 0
     }

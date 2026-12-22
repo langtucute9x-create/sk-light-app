@@ -76,4 +76,17 @@ object Upg {
 
     /** Vuốt tắt app: chỉ ngắt hộp và dừng chạy nền khi không bật luôn chạy nền VÀ không đang nạp. */
     fun stopOnSwipe(bgAlways: Boolean, flashing: Boolean): Boolean = !bgAlways && !flashing
+
+    /**
+     * Có nháy đèn quá tốc độ không. [source] = Limit.source (1 biển đọc từ app bản đồ, 2 bản đồ mở). Giới hạn từ bản đồ mở có thể lấy nhầm
+     * đường bên cạnh nên chỉ hiện biển, không nháy. Vượt quá 3 km/h thì báo, về bằng giới hạn mới tắt.
+     */
+    fun speedAlert(source: Int, limit: Int, speed: Int, already: Boolean): Boolean = source != 2 && limit > 0 && speed > (if (already) limit else limit + 3)
+
+    /** Mật khẩu chế độ nghiên cứu: mã chỉ giữ mã băm SHA-256 (máy dựng đưa vào, không nằm trong kho). Bản dựng không có mã băm thì không ai vào bằng mật khẩu. */
+    fun pwOk(pw: String, hash: String): Boolean {
+        if (hash.isBlank()) return false
+        val h = java.security.MessageDigest.getInstance("SHA-256").digest(pw.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        return h.equals(hash.trim(), ignoreCase = true)
+    }
 }

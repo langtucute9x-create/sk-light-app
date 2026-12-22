@@ -14,6 +14,8 @@ android {
         targetSdk = 34
         versionCode = 353
         versionName = "1.4.263"
+        // 1.4.263: mã băm SHA-256 của mật khẩu chế độ nghiên cứu, lấy từ khoá bí mật SK_DEV_HASH của máy dựng; không ghi mật khẩu trong kho
+        buildConfigField("String", "DEV_HASH", "\"" + (System.getenv("SK_DEV_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
 
     // Hai bản: "full" = bản tải ngoài (APK, đủ tính năng như trước); "play" = bản lên CH Play: bỏ Hỗ trợ tiếp cận, tự cập nhật,
