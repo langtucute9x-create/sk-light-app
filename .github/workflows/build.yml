@@ -20,6 +20,12 @@ jobs:
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
       # full = APK cai ngoai (du tinh nang); play = ban CH Play (AAB); plus = app mo rong cho ban CH Play (gom ca SK Light Mic)
+      - name: Kiem khoa SK_DEV_HASH (chi in do dai, khong in gia tri)
+        env:
+          SK_DEV_HASH: ${{ secrets.SK_DEV_HASH }}
+        run: |
+          H=$(printf '%s' "$SK_DEV_HASH" | tr -d '[:space:]')
+          if printf '%s' "$H" | grep -Eq '^[0-9a-fA-F]{64}$'; then echo "::notice::SK_DEV_HASH hop le: 64 ky tu hex"; else echo "::warning::SK_DEV_HASH KHONG hop le: dai ${#H} ky tu, can dung 64 ky tu 0-9 a-f"; fi
       - name: Build
         env:
           SK_DEV_HASH: ${{ secrets.SK_DEV_HASH }}      # ma bam SHA-256 cua mat khau che do nghien cuu (khong ghi mat khau trong kho)

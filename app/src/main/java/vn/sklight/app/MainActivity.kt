@@ -1098,7 +1098,7 @@ fun SettingsFeatures() {
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
-                if (Upg.pwOk(pw, BuildConfig.DEV_HASH)) { S.dev.value = true; askPw = false; Notice.show(ctx, L.tr("Đã bật chế độ nghiên cứu.")) } else pwErr = true
+                if (Upg.pwOk(pw.trim(), BuildConfig.DEV_HASH)) { S.dev.value = true; askPw = false; Notice.show(ctx, L.tr("Đã bật chế độ nghiên cứu.")) } else pwErr = true
             }) { T("Mở", 14, FontWeight.Bold, color = Pink) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { askPw = false }) { T("Hủy", 14, color = Grey) } }
