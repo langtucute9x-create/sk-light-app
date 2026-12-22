@@ -542,13 +542,7 @@ fun UpgradePage() {
     Card {
         GroupTitle(Icons.Filled.Info, "Thông tin thiết bị", 16)
         Spacer(Modifier.height(6.dp))
-        Kv("Tên thiết bị", S.devName.value.ifEmpty { "—" })
-        Kv("Trạng thái kết nối", if (S.connected.value) "Đã kết nối" else "Chưa kết nối")
-        if (X.rfModel.isNotEmpty()) Kv("Mã RF", X.rfModel)
-        if (!S.commonBox() && X.canModel.isNotEmpty()) Kv("Mã CAN", X.canModel)
-        if (!S.commonBox() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
-        if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
-        if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
+        DeviceInfoRows()
         if (can) { Spacer(Modifier.height(6.dp)); OutlineBtn("Đọc phiên bản CAN", Modifier.fillMaxWidth()) { if (!Iap.busy) Iap.askVersions() } }
     }
     if (can) Card {
@@ -920,6 +914,21 @@ fun WelcomeColorPage() {
 }
 
 // ===================== CÀI ĐẶT NHÀ MÁY =====================
+/** 22/12/2026 (anh Sơn): thông tin hộp đầy đủ chỉ hiện trong Cài đặt nhà máy (và trang Nâng cấp), thẻ ngoài Cài đặt chỉ còn kết nối + tên. */
+@Composable
+fun DeviceInfoRows() {
+    X.ver.intValue
+    Kv("Trạng thái kết nối", if (S.connected.value) "Đã kết nối" else "Chưa kết nối")
+    Kv("Tên thiết bị", S.devName.value.ifEmpty { "—" })
+    Kv("ID thiết bị", S.savedMac.ifEmpty { "—" })
+    if (X.rfModel.isNotEmpty()) Kv("Phiên bản hộp", X.rfModel)
+    if (!S.commonBox() && X.canModel.isNotEmpty()) Kv("Phiên bản CAN", X.canModel)
+    if (!S.commonBox() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
+    if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
+    if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
+    if (!S.commonBox()) Kv("Mẫu xe đang chọn", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "—")
+}
+
 @Composable
 fun FactoryPage() {
     val ctx = LocalContext.current
@@ -937,6 +946,11 @@ fun FactoryPage() {
             Chip("Thể thao", known && X.facBits(0, 0x40) == 0, Modifier.weight(1f), 44.dp, 13) { if (!X.setFac(0, 0x40, 0)) need(ctx) }
             Chip("Ánh sáng", known && X.facBits(0, 0x40) != 0, Modifier.weight(1f), 44.dp, 13) { if (!X.setFac(0, 0x40, 0x40)) need(ctx) }
         }
+    }
+    Card {
+        GroupTitle(Icons.Filled.Info, "Thông tin thiết bị", 16)
+        Spacer(Modifier.height(6.dp))
+        DeviceInfoRows()
     }
     Card {
         if (!S.commonBox()) Feature(Icons.Filled.DirectionsCar, "Chọn loại xe", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "") { S.subPage.intValue = 11 }
