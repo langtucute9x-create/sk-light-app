@@ -46,7 +46,11 @@ public class NavListener extends NotificationListenerService {
         }
     }
 
-    @Override public void onListenerDisconnected() { connected = false; }
+    @Override public void onListenerDisconnected() {
+        connected = false;
+        // 1.4.263: mất quyền đọc thông báo thì không giữ trạng thái dẫn đường cũ
+        try { if (navKey != null) { navKey = null; lastNav = new NavState(); AlertBridge.onNavOff(); } } catch (Throwable t) { Log.w(TAG, "disc", t); }
+    }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         try { handle(sbn); } catch (Throwable t) { Log.w(TAG, "posted", t); }

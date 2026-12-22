@@ -680,11 +680,11 @@ object S {
      * lần kết nối sau vẫn trả lại được. [p] = null: đã trả xong.
      */
     fun saveSnaps(text: String) { try { sp.edit().putString("snaps", text).apply() } catch (e: Exception) {} }
-    fun holdP07(p: IntArray?) { try { sp.edit().putString("p07Hold", p?.joinToString(",") ?: "").apply() } catch (e: Exception) {} }
+    // 1.4.263: nhớ kèm địa chỉ hộp, để không trả nhầm sang hộp khác
+    fun holdP07(p: IntArray?) { try { sp.edit().putString("p07Hold", p?.let { savedMac + "|" + it.joinToString(",") } ?: "").apply() } catch (e: Exception) {} }
     /** Gọi sau khi kết nối: còn giá trị gốc chưa trả thì trả lại cho hộp. */
     fun restoreP07() {
-        val v = (sp.getString("p07Hold", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
-        if (v.size != 3) return
+        val v = p07Held(sp.getString("p07Hold", "") ?: "", savedMac) ?: return      // 1.4.263: nối hộp khác thì không ghi, giữ lại chờ đúng hộp
         ble.send(Protocol.block07(v[0], v[1], v[2]), 23)
         holdP07(null)
     }
@@ -699,4 +699,12 @@ object S {
     }
 
     fun refreshBlocks() { for (q in intArrayOf(0x00, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0D)) ble.send(Protocol.query(q)) }
+}
+
+/** Giá trị khối 07 đang giữ hộ, nếu thuộc về hộp [mac]. Tách riêng để kiểm thử được (P07Test). */
+internal fun p07Held(stored: String, mac: String): IntArray? {
+    val i = stored.indexOf('|')
+    if (i >= 0 && !stored.substring(0, i).equals(mac, ignoreCase = true)) return null
+    val v = stored.substring(i + 1).split(",").mapNotNull { it.trim().toIntOrNull() }
+    return if (v.size == 3) v.toIntArray() else null
 }

@@ -433,6 +433,8 @@ fun ActivationPage(locked: Boolean) {
                 if (S.connected.value && ck == 2) {
                     Spacer(Modifier.height(14.dp))
                     FillBtn("Thử lại", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { Act.recheck() }
+                    Spacer(Modifier.height(8.dp))
+                    FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }      // 1.4.263: máy có mạng mà máy chủ lỗi thì có lối hỏi SK
                 }
             }
         }
