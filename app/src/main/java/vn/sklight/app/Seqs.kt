@@ -61,6 +61,8 @@ object Seqs {
         // số thứ tự các chế độ sau bị dồn lại, nên đang chạy chế độ tự đặt nào thì dừng cho chắc
         if (S.mode.intValue >= Auto.SEQ_BASE) { S.mode.intValue = 0; Auto.leave(); try { if (S.connected.value) S.ble.send(S.colorFrame(), 2, true) } catch (e: Exception) {} }
         list.removeAt(i)
+        // 1.4.263: bối cảnh đã lưu trỏ tới chế độ tự đặt theo vị trí; xoá xong phải sửa lại, nếu không bối cảnh chạy nhầm chế độ khác
+        for (k in Scenes.list.indices) { val sc = Scenes.list[k]; val m = seqModeAfterDelete(sc.mode, i); if (m != sc.mode) Scenes.list[k] = Scene(sc.name, sc.uni, sc.c1, sc.c2, m, if (m == 0) 0 else sc.sub, sc.speed, sc.bri, sc.z2) }
         S.saveSettings()
     }
 }

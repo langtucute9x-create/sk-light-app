@@ -90,3 +90,12 @@ object Upg {
         return h.equals(hash.trim(), ignoreCase = true)
     }
 }
+
+/**
+ * 1.4.263: id chế độ của một bối cảnh sau khi xoá "Chế độ của tôi" ở vị trí [deleted] (id = 200 + vị trí, xem Auto.SEQ_BASE; 299 là bản đang soạn).
+ * Chế độ đứng sau bị dồn lên một bậc; bối cảnh dùng đúng chế độ vừa xoá thì về Đơn sắc (0).
+ */
+internal fun seqModeAfterDelete(mode: Int, deleted: Int): Int {
+    val i = mode - 200
+    return if (i < 0 || i >= 99) mode else if (i == deleted) 0 else if (i > deleted) mode - 1 else mode
+}

@@ -446,6 +446,8 @@ object Voice {
         // gọi theo số in trên ô chế độ (1–12 trùng tờ hướng dẫn của SK, từ 13 trở đi chỉ nút mic trên app hiểu)
         modeByNumber(t)?.let { return pick(it) }
         // tờ hướng dẫn của SK: "chế độ một" … "chế độ mười hai" và tên riêng của từng chế độ
+        // 1.4.263: hai ô nay tên Ma thuật 1 và Ma thuật 2; chỉ nói "ma thuật" thì vẫn là Ma thuật 1 (dòng GUIDE bên dưới)
+        if (has(t, "ma thuật 2") || has(t, "ma thuật hai")) Effects.byId(9)?.let { return pick(it) }
         for (g in GUIDE) if (g.first.any { has(t, "chế độ $it") || has(t, "chế độ số $it") }) Effects.byId(g.second)?.let { return pick(it) }
         for (g in GUIDE) if (g.third.any { has(t, it) } && (t.contains("chế độ") || t.contains("hiệu ứng"))) Effects.byId(g.second)?.let { return pick(it) }
         if (has(t, "nhịp điệu sôi động") || has(t, "sôi động")) Effects.byId(4)?.let { return pick(it) }
