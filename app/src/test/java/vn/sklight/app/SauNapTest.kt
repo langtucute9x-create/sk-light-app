@@ -49,6 +49,13 @@ class SauNapTest {
     @Test fun `chi co ten hang`() = assertEquals("GM", Upg.carLabel(0x0C00, "GM", ""))
     @Test fun `chua co danh sach xe thi hien ma hang va dong`() = assertEquals("hãng 12, dòng 1", Upg.carLabel(0x0C01, "", ""))
 
+    // ---- ghép hộp phụ: hộp không báo từng hộp (49..4F) thì app không biết kết quả, không được nói "chưa ghép được"
+    @Test fun `co hop bao ghep thi noi ghep xong`() = assertEquals("Ghép xong", Upg.pairEnd(2, false))
+    @Test fun `het gio khong co tin bao thi khong ket luan chua ghep`() = assertFalse(Upg.pairEnd(0, true).contains("chưa ghép được"))
+    @Test fun `hop bao xong khong co tin bao thi khong ket luan chua ghep`() = assertFalse(Upg.pairEnd(0, false).contains("chưa ghép được"))
+    @Test fun `khong co tin bao thi chi cach xem den`() = assertTrue(Upg.pairEnd(0, true).contains("thôi nháy"))
+    @Test fun `bam thoi cho thi noi ro hop van ghep tiep`() = assertTrue(Upg.PAIR_LEFT.contains("Hộp vẫn tự ghép tiếp"))
+
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))

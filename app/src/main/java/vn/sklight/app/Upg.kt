@@ -158,6 +158,12 @@ object Upg {
         return if (t.isEmpty()) "hãng ${key shr 8}, dòng ${key and 0xFF}" else t
     }
 
+    /** Bấm "Thôi chờ" lúc đang ghép hộp phụ: app không biết lệnh dừng của hộp nên chỉ thôi đếm giờ, phải nói rõ. */
+    const val PAIR_LEFT = "App đã thôi chờ. Hộp vẫn tự ghép tiếp cho tới khi xong; app không có lệnh bắt hộp dừng."
+    /** Câu báo khi ghép hộp phụ kết thúc. [seen] = số hộp phụ hộp đã báo (49..4F). Có hộp bàn ghép được mà không báo tin nào
+     *  (23/12/2026) và khối 03 cũng không cho biết số hộp đã ghép, nên không có tin báo thì không kết luận "chưa ghép được". */
+    fun pairEnd(seen: Int, timedOut: Boolean): String = if (seen > 0) "Ghép xong" else "Hộp không báo đã ghép hộp phụ nào. Xem đèn hộp phụ: thôi nháy trắng đỏ là đã ghép, còn nháy thì xóa hộp phụ rồi ghép lại."
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."

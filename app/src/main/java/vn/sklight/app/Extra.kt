@@ -66,7 +66,7 @@ object X {
             b == 0xC8 -> pairMsg = "Đang ghép…"
             // ghép được là dừng quét luôn (hộp cũng thôi nháy trắng đỏ), chủ dự án yêu cầu 30/11/2026
             b in 0x49..0x4F -> { val n = b - 0x48; if (!pairOk.contains(n)) pairOk.add(n); pairMsg = "Đã ghép hộp phụ $n"; if (pairing) { pairing = false; S.ble.send(Protocol.query(0x0D)) } }
-            b == 0x08 -> { if (pairing) pairMsg = if (pairOk.isEmpty()) "Hộp báo đã xong nhưng chưa ghép được hộp phụ nào" else "Ghép xong"; pairing = false; S.ble.send(Protocol.query(0x0D)) }
+            b == 0x08 -> { if (pairing) pairMsg = Upg.pairEnd(pairOk.size, false); pairing = false; S.ble.send(Protocol.query(0x0D)) }
             b == 0x88 -> { pairMsg = "Ghép thất bại"; pairing = false }
         }
         ver.intValue++
@@ -459,7 +459,7 @@ object X {
 
     /** Ghép nối tự động tất cả hộp phụ (60 giây). 03 | 0x48. */
     fun startPair() { pairOk.clear(); pairMsg = "Đang ghép…"; pairing = true; pairLeft = 60; S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x03, 0x48)) }
-    fun stopPair() { pairing = false }
+    fun stopPair() { pairing = false; pairMsg = Upg.PAIR_LEFT; ver.intValue++ }
     /** Xóa hộp phụ: 03 | 0xC0 (đúng như app gốc gửi khi không chọn ghép tự động). */
     fun clearBoxes() { S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x03, 0xC0)); pairRaw = -1; ver.intValue++; S.ble.send(Protocol.query(0x03)) }
 
@@ -824,7 +824,7 @@ fun PairPage() {
     LaunchedEffect(X.pairing) {
         // chỉ đếm giờ, không hỏi khối 03 mỗi giây (1.4.166: hỏi liên tục làm hộp không ghép được, app gốc chỉ chờ hộp tự báo)
         while (X.pairing && X.pairLeft > 0) { delay(1000); X.pairLeft-- }
-        if (X.pairing) { X.pairing = false; if (X.pairOk.isEmpty()) X.pairMsg = "Hết 60 giây, chưa ghép được hộp phụ nào"; S.ble.send(Protocol.query(0x0D)) }
+        if (X.pairing) { X.pairing = false; X.pairMsg = Upg.pairEnd(X.pairOk.size, true); S.ble.send(Protocol.query(0x0D)) }
     }
     BackRow(8, "Cài đặt nhà máy")
     Card {
@@ -842,7 +842,7 @@ fun PairPage() {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FillBtn(if (X.pairing) "Dừng" else "Bắt đầu ghép nối", Icons.Filled.BluetoothSearching, if (X.pairing) Color(0xFFF44336) else Pink, Modifier.weight(1f)) {
+            FillBtn(if (X.pairing) "Thôi chờ" else "Bắt đầu ghép nối", Icons.Filled.BluetoothSearching, if (X.pairing) Color(0xFFF44336) else Pink, Modifier.weight(1f)) {
                 if (X.pairing) X.stopPair() else X.startPair()
             }
             FillBtn("Xóa hộp phụ", Icons.Filled.Delete, Color(0xFFF44336), Modifier.weight(1f)) { confirm = true }
