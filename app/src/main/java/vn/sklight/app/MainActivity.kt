@@ -1023,7 +1023,7 @@ fun SettingsDevice(onPick: () -> Unit) {
             T("Thông tin thiết bị", 16, FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
-        Kv("Trạng thái kết nối", S.conn.value)
+        Kv("Trạng thái kết nối", Upg.connLine(Demo.on.value, S.conn.value))
         Kv("Tên thiết bị", if (S.devName.value.isEmpty()) "—" else S.devName.value)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

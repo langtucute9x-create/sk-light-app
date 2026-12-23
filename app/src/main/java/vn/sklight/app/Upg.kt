@@ -182,6 +182,12 @@ object Upg {
 
     /** Hộp ATW/RCH có nhận lệnh giảm sáng ban đêm không: [wanted] = điều app vừa đặt (null = không đặt gì), [reported] = khung 26 hộp báo lại,
      *  [ms] = thời gian từ lúc gửi. Hộp ATW-HB đo 23/12/2026 vẫn báo 00 sau khi nhận 1A01. Khung tới sớm hơn 1 giây thì chưa kết luận. */
+    /** 1.4.266: chế độ demo không có hộp nên tự có một khối 05 mẫu (chào mừng bật, kiểu 1) để trang Chào mừng bấm được. */
+    fun demoBlk(): IntArray = intArrayOf(0, 0x04, 0, 1, 0, 0, 0, 0)
+    /** Dòng Trạng thái kết nối: đang demo thì luôn ghi Chế độ demo, không để báo trễ của Bluetooth ghi đè. */
+    fun connLine(demo: Boolean, text: String): String = if (demo) "Chế độ demo" else text
+    /** Cỡ chữ giờ ở màn chờ: không để 5 ký tự "01:21" rộng hơn màn (màn dọc, chữ hệ thống phóng to thì bị cắt còn "01:2"). */
+    fun clockFit(want: Float, widthDp: Int, fontScale: Float): Float = minOf(want, (widthDp - 48) / (3.3f * fontScale))
     fun nightRefused(wanted: Boolean?, reported: Boolean, ms: Long): Boolean = wanted != null && ms >= 1000 && wanted != reported
 
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */

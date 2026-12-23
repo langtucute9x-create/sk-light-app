@@ -428,6 +428,7 @@ object X {
     val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
+        Demo.on.value -> "Chế độ demo"
         sup == null -> "Đang hỏi hộp…"
         !skSig && wasSk() -> "Hộp chưa báo số bản (đã từng chạy firmware SK)"
         !skSig -> "Nguyên bản nhà cung cấp (chưa nạp firmware SK)"
@@ -971,7 +972,7 @@ fun WelcomeColorPage() {
 @Composable
 fun DeviceInfoRows() {
     X.ver.intValue
-    Kv("Trạng thái kết nối", if (S.connected.value) "Đã kết nối" else "Chưa kết nối")
+    Kv("Trạng thái kết nối", Upg.connLine(Demo.on.value, if (S.connected.value) "Đã kết nối" else "Chưa kết nối"))
     Kv("Tên thiết bị", S.devName.value.ifEmpty { "—" })
     Kv("ID thiết bị", S.savedMac.ifEmpty { "—" })
     if (X.rfModel.isNotEmpty()) Kv("Phiên bản hộp", X.rfModel)
