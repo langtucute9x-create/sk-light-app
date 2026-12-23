@@ -180,6 +180,10 @@ object Upg {
     fun lampsAfterSet(cur: List<Int>, i: Int, x: Int): List<Int> =
         cur.mapIndexed { k, v -> if (k == i || (i < 2 && k < 2 && cur[0] == cur[1] && cur[0] > 0)) x else v }
 
+    /** Hộp ATW/RCH có nhận lệnh giảm sáng ban đêm không: [wanted] = điều app vừa đặt (null = không đặt gì), [reported] = khung 26 hộp báo lại,
+     *  [ms] = thời gian từ lúc gửi. Hộp ATW-HB đo 23/12/2026 vẫn báo 00 sau khi nhận 1A01. Khung tới sớm hơn 1 giây thì chưa kết luận. */
+    fun nightRefused(wanted: Boolean?, reported: Boolean, ms: Long): Boolean = wanted != null && ms >= 1000 && wanted != reported
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."

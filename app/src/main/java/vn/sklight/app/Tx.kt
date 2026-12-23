@@ -74,7 +74,7 @@ object Tx {
     /** Ghi lại lệnh app vừa gửi xuống hộp (dòng có mũi tên) cạnh các khung hộp trả lời, để xem lại khi có lỗi. */
     fun sent(c: String) { if (c == lastSent && log.firstOrNull() == "→ $c") return; lastSent = c; log.add(0, "→ $c"); while (log.size > 40) log.removeAt(log.size - 1) }
     private var lastSent = ""
-    fun onConnected() { buf.setLength(0); log.clear(); for (i in 0..3) lamps[i] = 0; loadDial(); loadBri(); connAt = System.currentTimeMillis(); healed = false; dialCar.value = ""; dialFeat.value = ""; sentCar.value = ""; S.ble.sendText("<0A01>") }
+    fun onConnected() { buf.setLength(0); log.clear(); nightWant = null; nightNote.value = false; for (i in 0..3) lamps[i] = 0; loadDial(); loadBri(); connAt = System.currentTimeMillis(); healed = false; dialCar.value = ""; dialFeat.value = ""; sentCar.value = ""; S.ble.sendText("<0A01>") }
 
     fun power(v: Boolean) { on.value = v; cmd(if (v) "0701" else "0700", 900) }
     fun color(rgb: Int) {
@@ -98,7 +98,9 @@ object Tx {
         if (x > 0) saveBri()
     }
     fun setSplit(v: Boolean) { split.value = v; if (!v) zone.intValue = 0; cmd(if (v) "1401" else "1400", 909) }
-    fun setNight(v: Boolean) { night.value = v; cmd(if (v) "1A01" else "1A00", 910) }
+    var nightWant: Boolean? = null; var nightAt = 0L
+    val nightNote = mutableStateOf(false)           // hộp không nhận lệnh giảm sáng ban đêm (báo lại khác điều vừa đặt)
+    fun setNight(v: Boolean) { night.value = v; nightWant = v; nightAt = System.currentTimeMillis(); nightNote.value = false; cmd(if (v) "1A01" else "1A00", 910); h.postDelayed({ if (S.connected.value) ask() }, 1300) }
     fun setMode(c: String) { mode.value = c; S.ble.sendText(c, 911) }
     fun setRgbSpeed(v: Int) { val x = v.coerceIn(1, 10); rgbSpeed.intValue = x; cmd(if (x == 10) "3E0A" else "3E0$x", 912) }
     fun setFlowSpeed(v: Int) { val x = v.coerceIn(1, 5); flowSpeed.intValue = x; cmd("0B0$x", 913) }
@@ -199,7 +201,10 @@ object Tx {
             "26" -> if (f.length >= 19) {
                 hx(f, 3)?.let { welOn.value = it != 0 }
                 listOf(5, 7, 9, 11, 13, 27).forEachIndexed { i, p -> if (f.length >= p + 2) { val t = f.substring(p, p + 2); act[i] = if (t == "FF") -1 else (t.toIntOrNull(16) ?: -1).coerceAtMost(1) } }
-                night.value = f.substring(15, 17) == "01"
+                val nr = f.substring(15, 17) == "01"; val nms = System.currentTimeMillis() - nightAt
+                if (Upg.nightRefused(nightWant, nr, nms)) nightNote.value = true
+                if (nms >= 1000) nightWant = null
+                night.value = nr
                 dc(f, 17)?.let { split.value = it != 0; if (it == 0) zone.intValue = 0 }
                 hx(f, 19)?.let { if (it in 0..5) welMode.intValue = it }
                 hx(f, 21)?.let { if (it in 0..15) welCol.intValue = it }
@@ -429,6 +434,7 @@ fun TxEffects(cols: Int = 2) {
         Steps(Tx.flowSpeed.intValue, 1, 5) { Tx.setFlowSpeed(it) }
         PowerRow(L.tr("Chia hai khu vực"), Tx.split.value) { Tx.setSplit(it) }
         PowerRow(L.tr("Giảm nửa độ sáng ban đêm"), Tx.night.value) { Tx.setNight(it) }
+        if (Tx.nightNote.value) Hint(L.tr("Hộp này không nhận cài đặt giảm sáng ban đêm."), 12)
     }
     Card {
         TxHead("Độ nhạy", "${Tx.voiceSen.intValue} / 9")

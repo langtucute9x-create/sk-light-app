@@ -90,7 +90,10 @@ private fun dot(c: CarContext, bg: Int, sym: String = "", ring: Boolean = false)
     p.shader = RadialGradient(n * 0.35f, n * 0.3f, n * 0.75f, intArrayOf(0xFFFFFFFF.toInt(), bg or 0xFF000000.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.5f, 1.2f), Shader.TileMode.CLAMP)
     cv.drawCircle(n / 2f, n / 2f, n * (if (ring) 0.40f else 0.46f), p); p.shader = null
     if (ring) { p.style = Paint.Style.STROKE; p.strokeWidth = 8f; p.color = 0xFFFFFFFF.toInt(); cv.drawCircle(n / 2f, n / 2f, n * 0.46f, p); p.style = Paint.Style.FILL }
-    if (sym.isNotEmpty()) { p.color = 0xFFFFFFFF.toInt(); p.textSize = n * 0.42f; p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER; cv.drawText(sym, n / 2f, n / 2f + n * 0.15f, p) }
+    // 1.4.264: ký tự ⏻ không có trong phông của nhiều máy (hiện ô vuông trên Android Auto) nên tự vẽ biểu tượng nguồn
+    if (sym == "⏻") { p.color = 0xFFFFFFFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = n * 0.07f; p.strokeCap = Paint.Cap.ROUND
+        cv.drawArc(n * 0.32f, n * 0.34f, n * 0.68f, n * 0.70f, -60f, 300f, false, p); cv.drawLine(n / 2f, n * 0.28f, n / 2f, n * 0.50f, p); p.style = Paint.Style.FILL
+    } else if (sym.isNotEmpty()) { p.color = 0xFFFFFFFF.toInt(); p.textSize = n * 0.42f; p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER; cv.drawText(sym, n / 2f, n / 2f + n * 0.15f, p) }
     return androidx.car.app.model.CarIcon.Builder(androidx.core.graphics.drawable.IconCompat.createWithBitmap(b)).build()
 }
 private fun limit(c: CarContext, type: Int, def: Int) = try { c.getCarService(androidx.car.app.constraints.ConstraintManager::class.java).getContentLimit(type) } catch (_: Exception) { def }
