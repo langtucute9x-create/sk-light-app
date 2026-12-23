@@ -159,6 +159,8 @@ class BleLed(private val ctx: Context) {
         S.userOff = false
         wantMac = mac
         S.savedMac = mac
+        S.loadBoxPos(mac)
+        if (rawNext && !mac.equals(rawMac, true)) { rawNext = false; rawHold = false }      // người dùng chọn hộp khác trong lúc chờ nối lại để nạp: không nạp vào hộp đó
         S.blk = null; S.moKhoaLan = 0; S.clim = null; S.blkVer.intValue++; S.fac = null; S.p07 = null; S.got06 = false; S.got08 = false; S.m1 = 0; main.post { X.clear() }          // cài đặt đọc từ hộp trước không dùng cho lần kết nối mới (có thể là hộp khác)
         val dev = try { adapter?.getRemoteDevice(mac) } catch (e: Exception) { null } ?: return
         val had = gatt != null
@@ -196,8 +198,18 @@ class BleLed(private val ctx: Context) {
     /** Kiểu ghi khi nạp: như app gốc (RxAndroidBle dùng kiểu mặc định Android của kênh): kênh có "ghi không xác nhận" thì dùng, không thì ghi có xác nhận. */
     private fun iapType(c: BluetoothGattCharacteristic) =
         if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    private var rawMac = ""
+    /** Nạp xong: nối lại kiểu thường (có bắt tay) để app đọc lại cài đặt và đặt lại loại xe, người dùng không phải tự ngắt nối. [at] = connAt lúc hộp báo xong. */
+    fun reconnectAfterFlash(at: Long) {
+        val m = gatt?.device?.address ?: return
+        if (at != connAt || !S.connected.value || Iap.busy || rawNext || wantMac == null) return      // kết nối đã tự rớt và nối lại, hoặc người dùng đã ngắt
+        S.quietUntil = System.currentTimeMillis() + 20000L
+        closeGatt(); S.connected.value = false; S.conn.value = "Nối lại sau khi nạp…"
+        main.postDelayed({ if (wantMac == m && gatt == null) connect(m) }, 500)
+    }
     fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false
+        rawMac = m
         rawNext = true; rawHold = true; q.clear(); retryItem = null
         main.postDelayed({ rawHold = false }, 25000)
         Group.stop(); closeGatt(); S.connected.value = false; S.conn.value = "Nối lại để nạp…"
@@ -205,7 +217,7 @@ class BleLed(private val ctx: Context) {
         return true
     }
 
-    fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
+    fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
         q.clear(); wch = null
@@ -240,6 +252,8 @@ class BleLed(private val ctx: Context) {
                     val wasConn = S.connected.value
                     if (wasConn) S.lostAt = System.currentTimeMillis()
                     S.connected.value = false; android.util.Log.i("SKBT", "MAT")
+                    // 1.4.263: mất kết nối giữa lúc nạp CAN: lần nối lại tới là kết nối trần rồi nạp tiếp, không gửi chuỗi lệnh hỏi vào hộp đang ở bộ nạp
+                    if (wasConn && wantMac != null && Iap.onLost()) { rawMac = g.device.address; rawNext = true; rawHold = true; q.clear(); retryItem = null }
                     // 15/12/2026: màn hình xe không nối được Pocket Link (ATW / RCH vẫn được): hiện mã lỗi Android và số lần thử để chẩn đoán
                     S.conn.value = if (wasConn) "Mất kết nối" else "Không nối được (mã $status, lần ${retry + 1})"
                     val bye = S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))

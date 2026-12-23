@@ -83,6 +83,19 @@ object Upg {
      */
     fun speedAlert(source: Int, limit: Int, speed: Int, already: Boolean): Boolean = source != 2 && limit > 0 && speed > (if (already) limit else limit + 3)
 
+    /**
+     * Mất kết nối giữa lúc nạp CAN: hộp đang ở bộ nạp, nối lại kiểu thường sẽ gửi cả chuỗi lệnh hỏi vào bộ nạp. Còn tệp và chưa quá 3 lần
+     * thì nối lại "trần" rồi nạp tiếp (công cụ bàn thử hop_ble.py làm đúng cách này, hộp bị ngắt giữa chừng nạp lại vẫn được).
+     */
+    fun resumeAfterLoss(busy: Boolean, hasFile: Boolean, tries: Int): Boolean = busy && hasFile && tries < 3
+
+    /**
+     * Sơ đồ ghép cửa của hộp vừa nối. Hộp không trả vị trí cửa (hỏi 7C 04 hộp chỉ báo FF, đo trên hộp bàn 23/12/2026) nên app phải tự nhớ,
+     * riêng từng hộp: [own] = bản đã lưu cho hộp này, [shared] = bản đang giữ trong máy, [sharedIsThisBox] = bản đó thuộc đúng hộp này.
+     * Hộp khác chưa có bản riêng thì trả rỗng (chưa gán cửa nào), không lấy sơ đồ của xe khác.
+     */
+    fun doorMap(own: String?, shared: String, sharedIsThisBox: Boolean): String = own ?: if (sharedIsThisBox) shared else ""
+
     /** Mật khẩu chế độ nghiên cứu: mã chỉ giữ mã băm SHA-256 (máy dựng đưa vào, không nằm trong kho). Bản dựng không có mã băm thì không ai vào bằng mật khẩu. */
     fun pwOk(pw: String, hash: String): Boolean {
         if (hash.isBlank()) return false

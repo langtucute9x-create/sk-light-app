@@ -324,6 +324,7 @@ object S {
         (sp.getString("customs", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEach { customs.add(it) }
         (sp.getString("pins", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.distinct().take(MAX_PINS).forEach { pins.add(it) }
         (sp.getString("boxPos", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < boxPos.size) boxPos[i] = v }
+        boxPosMac = (sp.getString("boxPosMac", null) ?: savedMac).uppercase()      // bản cũ lưu chung: coi là của hộp nối gần nhất
         (sp.getString("col", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) col[i] = v and 0xFFFFFF }
         czone.intValue = sp.getInt("czone", 0).coerceIn(0, 2)
         Auto.z2.intValue = sp.getInt("autoZ2", 0).coerceIn(0, Auto.Z2_NAMES.size)
@@ -347,7 +348,7 @@ object S {
             .putInt("lang", L.cur.intValue).putInt("themeMode2", Theme.mode.intValue).putInt("themeAccent", Theme.accent.intValue)
             .putInt("themeFont2", Theme.font.intValue).putInt("themeScale", Theme.scale.intValue).putInt("themeStyle2", Theme.style.intValue).putInt("themeCorner", Theme.corner.intValue).putBoolean("themeFx2", Theme.fx.value)
             .putString("customs", customs.joinToString(",")).putString("pins", pins.joinToString(","))
-            .putString("boxPos", boxPos.joinToString(",")).putInt("autoZ2", Auto.z2.intValue).putString("seqs", Seqs.dump()).apply()
+            .putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", boxPosMac).also { if (boxPosMac.isNotEmpty()) it.putString("boxPos_$boxPosMac", boxPos.joinToString(",")) }.putInt("autoZ2", Auto.z2.intValue).putString("seqs", Seqs.dump()).apply()
     }
 
     fun addDev(d: Dev) {
@@ -641,6 +642,18 @@ object S {
         val n = v.coerceIn(1, 200)
         leds[seg] = n; ledRaw[ledIdx[seg]] = n
         ble.send(Protocol.leds(ledRaw.copyOf(ledN)), 20, true)      // 1.4.174: trước đây luôn gửi 16 giá trị
+    }
+
+    /** 1.4.263: hộp mà sơ đồ ghép cửa [boxPos] đang thuộc về (chữ hoa). Nối hộp khác thì đổi sang sơ đồ của hộp đó, xem Upg.doorMap. */
+    private var boxPosMac = ""
+    fun loadBoxPos(mac: String) {
+        val m = mac.uppercase()
+        val v = Upg.doorMap(sp.getString("boxPos_$m", null), boxPos.joinToString(","), m == boxPosMac)
+        if (m == boxPosMac && sp.contains("boxPos_$m")) return
+        val p = v.split(",").mapNotNull { it.toIntOrNull() }
+        for (i in boxPos.indices) boxPos[i] = p.getOrElse(i) { -1 }
+        pickBox.intValue = 0; boxPosMac = m
+        sp.edit().putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", m).putString("boxPos_$m", boxPos.joinToString(",")).apply()
     }
 
     /** Chạm hộp phụ: hộp đó nháy để biết đang gắn ở cửa nào. */
