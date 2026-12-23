@@ -74,7 +74,7 @@ object Tx {
     /** Ghi lại lệnh app vừa gửi xuống hộp (dòng có mũi tên) cạnh các khung hộp trả lời, để xem lại khi có lỗi. */
     fun sent(c: String) { if (c == lastSent && log.firstOrNull() == "→ $c") return; lastSent = c; log.add(0, "→ $c"); while (log.size > 40) log.removeAt(log.size - 1) }
     private var lastSent = ""
-    fun onConnected() { buf.setLength(0); log.clear(); loadDial(); loadBri(); connAt = System.currentTimeMillis(); healed = false; dialCar.value = ""; dialFeat.value = ""; sentCar.value = ""; S.ble.sendText("<0A01>") }
+    fun onConnected() { buf.setLength(0); log.clear(); for (i in 0..3) lamps[i] = 0; loadDial(); loadBri(); connAt = System.currentTimeMillis(); healed = false; dialCar.value = ""; dialFeat.value = ""; sentCar.value = ""; S.ble.sendText("<0A01>") }
 
     fun power(v: Boolean) { on.value = v; cmd(if (v) "0701" else "0700", 900) }
     fun color(rgb: Int) {
@@ -520,7 +520,19 @@ fun TxBoxCard() {
 @Composable
 fun TxInstallCard() {
     var inst by remember { mutableStateOf(false) }
+    var edit by remember { mutableIntStateOf(-1) }      // đoạn đang nhập số bóng, -1 = không
     DisposableEffect(Unit) { onDispose { if (inst) Tx.factory(false) } }
+    if (edit >= 0) {
+        val i = edit
+        var txt by remember(i) { mutableStateOf(if (Tx.lamps[i] == 0) "" else Tx.lamps[i].toString()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { edit = -1 },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { Upg.lampTyped(txt)?.let { Tx.setLamps(i, it) }; edit = -1 }) { T("Xong", 14, FontWeight.Bold, Pink) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { edit = -1 }) { T("Hủy", 14, FontWeight.Bold) } },
+            title = { T(L.tr("Số bóng") + ": " + L.tr(LAMP_NAMES[i]), 16, FontWeight.Bold) },
+            text = { androidx.compose.material3.OutlinedTextField(txt, { v -> txt = v.filter { it.isDigit() }.take(3) }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)) }
+        )
+    }
     Card {
         Row(Modifier.fillMaxWidth().clickable { inst = !inst; Tx.factory(inst) }, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TxHeadKind("Cài đặt lắp đặt") }; T(if (inst) "▲" else "▼", 13, color = Grey)
@@ -530,12 +542,12 @@ fun TxInstallCard() {
             LAMP_NAMES.forEachIndexed { i, n ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     T(L.tr(n), 14, FontWeight.Bold, modifier = Modifier.weight(1f))
-                    OutlineBtn("−", Modifier.width(48.dp)) { Tx.setLamps(i, (if (Tx.lamps[i] == 0) 60 else Tx.lamps[i]) - 1) }
-                    T(if (Tx.lamps[i] == 0) "–" else "${Tx.lamps[i]}", 15, FontWeight.Bold, modifier = Modifier.width(44.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
-                    OutlineBtn("+", Modifier.width(48.dp)) { Tx.setLamps(i, (if (Tx.lamps[i] == 0) 60 else Tx.lamps[i]) + 1) }
+                    OutlineBtn("−", Modifier.width(48.dp)) { Upg.lampStep(Tx.lamps[i], -1)?.let { Tx.setLamps(i, it) } ?: run { edit = i } }
+                    T(if (Tx.lamps[i] == 0) "–" else "${Tx.lamps[i]}", 15, FontWeight.Bold, modifier = Modifier.width(44.dp).clickable { edit = i }, align = androidx.compose.ui.text.style.TextAlign.Center)
+                    OutlineBtn("+", Modifier.width(48.dp)) { Upg.lampStep(Tx.lamps[i], 1)?.let { Tx.setLamps(i, it) } ?: run { edit = i } }
                 }
             }
-            Hint(L.tr("Số bóng của từng đoạn (1–200). App chưa đọc được số đang đặt trong hộp."), 12)
+            Hint(L.tr("Số bóng của từng đoạn (1–200). Hộp không báo số đang đặt: chạm vào số để nhập số bóng thật của đoạn đó."), 12)
             OutlineBtn(L.tr("Nháy thử đèn nguyên bản của xe"), Modifier.fillMaxWidth()) { Tx.originalLights() }
             Hint(L.tr("Mã xe công tắc gạt nằm ở Cài đặt › Cài đặt nhà máy › Chọn loại xe."), 12)
         }

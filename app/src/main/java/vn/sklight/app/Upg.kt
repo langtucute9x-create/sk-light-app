@@ -164,6 +164,11 @@ object Upg {
      *  (23/12/2026) và khối 03 cũng không cho biết số hộp đã ghép, nên không có tin báo thì không kết luận "chưa ghép được". */
     fun pairEnd(seen: Int, timedOut: Boolean): String = if (seen > 0) "Ghép xong" else "Hộp không báo đã ghép hộp phụ nào. Xem đèn hộp phụ: thôi nháy trắng đỏ là đã ghép, còn nháy thì xóa hộp phụ rồi ghép lại."
 
+    /** Hộp ATW/RCH không báo số bóng đang đặt (đo hộp ATW-HB 23/12/2026). [cur] = số app đã đặt trong lần nối này, 0 = chưa biết.
+     *  Chưa biết thì nút −/+ không được ghi gì (trước đây tự coi là 60 nên ghi 59 hoặc 61): trả null, giao diện mở ô nhập số. */
+    fun lampStep(cur: Int, delta: Int): Int? = if (cur <= 0) null else (cur + delta).coerceIn(1, 200)
+    fun lampTyped(s: String): Int? = s.toIntOrNull()?.takeIf { it in 1..200 }
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."

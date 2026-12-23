@@ -56,6 +56,13 @@ class SauNapTest {
     @Test fun `khong co tin bao thi chi cach xem den`() = assertTrue(Upg.pairEnd(0, true).contains("thôi nháy"))
     @Test fun `bam thoi cho thi noi ro hop van ghep tiep`() = assertTrue(Upg.PAIR_LEFT.contains("Hộp vẫn tự ghép tiếp"))
 
+    // ---- hộp ATW/RCH không báo số bóng đang đặt: chưa biết số thì nút −/+ không được ghi 59/61, phải nhập số
+    @Test fun `chua biet so bong thi nut cong tru khong ghi gi`() { assertNull(Upg.lampStep(0, -1)); assertNull(Upg.lampStep(0, 1)) }
+    @Test fun `da biet so bong thi cong tru mot`() { assertEquals(59, Upg.lampStep(60, -1)); assertEquals(61, Upg.lampStep(60, 1)) }
+    @Test fun `so bong khong ra ngoai 1 den 200`() { assertEquals(1, Upg.lampStep(1, -1)); assertEquals(200, Upg.lampStep(200, 1)) }
+    @Test fun `nhap so bong hop le`() = assertEquals(72, Upg.lampTyped("72"))
+    @Test fun `nhap so bong sai thi bo`() { assertNull(Upg.lampTyped("")); assertNull(Upg.lampTyped("0")); assertNull(Upg.lampTyped("201")); assertNull(Upg.lampTyped("ab")) }
+
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))
