@@ -1233,3 +1233,64 @@ Dùng thử (Demo)	Try demo
 Chế độ demo	Demo mode
 Không có hộp đèn thật. Thanh dưới đây mô phỏng dải đèn trong xe theo nút bật / tắt, màu, độ sáng và chế độ bạn chọn. Android Auto cũng dùng được.	No real LED controller. The bar below simulates the car's ambient light strip using the power, color, brightness and mode you choose. Android Auto works too.
 Thoát chế độ demo	Exit demo mode
+Quản lý	Manage
+Máy này chạy Android 10 trở xuống: app chỉ báo rẽ theo thông báo của Google Maps; Gofa, Vietmap, Waze và các cảnh báo đọc từ màn hình (camera, biển) không dùng được.	This phone runs Android 10 or older: the app only shows turn signals from Google Maps notifications; Gofa, Vietmap, Waze and the alerts read from the screen (cameras, signs) are not available.
+SK Light chưa có quyền Thiết bị ở gần (Bluetooth). Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật.	SK Light does not have the Nearby devices (Bluetooth) permission. Go to phone Settings › Apps › SK Light › Permissions to turn it on.
+SK Light chưa có quyền Vị trí nên máy không cho tìm hộp đèn. Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật.	SK Light does not have the Location permission, so the phone will not let it scan for the LED controller. Go to phone Settings › Apps › SK Light › Permissions to turn it on.
+Nối lại sau khi nạp…	Reconnecting after the upgrade…
+Chưa đặt lại được các công tắc chức năng xe sau khi nạp. Nổ máy rồi vào Chức năng xe để bật lại.	Could not restore the vehicle function switches after the upgrade. Start the engine, then open Vehicle functions to turn them back on.
+Đã đặt lại các công tắc chức năng xe như trước khi nạp CAN.	Vehicle function switches restored to what they were before the CAN upgrade.
+Xe đang chạy. Dừng xe rồi mới nạp.	The car is moving. Stop the car before upgrading.
+Không nạp tệp này: %s	This file was not flashed: %s
+Trong lúc nạp: giữ app mở, không tắt máy xe, không ngắt Bluetooth. App kiểm tệp trước khi nạp (tệp hỏng, thân lẻ byte, khác dòng hộp thì không cho nạp); khi app chưa đọc được Mã CAN của hộp thì phải tự kiểm tên tệp khớp chữ cái dòng (T, U…).	During the upgrade: keep the app open, do not switch the car off, do not turn Bluetooth off. The app checks the file first (a damaged file, a body with an odd byte count or a file for another controller line is refused); if the app has not read the controller's CAN code yet, check yourself that the file name matches the line letter (T, U…).
+CẢNH BÁO: %s	WARNING: %s
+Trạng thái xe trực tiếp	Live vehicle status
+Tốc độ, số, cửa, dây an toàn. Cần firmware MG5 v5j trở lên	Speed, gear, doors, seat belt. Needs MG5 firmware v5j or newer
+Hiệu ứng chế độ lái	Drive mode effect
+Đèn chạy theo chế độ lái	Lights follow the drive mode
+Hộp chưa kích hoạt nên chưa mở được trang nạp. Nhập mã kích hoạt trước rồi bấm lại.	The controller is not activated, so the upgrade page cannot open yet. Enter the activation code first, then tap again.
+Hộp đang chạy bản dựng #, bản mới là #.	The controller runs build #, the new one is build #.
+Hộp đang chạy %s.	The controller is running %s.
+App chưa biết hộp đang chạy bản nào. Nếu hộp đã nạp bản này rồi thì bấm "Hộp đã có bản này".	The app does not know which version the controller runs. If it already has this version, tap "Controller already has this".
+Đã gửi lại hiệu ứng cho cả nhóm.	Effect sent again to the whole group.
+Chưa nối lại được hộp. Bật Bluetooth và để điện thoại gần hộp, app sẽ tự nạp tiếp khi nối được.	Not reconnected yet. Turn Bluetooth on and keep the phone near the controller; the app resumes the upgrade by itself once connected.
+Chưa nối lại sau 90 giây, vẫn chờ	Not reconnected after 90 seconds, still waiting
+Mất kết nối khi đang nạp. Đang nối lại để nạp tiếp (lần #)…	Connection lost during the upgrade. Reconnecting to resume (attempt #)…
+Mất kết nối, tự nối lại để nạp tiếp (lần #)	Connection lost, reconnecting to resume (attempt #)
+Không nối lại được hộp. Bấm Bắt đầu lần nữa.	Could not reconnect to the controller. Tap Start again.
+Nối lại quá 20 giây	Reconnecting took more than 20 seconds
+Hộp báo hết giờ của lượt nạp bị ngắt. Đang xin nạp lại (lần #)…	The controller reported a timeout for the interrupted upgrade. Requesting the upgrade again (attempt #)…
+Hộp báo hết giờ của lượt trước (84 1), nối lại và xin nạp lại (lần #)	Controller reported a timeout for the previous run (84 1); reconnecting and requesting again (attempt #)
+Hộp: nâng cấp xong	Controller: upgrade finished
+Thời gian nạp # phút # giây, gửi # đoạn	Upgrade took # min # s, # blocks sent
+Thời gian nạp # phút # giây, gửi # đoạn, bỏ # lần hỏi lại	Upgrade took # min # s, # blocks sent, # repeated requests ignored
+Hộp phụ đã gán cửa	Sub controllers assigned to doors
+Cả # hộp phụ đã gán	All # sub controllers are assigned
+# hộp phụ chưa gán cửa (bỏ qua nếu xe không dùng đủ # hộp)	# sub controllers not assigned to a door (ignore if the car does not use all # controllers)
+Ghép lại	Pair again
+Vào Cài đặt › Cài đặt nhà máy › Ghép nối hộp phụ để ghép lại, rồi kiểm tra lại.	Go to Settings › Factory settings › Pair sub controllers to pair again, then run the check again.
+Cần thợ kiểm tra dây và mắt LED tại gara.	A technician needs to check the wiring and the LEDs at the workshop.
+SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.	SK Light does not have the microphone permission. Tap the microphone button in the app to grant it.
+Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.	Used when the sign cannot be read from the map app. Only shows the sign, no light flashing, because it may pick a neighbouring road by mistake. Needs internet; sends the car's position to a third-party Overpass server (OpenStreetMap data); many roads have no data yet.
+Phiên bản	Version
+Đang dùng %s · cập nhật qua CH Play	Using %s · updates through Google Play
+Cấp quyền và dẫn đường	Permissions and navigation
+Quyền lần đầu, báo rẽ	First-time permissions, turn signals
+Bấm Mở trang Hỗ trợ tiếp cận, bật cho SK Light rồi quay lại.	Tap Open Accessibility page, turn it on for SK Light, then come back.
+Nút bật bị mờ: Mở Thông tin ứng dụng › dấu ⋮ › Cho phép cài đặt bị hạn chế.	Switch greyed out: open App info › ⋮ › Allow restricted settings.
+Cài đặt › Trợ lý SK Light (AI): bật tắt trả lời bằng tiếng nói.	Settings › SK Light assistant (AI): turn spoken replies on or off.
+Giao diện và cập nhật	Appearance and updates
+Sáng tối, ngôn ngữ, bản mới	Light and dark, language, new versions
+Có bản mới: cập nhật SK Light trong CH Play.	New version available: update SK Light in Google Play.
+Có bản mới: chạm thanh màu ở đầu màn hình, bấm Cập nhật rồi Cài đặt.	New version available: tap the coloured bar at the top of the screen, tap Update, then Install.
+Màn hình xe: bấm Hiện mã QR, quét bằng điện thoại để tải file cài.	Car screen: tap Show QR code and scan it with your phone to download the installer.
+Không mở được trang cấp quyền. Vào Cài đặt máy, tìm "Hỗ trợ tiếp cận".	Could not open the permission page. Go to phone Settings and search for "Accessibility".
+Tệp không đúng định dạng .upg của hộp CAN.	The file is not a CAN controller .upg file.
+Tệp bị cắt hoặc thừa dữ liệu (thân # byte, phần đầu ghi # byte). Tải hoặc chép lại tệp.	The file is truncated or has extra data (body # bytes, header says # bytes). Download or copy the file again.
+Tệp bị hỏng (tổng kiểm không khớp). Tải hoặc chép lại tệp.	The file is damaged (checksum mismatch). Download or copy the file again.
+Thân firmware # byte, không chia hết cho 4. Nạp tệp này có thể làm treo hộp.	Firmware body is # bytes, not a multiple of 4. Flashing this file may freeze the controller.
+Tệp dành cho hộp dòng %s, hộp đang nối là %s. Nạp sai dòng có thể làm hộp không chạy.	This file is for controller line %s, the connected controller is %s. Flashing the wrong line may stop the controller from working.
+Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp.	Upgrade finished. The app reconnects to the controller in about 15 seconds and restores the vehicle type and the vehicle function switches as before the upgrade.
+Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây và đặt lại loại xe. Các công tắc chức năng xe đã về mặc định, vào Chức năng xe để bật lại.	Upgrade finished. The app reconnects to the controller in about 15 seconds and restores the vehicle type. The vehicle function switches are back to default; open Vehicle functions to turn them on again.
+Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây và đặt lại các công tắc chức năng xe. App chưa nhớ loại xe của hộp này, hãy chọn lại loại xe trong Cài đặt nhà máy.	Upgrade finished. The app reconnects to the controller in about 15 seconds and restores the vehicle function switches. The app has no saved vehicle type for this controller; choose the vehicle type again in Factory settings.
+Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây. App chưa nhớ cài đặt của hộp này: hãy chọn lại loại xe trong Cài đặt nhà máy và bật lại các công tắc chức năng xe.	Upgrade finished. The app reconnects to the controller in about 15 seconds. The app has no saved settings for this controller: choose the vehicle type again in Factory settings and turn the vehicle function switches back on.

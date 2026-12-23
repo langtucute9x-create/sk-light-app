@@ -4,6 +4,7 @@
       "id": "mg5-v6b",
       "name": "MG5 v6b",
       "build": 6020,
+      "gen": 6,
       "model": "N12-ZHQ5-U-13",
       "match": "exact",
       "sk": true,
