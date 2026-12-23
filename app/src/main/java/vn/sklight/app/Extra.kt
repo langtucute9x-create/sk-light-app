@@ -274,8 +274,7 @@ object X {
         if (key < 0) return "—"
         val sName = CarNames.tr(cars.firstOrNull { it.first == key shr 8 && it.second == 0 }?.third ?: "")
         val mName = if (key and 0xFF == 0) "" else CarNames.tr(cars.firstOrNull { it.first == key shr 8 && it.second == key and 0xFF }?.third ?: "")
-        val t = listOf(sName, mName).filter { it.isNotEmpty() }.joinToString(" · ")
-        return if (t.isEmpty()) "hãng ${key shr 8}, dòng ${key and 0xFF}" else t
+        return Upg.carLabel(key, sName, mName)
     }
     /** Đặt loại xe: 0F | hãng | dòng (mã lấy nguyên từ danh sách hộp gửi về). Sau đó hỏi lại hộp. */
     fun setCar(series: Int, model: Int) {
@@ -642,7 +641,7 @@ fun UpgradePage() {
             Spacer(Modifier.height(6.dp))
             Hint("Trong lúc nạp: giữ app mở, không tắt máy xe, không ngắt Bluetooth. App kiểm tệp trước khi nạp (tệp hỏng, thân lẻ byte, khác dòng hộp thì không cho nạp); khi app chưa đọc được Mã CAN của hộp thì phải tự kiểm tên tệp khớp chữ cái dòng (T, U…).", 11)
             Spacer(Modifier.height(6.dp))
-            Hint("Theo hướng dẫn của app cũ: khi chạy tới 98–99% thì chờ vài giây rồi thoát ra, sau đó nối lại Bluetooth.", 11)
+            Hint("Nạp xong app tự ngắt rồi nối lại hộp sau khoảng 15 giây. Không cần thoát trang hay nối lại Bluetooth bằng tay.", 11)
         } else {
             Chip("Bắt đầu nâng cấp", false, Modifier.fillMaxWidth(), 48.dp, 14) { Notice.show(ctx, L.tr("Chưa làm được nâng cấp RF trong app này.")) }
             Spacer(Modifier.height(6.dp))
@@ -980,7 +979,7 @@ fun DeviceInfoRows() {
     if (!S.commonBox() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
     if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
     if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
-    if (!S.commonBox()) Kv("Mẫu xe đang chọn", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "—")
+    if (!S.commonBox()) Kv("Mẫu xe đang chọn", X.carName(X.carCur))
 }
 
 @Composable

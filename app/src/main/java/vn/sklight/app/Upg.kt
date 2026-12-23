@@ -151,6 +151,13 @@ object Upg {
     fun resetTimeout(state: Int): Int = if (state == 1) 3 else state
     fun resetReply(state: Int): Int = if (state == 1 || state == 3) 2 else state
 
+    /** Tên loại xe hộp đang đặt ([key] = hãng << 8 | dòng, -1 = chưa đọc). Chưa tải danh sách xe từ hộp (tên rỗng) thì hiện mã, để các trang không mở danh sách xe vẫn có chữ. */
+    fun carLabel(key: Int, series: String, model: String): String {
+        if (key < 0) return "—"
+        val t = listOf(series, model).filter { it.isNotEmpty() }.joinToString(" · ")
+        return if (t.isEmpty()) "hãng ${key shr 8}, dòng ${key and 0xFF}" else t
+    }
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."
