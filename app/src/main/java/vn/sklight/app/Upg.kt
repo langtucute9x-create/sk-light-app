@@ -132,8 +132,17 @@ object Upg {
     /** Hộp trả lời một câu hỏi loại xe tới 4 lần liền nhau (hộp bàn 23/12/2026): trả lời tới trong 1,5 giây sau lệnh đặt xe là của câu hỏi cũ, không tính là một lần thử. */
     fun staleCarReply(now: Long, setAt: Long): Boolean = setAt > 0 && now - setAt < 1500
 
+    /**
+     * Nạp xong (hộp báo 85): app giữ kết nối [DONE_WAIT_MS] rồi ngắt, nghỉ [RECONNECT_GAP_MS] mới nối lại. Đo hộp bàn 23/12/2026: nối lại sau 0,5 giây thì
+     * vi điều khiển CAN chưa khởi động xong, hộp kẹt ở trạng thái trả lời lặp 4 lần, trễ ~3 giây và bỏ lệnh đặt loại xe / công tắc cho tới khi ngắt nối lại;
+     * máy tính nối lại sau 14 giây và app nghỉ 10 giây thì hộp nhận ngay. [DONE_HOLD_MS] = thời gian trang Nâng cấp được giữ mở sau khi xong.
+     */
+    const val DONE_WAIT_MS = 6_000L
+    const val RECONNECT_GAP_MS = 10_000L
+    const val DONE_HOLD_MS = 30_000L
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
-    fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau vài giây" + when {
+    fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."
         car -> " và đặt lại loại xe. Các công tắc chức năng xe đã về mặc định, vào Chức năng xe để bật lại."
         blk -> " và đặt lại các công tắc chức năng xe. App chưa nhớ loại xe của hộp này, hãy chọn lại loại xe trong Cài đặt nhà máy."

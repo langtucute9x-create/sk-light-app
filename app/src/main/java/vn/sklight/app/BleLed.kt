@@ -214,9 +214,9 @@ class BleLed(private val ctx: Context) {
     fun reconnectAfterFlash(at: Long) {
         val m = gatt?.device?.address ?: return
         if (at != connAt || !S.connected.value || Iap.busy || rawNext || wantMac == null) return      // kết nối đã tự rớt và nối lại, hoặc người dùng đã ngắt
-        S.quietUntil = System.currentTimeMillis() + 20000L
+        S.quietUntil = System.currentTimeMillis() + 30000L
         closeGatt(); S.connected.value = false; S.conn.value = "Nối lại sau khi nạp…"
-        main.postDelayed({ if (wantMac == m && gatt == null) connect(m) }, 500)
+        main.postDelayed({ if (wantMac == m && gatt == null) connect(m) }, Upg.RECONNECT_GAP_MS)
     }
     fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false

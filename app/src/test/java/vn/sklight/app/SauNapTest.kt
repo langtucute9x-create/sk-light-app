@@ -39,6 +39,10 @@ class SauNapTest {
     @Test fun `tra loi sau 1,5 giay thi tinh`() = assertFalse(Upg.staleCarReply(now = 11_600, setAt = 10_000))
     @Test fun `chua gui lenh dat xe thi tinh`() = assertFalse(Upg.staleCarReply(now = 500, setAt = 0))
 
+    // ---- nạp xong phải ngắt Bluetooth đủ lâu rồi mới nối lại (đo hộp bàn 23/12/2026: nghỉ 0,5 giây thì hộp kẹt, bỏ lệnh đặt loại xe; nghỉ 10 giây thì đạt)
+    @Test fun `nghi it nhat 10 giay truoc khi noi lai sau nap`() = assertTrue(Upg.RECONNECT_GAP_MS >= 10_000)
+    @Test fun `trang Nang cap duoc giu toi khi noi lai xong`() = assertTrue(Upg.DONE_HOLD_MS >= Upg.DONE_WAIT_MS + Upg.RECONNECT_GAP_MS + 10_000)
+
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))
