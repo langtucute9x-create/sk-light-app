@@ -294,8 +294,9 @@ object X {
         S.pickBox.intValue = 0
         S.saveSettings()
         h.postDelayed({ pairRaw = -1; carCur = -1; S.refreshBlocks(); S.ble.send(Protocol.query(0x03)) }, 2000)
+        h.postDelayed({ resetState = Upg.resetTimeout(resetState) }, 15000)
     }
-    fun onReset() { if (resetState == 1) resetState = 2 }
+    fun onReset() { resetState = Upg.resetReply(resetState) }
 
     // ---- nhật ký khung hộp gửi về (40 khung gần nhất, kèm giờ): để dò hộp báo gì khi bấm nút đổi chế độ trên hộp ----
     val rxLog = mutableStateListOf<String>()
@@ -1017,7 +1018,7 @@ fun FactoryPage() {
         Feature(Icons.Filled.Refresh, "Khôi phục cài đặt gốc", "") {
             if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn.")) else reset = 1
         }
-        if (X.resetState != 0) T(if (X.resetState == 2) "Hộp báo đã khôi phục xong." else "Đã gửi lệnh khôi phục, đang chờ hộp trả lời…", 12, FontWeight.SemiBold, SubTxt)
+        if (X.resetState != 0) T(when (X.resetState) { 2 -> "Hộp báo đã khôi phục xong."; 3 -> "Hộp chưa trả lời sau 15 giây. Kiểm tra kết nối rồi xem lại cài đặt của hộp."; else -> "Đã gửi lệnh khôi phục, đang chờ hộp trả lời…" }, 12, FontWeight.SemiBold, SubTxt)
     }
     if (reset == 1) AlertDialog(
         onDismissRequest = { reset = 0 },

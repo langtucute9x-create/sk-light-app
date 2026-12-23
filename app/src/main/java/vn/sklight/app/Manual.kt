@@ -71,7 +71,8 @@ private val QUICK = listOf(
         "Chạm một Hộp phụ ở Sơ đồ xe thì đèn ở cửa gắn hộp đó nháy. Giữ lâu một hộp phụ để bỏ gán.",
         listOf(
             "Hiệu ứng chào: chọn kiểu 1 đến 6 hoặc Tùy chỉnh. Tùy chỉnh có bảng màu tròn: tắt Chào xung quanh xe có 1 bảng, bật thì có 2 bảng (chiều thuận, chiều ngược).",
-            "Khôi phục cài đặt gốc xóa hết cài đặt của hộp và không hoàn tác được.")),
+            "Khôi phục cài đặt gốc xóa hết cài đặt của hộp và không hoàn tác được.",
+            "Nâng cấp phần mềm hộp (Cài đặt nhà máy): đỗ xe, giữ app mở và không tắt máy xe. Mất Bluetooth giữa chừng thì bật lại, app tự nạp tiếp. Nạp xong chờ khoảng 15 giây để app nối lại và đặt lại loại xe, công tắc chức năng xe.")),
     Quick("Khi lái xe", "Màn hình chờ, dịu đèn, mô phỏng", R.drawable.cn_s6_d, R.drawable.cn_s6_n, listOf(
         "Bật Tự kết nối khi khởi động máy để app tự nối hộp khi xe bật.",
         "Chọn một mức tốc độ ở trang Khoảng cách: xe phía trước tự lại gần rồi ra xa.",

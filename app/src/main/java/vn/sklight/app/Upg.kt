@@ -141,6 +141,16 @@ object Upg {
     const val RECONNECT_GAP_MS = 10_000L
     const val DONE_HOLD_MS = 30_000L
 
+    /**
+     * Android Auto chỉ cho 5 màn mẫu lồng nhau (quá thì máy chủ màn xe từ chối). Danh sách [n] chế độ, mỗi màn tối đa [max] dòng, được chia thành
+     * các khoảng vừa một màn để đường đi luôn là Trang chủ > Nhóm > Khoảng > Chế độ (4 màn), thay cho chuỗi "Xem thêm" dài tới 6 màn với nhóm 17 chế độ.
+     */
+    fun carPages(n: Int, max: Int): List<IntRange> { val per = max.coerceAtLeast(2); return (0 until n step per).map { it..minOf(it + per - 1, n - 1) } }
+
+    /** Khôi phục cài đặt gốc: 0 chưa làm, 1 đã gửi đang chờ, 2 hộp báo xong, 3 hết giờ chưa thấy hộp trả lời (trả lời muộn vẫn tính là xong). */
+    fun resetTimeout(state: Int): Int = if (state == 1) 3 else state
+    fun resetReply(state: Int): Int = if (state == 1 || state == 3) 2 else state
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."
