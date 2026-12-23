@@ -107,7 +107,8 @@ class CarHome(c: CarContext) : Screen(c) {
             Handler(Looper.getMainLooper()).postDelayed({ try { invalidate() } catch (_: Exception) {} }, 3000)
             return androidx.car.app.model.MessageTemplate.Builder(L.tr(msg)).setTitle(who).setHeaderAction(Action.APP_ICON)
                 .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build())
-                .addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()).build()
+                // 1.4.263: máy đã có hộp thì không hiện nút Demo lúc đang nối lại (bấm nhầm là lệnh thật bị bỏ)
+                .also { b -> if (S.savedMac.isEmpty()) b.addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()) }.build()
         }
         val b = CarModes.bri9()
         val items = androidx.car.app.model.ItemList.Builder()
@@ -160,18 +161,21 @@ class CarSecs(c: CarContext) : Screen(c) {
 }
 
 /** Các chế độ trong một nhóm, chia trang theo giới hạn dòng của xe. */
-class CarModeList(c: CarContext, private val sec: Int, private val page: Int = 0) : Screen(c) {
+class CarModeList(c: CarContext, private val sec: Int, private val part: Int = -1) : Screen(c) {
     override fun onGetTemplate(): Template {
         val sc = CarModes.sections { toast(carContext, it) }.getOrNull(sec)
         val all = sc?.rows?.flatMap { (lab, items) -> items.map { (if (lab.isNotEmpty() && sc.rows.size > 1) "$lab · " else "") to it } } ?: emptyList()
         val max = limit(carContext, androidx.car.app.constraints.ConstraintManager.CONTENT_LIMIT_TYPE_LIST, 6).coerceAtLeast(2)
-        val per = if (all.size - page * (max - 1) <= max) max else max - 1
-        val start = page * (max - 1)
+        val parts = Upg.carPages(all.size, max)
         val list = ItemList.Builder()
-        all.drop(start).take(per).forEach { (pre, it) ->
+        // 1.4.263: nhóm dài thì hiện các khoảng (1 – 6, 7 – 12…) thay cho chuỗi "Xem thêm": Android Auto chỉ cho 5 màn lồng nhau
+        if (part < 0 && parts.size > 1) parts.take(max).forEachIndexed { i, r ->
+            list.addItem(Row.Builder().setTitle("${r.first + 1} – ${r.last + 1}")
+                .addText(L.tr(all[r.first].second.name) + " … " + L.tr(all[r.last].second.name) + if (r.any { all[it].second.sel }) " · " + L.tr("Đang dùng") else "")
+                .setBrowsable(true).setOnClickListener { screenManager.push(CarModeList(carContext, sec, i)) }.build())
+        } else (parts.getOrNull(part.coerceAtLeast(0)) ?: IntRange.EMPTY).map { all[it] }.forEach { (pre, it) ->
             list.addItem(Row.Builder().setTitle(L.tr(pre) + L.tr(it.name)).apply { if (it.sel) addText(L.tr("Đang dùng")) }.setOnClickListener { it.f(); later(this) }.build())
         }
-        if (start + per < all.size) list.addItem(Row.Builder().setTitle(L.tr("Xem thêm")).setBrowsable(true).setOnClickListener { screenManager.push(CarModeList(carContext, sec, page + 1)) }.build())
         list.setNoItemsMessage(L.tr("Chưa có chế độ"))
         return ListTemplate.Builder().setTitle(L.tr(sc?.name ?: "Chế độ")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }

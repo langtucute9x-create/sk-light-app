@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
  *   Hộp gửi:  01 yêu cầu nâng cấp, 02 | số byte | vị trí (3 byte) = xin một đoạn tệp, 83 | phần trăm,
  *             84 | lỗi | tham số 1 | tham số 2, 85 xong, 86 chuỗi phiên bản bộ nạp, 87 chuỗi phiên bản phần mềm.
  * Hộp tự hỏi từng đoạn tệp và tự kiểm tra tệp (lỗi 5 = sai phiên bản); app chỉ trả đúng đoạn được hỏi, gửi nguyên văn tệp (không giải mã).
- * CHƯA thử trên hộp thật. Nạp giữa chừng mà mất kết nối thì theo app gốc hộp sẽ tự gửi lại loại 01 khi nối lại, nạp tiếp được.
+ * Đã nạp thành công trên hộp thật (12/2026). Nạp giữa chừng mà mất kết nối thì theo app gốc hộp sẽ tự gửi lại loại 01 khi nối lại, nạp tiếp được.
  */
 object Iap {
     private val h = Handler(Looper.getMainLooper())
@@ -85,6 +85,12 @@ object Iap {
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
+    /** 1.4.263: đang trong một lượt nạp, tính cả lúc ngắt Bluetooth để nối lại (busy chưa bật). Dùng để giữ trang Nâng cấp và không ngắt hộp khi vuốt tắt app. */
+    fun active() = busy || S.ble.rawNext || S.ble.rawHold || System.currentTimeMillis() < doneUntil
+    /** Vừa nạp xong, app sắp tự ngắt rồi nối lại hộp: giữ trang Nâng cấp tới lúc đó. */
+    @Volatile private var doneUntil = 0L
+    /** 1.4.263: lý do tệp đang chọn không nạp được vào hộp đang nối (null = được). Xem Upg.problem. */
+    fun fileProblem(): String? = file?.let { Upg.problem(it, X.canModel) }
     /** sha256 của tệp đang chọn (chữ thường), rỗng nếu chưa có tệp. */
     fun fileSha(): String = file?.let { f -> java.security.MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } } ?: ""
 
@@ -96,21 +102,40 @@ object Iap {
         tx(Protocol.frame(0xD9, 0x06)); tx(Protocol.frame(0xD9, 0x07))
     }
 
+    private var resumeTries = 0
+    private var resumed = false      // lượt nạp hiện tại là lượt tự nạp tiếp sau khi mất kết nối
+    private val giveUp = Runnable {
+        // 23/12/2026 thử máy thật: Bluetooth tắt lâu hơn 90 giây. Không bỏ chế độ nối trần (bỏ thì lúc nối lại app gửi chuỗi lệnh thường vào hộp đang ở bộ nạp),
+        // chỉ báo cho người dùng; nối lại được lúc nào thì nạp tiếp lúc đó. Bấm Ngắt kết nối hoặc chọn hộp khác mới thôi.
+        if (!busy && S.ble.rawNext) { status = "Chưa nối lại được hộp. Bật Bluetooth và để điện thoại gần hộp, app sẽ tự nạp tiếp khi nối được."; add("Chưa nối lại sau 90 giây, vẫn chờ") }
+    }
+    /** BleLed gọi (luồng chính) khi mất kết nối. True = đang nạp dở: lần nối lại tới phải là kết nối trần, nối xong BleLed gọi begin() để nạp tiếp. Xem Upg.resumeAfterLoss. */
+    fun onLost(): Boolean {
+        if (!Upg.resumeAfterLoss(busy, hasFile(), resumeTries)) return false
+        resumeTries++; resumed = true; busy = false; h.removeCallbacks(watch)
+        status = "Mất kết nối khi đang nạp. Đang nối lại để nạp tiếp (lần $resumeTries)…"; add("Mất kết nối, tự nối lại để nạp tiếp (lần $resumeTries)")
+        h.removeCallbacks(giveUp); h.postDelayed(giveUp, 90000)
+        return true
+    }
+
     /** Bấm Bắt đầu: như app gốc, ngắt Bluetooth rồi nối lại không bắt tay (hộp xóa hộp phụ, dồn sức cho việc nạp), xong mới xin nâng cấp. */
     fun start() {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
+        resumeTries = 0; resumed = false
+        X.onIapStart()
         if (!S.ble.reconnectRaw()) { begin(); return }
         status = "Đang nối lại hộp để nạp…"; add("Ngắt rồi nối lại Bluetooth (như app gốc)")
-        h.postDelayed({ if (S.ble.rawNext) { S.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
+        val seq = S.ble.rawSeq
+        h.postDelayed({ if (S.ble.rawNext && S.ble.rawSeq == seq) { S.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
     }
 
     fun begin() {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
-        S.ble.rawHold = false
+        S.ble.rawHold = false; h.removeCallbacks(giveUp)
         if (!S.dev.value) fast = true      // công tắc nạp kiểu cũ chỉ hiện ở chế độ nghiên cứu
         busy = true; progress.intValue = 0; chunks = 0; skipped = 0; lastOff = -1; lastRx = System.currentTimeMillis(); startMs = lastRx
         status = "Đã gửi yêu cầu nâng cấp, chờ hộp trả lời…"
@@ -178,10 +203,16 @@ object Iap {
             0x84 -> {
                 val e0 = p.getOrElse(1) { 0 }
                 if (e0 == 0 || e0 == 15) { add("Hộp: 84 (không lỗi)"); return }
+                if (busy && Upg.staleTimeout(resumed, e0, System.currentTimeMillis() - startMs, resumeTries)) {
+                    resumeTries++; busy = false; h.removeCallbacks(watch)
+                    status = "Hộp báo hết giờ của lượt nạp bị ngắt. Đang xin nạp lại (lần $resumeTries)…"; add("Hộp báo hết giờ của lượt trước (84 1), nối lại và xin nạp lại (lần $resumeTries)")
+                    h.postDelayed({ if (!busy && !S.ble.rawNext && hasFile()) { if (!S.ble.reconnectRaw()) begin() } }, 1500)
+                    return
+                }
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
                 add(status); busy = false; h.removeCallbacks(watch)
             }
-            0x85 -> { progress.intValue = 100; status = "Nâng cấp xong. Chờ vài giây rồi tắt bật lại hộp và nối lại Bluetooth. App sẽ tự đặt lại loại xe như trước khi nạp."; add("Hộp: nâng cấp xong"); if (busy) { val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); FwUpdate.onFlashed(fileSha()); h.removeCallbacks(watch) }
+            0x85 -> { progress.intValue = 100; status = X.iapDoneNote(); add("Hộp: nâng cấp xong"); resumeTries = 0; if (busy) { val at = S.ble.connAt; doneUntil = System.currentTimeMillis() + Upg.DONE_HOLD_MS; h.postDelayed({ S.ble.reconnectAfterFlash(at) }, Upg.DONE_WAIT_MS); val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); FwUpdate.onFlashed(fileSha()); h.removeCallbacks(watch) }
             0xB0 -> CarLive.on(p)              // trả lời câu hỏi trạng thái xe (firmware MG5 v4)
             else -> add("Hộp: " + hex(d))
         }

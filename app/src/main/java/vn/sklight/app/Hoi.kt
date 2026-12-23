@@ -55,7 +55,7 @@ object Hoi {
             carFeat("cảnh báo quá tốc độ theo xe", listOf("qua toc do theo xe"), 0, 0x01, true, "hộp đọc tốc độ từ xe, vượt ngưỡng thì đèn báo",
                 blkOpt("Anh muốn để cảnh báo quá tốc độ theo xe kiểu mấy, có kiểu 1 và kiểu 2", two("kiểu"), 5, 0, 0x0F)),
             carFeat("cảnh báo áp suất lốp", listOf("ap suat lop", "lop non", "thieu hoi"), 1, 0x01, true, "đèn báo khi lốp thiếu hơi"),
-            carFeat("hiệu ứng vòng tua", listOf("vong tua"), 0, 0x02, false, "đèn chạy theo vòng tua máy"),
+            carFeat("hiệu ứng chế độ lái", listOf("che do lai", "vong tua"), 0, 0x02, false, "đèn chạy theo chế độ lái"),
             carFeat("chế độ khí hậu", listOf("che do khi hau", "khi hau", "den theo dieu hoa"), 1, 0x08, false, "đèn đổi màu theo điều hòa, giảm nhiệt màu xanh, tăng nhiệt màu đỏ"),
             carFeat("đèn theo đèn xe", listOf("theo den xe", "theo den pha"), 0, 0x10, false, "đèn trong xe sáng theo đèn pha, đèn vị trí",
                 blkOpt("Anh muốn để mức sáng theo đèn xe mức mấy, từ 1 đến 4", (1..4).map { "mức $it" }, 1, 6, 0xC0)),
@@ -164,7 +164,7 @@ object Hoi {
     /** Trả lời "bật cái nào": một hoặc nhiều tên, hoặc "tất cả". */
     private fun pick(f: String, l: List<Feat>): String? {
         val all = has(f, "tat ca", "het", "ca", "toan bo", "ca nhom")
-        val off = has(f.replace("tat ca", " "), "tat", "huy", "bo", "ngung")
+        val off = hoiSaysOff(f, "tat", "huy", "bo", "ngung")
         val chosen = if (all) l else findFeats(f).filter { it in l || it.avail() }
         if (chosen.isEmpty()) return if (stop(f)) done("Dạ vâng, khi cần anh cứ gọi em") else null
         val errs = LinkedHashSet<String>(); val okNames = ArrayList<String>()
@@ -346,7 +346,7 @@ object Hoi {
         var rest = " $f "
         for (ft in fs) for (k in ft.keys.sortedByDescending { it.length }) rest = rest.replace(" $k ", " # ")
         rest = rest.trim()
-        val offW = has(rest.replace("tat ca", " "), "tat", "huy", "ngung", "dung lai", "bo")
+        val offW = hoiSaysOff(rest, "tat", "huy", "ngung", "dung lai", "bo")
         val onW = !offW && has(rest, "bat", "kich hoat", "cho phep", "mo", "dung")
         val askW = Regex("(^| )(gi|nao|nhung|liet ke|gioi thieu|co the|la gi|lam gi|the nao|ra sao)( |$)").containsMatchIn(f)
         val feature = has(f, "tinh nang", "chuc nang", "canh bao")
@@ -449,3 +449,6 @@ object Hoi {
 
     fun reset() { pending = null }
 }
+
+/** Câu (đã bỏ dấu) có từ tắt trong [w] không. Tách riêng để kiểm thử được (HoiTest). */
+internal fun hoiSaysOff(folded: String, vararg w: String): Boolean { val f = " " + folded.replace("tat ca", " ").replace("toan bo", " ").replace("tat nhien", " ") + " "; return w.any { f.contains(" $it ") } }

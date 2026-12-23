@@ -52,7 +52,10 @@ object CarNames {
         "创酷" to "Trax", "创界" to "Trailblazer", "科沃兹" to "Cavalier", "赛欧" to "Sail", "科帕奇" to "Captiva", "沃兰多" to "Orlando", "星迈罗" to "Seeker", "畅巡" to "Menlo",
         "库罗德" to "Colorado", "索罗德" to "Silverado", "太浩" to "Tahoe", "萨博班" to "Suburban", "凯雷德" to "Escalade", "锐歌" to "Lyriq",
         // Mazda, Mitsubishi
-        "阿特兹" to "Atenza", "昂克赛拉" to "Axela", "欧蓝德" to "Outlander", "帕杰罗" to "Pajero", "劲炫" to "ASX", "奕歌" to "Eclipse Cross"
+        "阿特兹" to "Atenza", "昂克赛拉" to "Axela", "欧蓝德" to "Outlander", "帕杰罗" to "Pajero", "劲炫" to "ASX", "奕歌" to "Eclipse Cross",
+        // xe Trung Quốc (hộp CZH2-11), thêm 20/12/2026
+        "影豹" to "Empow", "帝豪" to "Emgrand", "星越" to "Xingyue", "博越" to "Boyue", "艾瑞泽" to "Arrizo", "瑞泽" to "Arrizo", "大狗" to "Big Dog",
+        "北京汽车" to "BAIC", "坦" to "Tank", "昂" to "Axela", "艾" to "Arrizo"
     ).sortedByDescending { it.first.length }
 
     // từ phụ: (tiếng Trung, tiếng Việt, tiếng Anh)
@@ -65,7 +68,7 @@ object CarNames {
         Triple("以前", "trở về trước", "and earlier"), Triple("之前", "trở về trước", "and earlier"), Triple("新款", "đời mới", "new"), Triple("老款", "đời cũ", "old"),
         Triple("不带", "không có", "without"), Triple("带", "có", "with"), Triple("原车", "nguyên bản", "factory"), Triple("氛围灯", "đèn viền", "ambient light"),
         Triple("液晶仪表", "đồng hồ LCD", "LCD cluster"), Triple("仪表", "đồng hồ", "cluster"), Triple("大屏", "màn hình lớn", "large screen"), Triple("小屏", "màn hình nhỏ", "small screen"),
-        Triple("主机", "màn hình gốc", "head unit"), Triple("开通", "bật", "enable"), Triple("取消", "tắt", "disable"), Triple("色", " màu", " colors"),
+        Triple("主机", "màn hình gốc", "head unit"), Triple("开通", "bật", "enable"), Triple("取消", "tắt", "disable"), Triple("关闭", "tắt", "disable"), Triple("色", " màu", " colors"),
         Triple("、", ", ", ", "), Triple("，", ", ", ", "), Triple("（", " (", " ("), Triple("）", ") ", ") ")
     )
     private val NUM = mapOf("十二" to 12, "十一" to 11, "十" to 10, "九" to 9, "八" to 8, "七" to 7, "六" to 6, "五" to 5, "四" to 4, "三" to 3, "二" to 2, "一" to 1)

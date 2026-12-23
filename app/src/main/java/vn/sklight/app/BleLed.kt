@@ -71,9 +71,12 @@ class BleLed(private val ctx: Context) {
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> main.post {
                     if (Demo.on.value) return@post
+                    val lostMac = gatt?.device?.address ?: wantMac
                     try { gatt?.close() } catch (_: Exception) {}
                     gatt = null; wch = null; disc = false
                     if (S.connected.value) S.lostAt = System.currentTimeMillis()
+                    // 23/12/2026 thử trên máy thật: tắt Bluetooth giữa lúc nạp CAN đi qua nhánh này (không qua onConnectionStateChange), nên cũng phải hẹn nạp tiếp ở đây
+                    if (S.connected.value && lostMac != null) flashLost(lostMac)
                     S.connected.value = false; S.scanning.value = false
                     S.conn.value = "Bluetooth đang tắt"
                 }
@@ -134,8 +137,13 @@ class BleLed(private val ctx: Context) {
     fun scan() {
         val sc = adapter?.bluetoothLeScanner ?: run { val no = btState == 1; S.conn.value = if (no) "Máy này không có Bluetooth" else "Bluetooth đang tắt"; Speaker.err(ctx, if (no) "Máy này không có Bluetooth, không nối được hộp đèn." else "Bluetooth đang tắt. Hãy bật Bluetooth rồi thử lại."); return }
         if (scanning) return
+        // 1.4.263: thiếu quyền thì báo rõ trong hộp chọn hộp đèn, trước đây chỉ hiện "Chưa thấy hộp nào"
+        val need = if (Build.VERSION.SDK_INT >= 31) android.Manifest.permission.BLUETOOTH_SCAN else android.Manifest.permission.ACCESS_FINE_LOCATION
+        val noPerm = ctx.checkSelfPermission(need) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        val permMsg = if (Build.VERSION.SDK_INT >= 31) "SK Light chưa có quyền Thiết bị ở gần (Bluetooth). Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật." else "SK Light chưa có quyền Vị trí nên máy không cho tìm hộp đèn. Vào Cài đặt máy › Ứng dụng › SK Light › Quyền để bật."
+        scanErr.value = if (noPerm) permMsg else ""
         scanning = true; S.devices.clear(); S.scanning.value = true
-        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; return }      // 15/12: trả về đúng như 1.4.216 (bỏ phần chẩn đoán quét)
+        try { sc.startScan(scanCb) } catch (e: Exception) { scanning = false; S.scanning.value = false; if (scanErr.value.isEmpty()) scanErr.value = permMsg; return }      // 15/12: trả về đúng như 1.4.216 (bỏ phần chẩn đoán quét)
         main.postDelayed({ stopScan() }, 7000)
     }
 
@@ -154,7 +162,9 @@ class BleLed(private val ctx: Context) {
         S.userOff = false
         wantMac = mac
         S.savedMac = mac
-        S.blk = null; S.moKhoaLan = 0; S.clim = null; S.blkVer.intValue++; S.fac = null; S.p07 = null; S.m1 = 0; main.post { X.clear() }          // cài đặt đọc từ hộp trước không dùng cho lần kết nối mới (có thể là hộp khác)
+        S.loadBoxPos(mac)
+        if (rawNext && !mac.equals(rawMac, true)) { rawNext = false; rawHold = false }      // người dùng chọn hộp khác trong lúc chờ nối lại để nạp: không nạp vào hộp đó
+        S.blk = null; S.moKhoaLan = 0; S.clim = null; S.blkVer.intValue++; S.fac = null; S.p07 = null; S.got06 = false; S.got08 = false; S.m1 = 0; main.post { X.clear() }          // cài đặt đọc từ hộp trước không dùng cho lần kết nối mới (có thể là hộp khác)
         val dev = try { adapter?.getRemoteDevice(mac) } catch (e: Exception) { null } ?: return
         val had = gatt != null
         closeGatt()
@@ -191,16 +201,35 @@ class BleLed(private val ctx: Context) {
     /** Kiểu ghi khi nạp: như app gốc (RxAndroidBle dùng kiểu mặc định Android của kênh): kênh có "ghi không xác nhận" thì dùng, không thì ghi có xác nhận. */
     private fun iapType(c: BluetoothGattCharacteristic) =
         if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    private var rawMac = ""
+    /** Vừa mất kết nối với hộp [mac] (gọi trên luồng chính, trước khi tự nối lại). Đang nạp dở thì hẹn lần nối tới là kết nối trần rồi nạp tiếp. */
+    private fun flashLost(mac: String) {
+        if (wantMac == null || !Iap.onLost()) return
+        rawSeq++; rawMac = mac; rawNext = true; rawHold = true; q.clear(); retryItem = null
+    }
+    /** Số thứ tự lượt nối trần. Thử máy thật 23/12/2026: hẹn giờ 20 / 25 giây của lần bấm Bắt đầu xoá nhầm lượt "nối lại để nạp tiếp" tới sau nó,
+     *  nên mỗi hẹn giờ chỉ được đụng vào đúng lượt đã đặt ra nó. */
+    @Volatile var rawSeq = 0
+    /** Nạp xong: nối lại kiểu thường (có bắt tay) để app đọc lại cài đặt và đặt lại loại xe, người dùng không phải tự ngắt nối. [at] = connAt lúc hộp báo xong. */
+    fun reconnectAfterFlash(at: Long) {
+        val m = gatt?.device?.address ?: return
+        if (at != connAt || !S.connected.value || Iap.busy || rawNext || wantMac == null) return      // kết nối đã tự rớt và nối lại, hoặc người dùng đã ngắt
+        S.quietUntil = System.currentTimeMillis() + 30000L
+        closeGatt(); S.connected.value = false; S.conn.value = "Nối lại sau khi nạp…"
+        main.postDelayed({ if (wantMac == m && gatt == null) connect(m) }, Upg.RECONNECT_GAP_MS)
+    }
     fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false
+        rawMac = m
+        val seq = ++rawSeq
         rawNext = true; rawHold = true; q.clear(); retryItem = null
-        main.postDelayed({ rawHold = false }, 25000)
+        main.postDelayed({ if (rawSeq == seq) rawHold = false }, 25000)
         Group.stop(); closeGatt(); S.connected.value = false; S.conn.value = "Nối lại để nạp…"
         main.postDelayed({ connect(m) }, 500)
         return true
     }
 
-    fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
+    fun disconnect() { if (Demo.on.value) { Demo.stop(ctx, false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
         q.clear(); wch = null
@@ -235,6 +264,8 @@ class BleLed(private val ctx: Context) {
                     val wasConn = S.connected.value
                     if (wasConn) S.lostAt = System.currentTimeMillis()
                     S.connected.value = false; android.util.Log.i("SKBT", "MAT")
+                    // 1.4.263: mất kết nối giữa lúc nạp CAN: lần nối lại tới là kết nối trần rồi nạp tiếp, không gửi chuỗi lệnh hỏi vào hộp đang ở bộ nạp
+                    if (wasConn) flashLost(g.device.address)
                     // 15/12/2026: màn hình xe không nối được Pocket Link (ATW / RCH vẫn được): hiện mã lỗi Android và số lần thử để chẩn đoán
                     S.conn.value = if (wasConn) "Mất kết nối" else "Không nối được (mã $status, lần ${retry + 1})"
                     val bye = S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))
@@ -853,6 +884,7 @@ class BleLed(private val ctx: Context) {
                     else { c.writeType = t; c.value = it.data; g.writeCharacteristic(c) }
                 }
             } catch (_: Exception) {}
+            if (S.dev.value && !Iap.busy && it.data.size in 4..24 && (it.data[3].toInt() and 0xFF) != 0x9C) android.util.Log.i("SKBT", "TX " + it.data.joinToString(" ") { b -> "%02X".format(b) } + (if (sent) "" else " BAN"))
             // 1.4.251: máy báo bận (đang bận ghi / bật thông báo) thì trước đây gói bị mất luôn, nên lệnh hỏi cài đặt lúc mới kết nối có thể không bao giờ tới hộp. Giữ lại thử lại sau 120 ms, tối đa 8 lần cho mỗi gói.
             if (!sent && it.tries < 8) { it.tries++; retryItem = it; main.postDelayed(this, 120); return }
             main.postDelayed(this, if (txt) 80 else 40)
@@ -864,6 +896,7 @@ class BleLed(private val ctx: Context) {
     private fun rx(raw: ByteArray) {
         if (!Iap.busy && Iap.sniffing()) { val c = raw.copyOf(); main.post { Iap.rawRx(c) } }      // nhật ký nâng cấp (không ghi khi đang nạp): mọi byte hộp gửi về, không lọc
         if (X.recOn) { val c = raw.copyOf(); main.post { X.rec(c) } }
+        if (S.dev.value && !Iap.busy && raw.size <= 24 && !(raw.size > 1 && (raw[1].toInt() and 0xFF) == 0x9C)) android.util.Log.i("SKBT", "RX " + raw.joinToString(" ") { b -> "%02X".format(b) })
         // 1 byte: FF = hộp đã nhận, F0 sai tổng kiểm, F3 không hỗ trợ, FC đang bận. FF có thể dính ngay trước khung dữ liệu.
         if (raw.size == 1) { val b = raw[0].toInt() and 0xFF; main.post { X.onNack(b) }; return }
         val all = if (raw.size > 4 && (raw[0].toInt() and 0xFF) == 0xFF && (raw[1].toInt() and 0xFF) == 0x2E) raw.copyOfRange(1, raw.size) else raw
@@ -928,7 +961,7 @@ class BleLed(private val ctx: Context) {
         val v = IntArray(d.size) { d[it].toInt() and 0xFF }
         main.post {
             when {
-                sub == 0x05 && len >= 7 && v.size >= 10 -> { S.blk = IntArray(if (len >= 9 && v.size >= 12) 8 else 6) { v[4 + it] }; S.blkVer.intValue++; S.boChaoMoKhoa() }
+                sub == 0x05 && len >= 7 && v.size >= 10 -> { S.blk = IntArray(if (len >= 9 && v.size >= 12) 8 else 6) { v[4 + it] }; S.blkVer.intValue++; S.boChaoMoKhoa(); X.keepBlk() }
                 sub == 0x08 && len >= 4 && v.size >= 7 -> S.on08(v[4], v[5], v[6])
                 sub == 0x0A && len >= 2 && v.size >= 5 -> { S.clim = intArrayOf(v[4] and 7, if (len >= 3 && v.size >= 6) v[5] else 0x3F, if (len >= 4 && v.size >= 7) v[6] else 0); S.blkVer.intValue++ }      // app gốc nhận cả khi hộp chỉ trả 1–2 byte
                 sub == 0x06 && len >= 7 && v.size >= 10 -> S.onLeds(IntArray(minOf(16, len - 1, v.size - 4)) { v[4 + it] })
@@ -936,7 +969,7 @@ class BleLed(private val ctx: Context) {
                 sub == 0x07 && len >= 4 && v.size >= 7 -> { S.p07 = intArrayOf(v[4], v[5], v[6]); X.on07() }
                 sub == 0x03 && len >= 2 && v.size >= 5 -> X.onPair(v[4])
                 sub == 0x09 && len >= 9 && v.size >= 13 -> X.on09(IntArray(8) { v[4 + it] })
-                sub == 0x0F && len >= 3 && v.size >= 6 -> X.onCarCur(v[4], v[5])
+                sub == 0x0F && len >= 3 && v.size >= 6 -> { android.util.Log.i("SKBT", "XE %02X %02X".format(v[4], v[5])); X.onCarCur(v[4], v[5]) }
                 sub == 0x02 && len >= 5 && v.size >= 8 -> S.onEffect(v[4], v[5], v[6], v[7])
                 sub == 0x01 && len >= 8 && v.size >= 11 -> S.onColor(v[4], (v[5] shl 16) or (v[6] shl 8) or v[7], (v[8] shl 16) or (v[9] shl 8) or v[10])
                 sub == 0x00 && len >= 4 && v.size >= 7 -> S.onBright(v[4], v[5], v[6])

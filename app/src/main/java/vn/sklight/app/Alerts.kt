@@ -68,6 +68,8 @@ fun AlertsCard() {
         FoldTitle(Icons.Filled.NotificationsNone, "Cảnh báo dẫn đường", S.alertsFold.value) { S.setFold(false, !S.alertsFold.value) }
         Spacer(Modifier.height(4.dp))
 
+        // 1.4.263: Android 10 trở xuống app không chụp được màn hình app bản đồ, trước đây không nói gì
+        if (android.os.Build.VERSION.SDK_INT < 30) T("Máy này chạy Android 10 trở xuống: app chỉ báo rẽ theo thông báo của Google Maps; Gofa, Vietmap, Waze và các cảnh báo đọc từ màn hình (camera, biển) không dùng được.", 12, color = Pink)
         AlertItem("Báo rẽ", "Đèn chạy theo hướng rẽ.", S.warnOn.value, { S.warnOn.value = it; S.saveSettings(); S.syncService() }) {
             T("Màu đèn báo rẽ là màu của hiệu ứng đã chọn.", 12, color = Grey)
             Spacer(Modifier.height(8.dp))
@@ -159,6 +161,8 @@ fun AlertsCard() {
             }
         }
 
+        // 1.4.263: bốn cảnh báo này cần SK Light Plus đọc màn hình; bản CH Play chưa cài Plus thì ẩn (bật cũng không bao giờ báo)
+        if (!BuildConfig.PLAY || PlusLink.installed(androidx.compose.ui.platform.LocalContext.current)) {
         AlertItem("Camera phạt nguội / AI / đo tốc độ", "Báo khi biển camera còn gần.", S.camWarn.value, { S.camWarn.value = it; S.saveSettings(); S.syncService() }) {
             ColorPick(4)
             ValueRow("Báo camera khi còn", "${S.camDist.intValue} m")
@@ -178,6 +182,7 @@ fun AlertsCard() {
 
         AlertItem("Giới hạn tốc độ giảm", "Nháy khi giới hạn tụt từ 10 km/h trở lên.", S.limitChgWarn.value, { S.limitChgWarn.value = it; S.saveSettings(); S.syncService() }) {
             ColorPick(7); Spacer(Modifier.height(10.dp)); ZonePick(7)
+        }
         }
 
         Spacer(Modifier.height(2.dp))

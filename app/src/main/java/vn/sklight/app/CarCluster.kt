@@ -160,14 +160,14 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
             delay(100); n++
             if (!car3dOn.value) roll = (roll + spd.value * 0.012f) % 1000f
             if (n % 4 == 0) blink = !blink
-            if (n % 5 == 0 && !CarLive.polling) CarLive.ask()
+            if (n % 5 == 0 && !CarLive.polling && X.skSig) CarLive.ask()      // 1.4.263: chỉ hỏi dồn hộp có firmware SK; hộp nguyên bản không có số liệu xe để trả
             CarLive.fastUntil = System.currentTimeMillis() + 1500
         }
     }
     // biển giới hạn tốc độ, cảnh báo quá tốc độ và chỉ dẫn rẽ nằm ngay trên hai đồng hồ (1.4.243); hộp không báo tốc độ thì đồng hồ hiện tốc độ GPS
     val limit = S.speedLimit.intValue
     val spdNow = v?.speed ?: S.carSpeed()
-    val hud = Hud(limit, limit > 0 && spdNow > limit, if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.carSpeed() else -1)
+    val hud = Hud(limit, limit > 0 && spdNow > limit, if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.dialSpeed() else -1)
     Cluster(v ?: BLANK, v != null, false, blink, roll, avail = avail, bare = true, hud = hud)
 }
 

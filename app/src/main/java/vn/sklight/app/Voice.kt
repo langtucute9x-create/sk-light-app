@@ -100,12 +100,25 @@ object Voice {
             if (on) {
                 if (!S.voiceQuiet.value || mutedStreams.isNotEmpty()) return
                 for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) {
-                    try { if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); mutedStreams.add(st); mutedAt = System.currentTimeMillis() } } catch (e: Exception) {}
+                    try { if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); mutedStreams.add(st); mutedAt = System.currentTimeMillis(); saveMuted() } } catch (e: Exception) {}
                 }
             } else {
                 for (st in mutedStreams) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
-                mutedStreams.clear()
+                mutedStreams.clear(); saveMuted()
             }
+        } catch (e: Exception) {}
+    }
+
+    // 1.4.263: nhớ các luồng đang tạm tắt tiếng; app bị tắt giữa lúc nghe thì lần mở sau bật tiếng lại (trước đây nhạc và lời dẫn đường có thể kẹt tắt tiếng)
+    private fun saveMuted() { try { S.app.getSharedPreferences("sklight", Context.MODE_PRIVATE).edit().putString("voiceMuted", mutedStreams.joinToString(",")).apply() } catch (e: Exception) {} }
+    fun unstick(c: Context) {
+        try {
+            val p = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
+            val v = (p.getString("voiceMuted", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
+            if (v.isEmpty()) return
+            val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            for (st in v) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
+            p.edit().remove("voiceMuted").apply()
         } catch (e: Exception) {}
     }
 
@@ -433,6 +446,8 @@ object Voice {
         // gọi theo số in trên ô chế độ (1–12 trùng tờ hướng dẫn của SK, từ 13 trở đi chỉ nút mic trên app hiểu)
         modeByNumber(t)?.let { return pick(it) }
         // tờ hướng dẫn của SK: "chế độ một" … "chế độ mười hai" và tên riêng của từng chế độ
+        // 1.4.263: hai ô nay tên Ma thuật 1 và Ma thuật 2; chỉ nói "ma thuật" thì vẫn là Ma thuật 1 (dòng GUIDE bên dưới)
+        if (has(t, "ma thuật 2") || has(t, "ma thuật hai")) Effects.byId(9)?.let { return pick(it) }
         for (g in GUIDE) if (g.first.any { has(t, "chế độ $it") || has(t, "chế độ số $it") }) Effects.byId(g.second)?.let { return pick(it) }
         for (g in GUIDE) if (g.third.any { has(t, it) } && (t.contains("chế độ") || t.contains("hiệu ứng"))) Effects.byId(g.second)?.let { return pick(it) }
         if (has(t, "nhịp điệu sôi động") || has(t, "sôi động")) Effects.byId(4)?.let { return pick(it) }
@@ -713,14 +728,14 @@ object Voice {
                     }
                     settle(my) {
                         if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) closeOrPause() else
-                        show(6, msg = when (code) {
+                        run { val m = when (code) {
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Không nghe thấy câu lệnh."
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Cần có mạng để nhận giọng nói."
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Bộ nhận giọng nói chưa có quyền micro. Vào Cài đặt máy, mục Ứng dụng, chọn Google, bật quyền Micro."
                             12, 13 -> "Bộ nhận giọng nói của máy chưa có tiếng Việt."
                             11 -> "Bộ nhận giọng nói của Google bị ngắt kết nối (mã 11). Bấm mic để thử lại."
                             else -> "Bộ nhận giọng nói báo lỗi (mã $code)."
-                        })
+                        }; show(6, msg = m); Notice.show(c, L.tr(m)) }      // 1.4.263: trên điện thoại lỗi này trước đây không hiện ở đâu
                     }
                 }
                 override fun onReadyForSpeech(p: Bundle?) { if (my == gen) phase.intValue = 1 }

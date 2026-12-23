@@ -37,8 +37,8 @@ object Effects {
             // Đã bỏ Disco (111, giống Cầu vồng mượt) và Thư giãn (114, giống Thở) theo yêu cầu chủ dự án 25/11; mã chạy trong Auto.kt vẫn giữ cho bối cảnh cũ đã lưu
             Effect(112, "Tết", Icons.Filled.Festival, cRed), Effect(113, "Giáng sinh", Icons.Filled.Park, cGreen))),
         EffectGroup("CHẾ ĐỘ HIỆU ỨNG", Icons.Filled.AutoAwesome, listOf(
-            Effect(7, "Ma thuật", Icons.Filled.AutoAwesome, cRed), Effect(8, "Huyền ảo", Icons.Filled.BlurCircular, cPink),
-            Effect(9, "Ma thuật", Icons.Filled.AutoAwesome, cCyan), Effect(11, "Cuộn màn hình", Icons.Outlined.ViewAgenda, cOrange),
+            Effect(7, "Ma thuật 1", Icons.Filled.AutoAwesome, cRed), Effect(8, "Huyền ảo", Icons.Filled.BlurCircular, cPink),
+            Effect(9, "Ma thuật 2", Icons.Filled.AutoAwesome, cCyan), Effect(11, "Cuộn màn hình", Icons.Outlined.ViewAgenda, cOrange),
             Effect(14, "Nhảy đa sắc", Icons.Filled.BlurCircular, cBlue),
             Effect(51, "Chiếu sáng năng động", Icons.Filled.Flare, cOrange,
                 listOf("Đêm trăng đỏ", "Hoàng hôn sa mạc", "Vườn sen", "Mặt trời mọc", "Đường tre", "Bình minh xuân", "Cực quang đa sắc"), 1),

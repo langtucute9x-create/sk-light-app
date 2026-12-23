@@ -12,8 +12,10 @@ android {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 352
-        versionName = "1.4.262"
+        versionCode = 353
+        versionName = "1.4.263"
+        // 1.4.263: mã băm SHA-256 của mật khẩu chế độ nghiên cứu, lấy từ khoá bí mật SK_DEV_HASH của máy dựng; không ghi mật khẩu trong kho
+        buildConfigField("String", "DEV_HASH", "\"" + (System.getenv("SK_DEV_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
 
     // Hai bản: "full" = bản tải ngoài (APK, đủ tính năng như trước); "play" = bản lên CH Play: bỏ Hỗ trợ tiếp cận, tự cập nhật,
@@ -71,4 +73,5 @@ dependencies {
     implementation("com.google.android.filament:filament-android:1.56.0")
     implementation("com.google.android.filament:gltfio-android:1.56.0")
     implementation("com.google.android.filament:filament-utils-android:1.56.0")
+    testImplementation("junit:junit:4.13.2")
 }

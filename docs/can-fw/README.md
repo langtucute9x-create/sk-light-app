@@ -21,6 +21,7 @@ Thẻ `can-fw` tách riêng khỏi `sk-light-latest`, vì GitHub Actions xoá r�
 | `id` | có | Tên ngắn, không dấu. App lưu tệp với tên `<id>.upg` |
 | `name` | có | Tên hiện cho người dùng, ví dụ `MG5 v5u2` |
 | `build` | có | Số bản dựng, **luôn tăng** (số lớn hơn = mới hơn). Firmware không đổi tên phiên bản, nên app so bằng số này |
+| `gen` | không | Số đời firmware SK tự báo qua Bluetooth (v5w = 1 … v6a = 5, v6b = 6). Từ app 1.4.263: hộp báo đời bằng hoặc lớn hơn thì app coi là đã có bản này, không mời nạp. Không ghi thì app đọc từ chữ cuối của `name` (`MG5 v6b` → 6). Bản dựng lại cùng tên đời muốn được mời thì phải lên đời mới |
 | `model` | có | Mã CAN hộp báo (trang Nâng cấp phần mềm, dòng "Mã CAN") |
 | `match` | không | `exact` (mặc định): khớp nguyên chuỗi. `prefix`: Mã CAN bắt đầu bằng `model` |
 | `sk` | không | `true`: chỉ báo cho hộp đang chạy firmware SK (trả lời 9C có dấu 0x4D). Firmware SK tự làm thì **luôn để true** để hộp nguyên bản không bị báo |
@@ -40,7 +41,8 @@ Mục thiếu trường bắt buộc, `url` không phải https, hoặc `sha256`
   (dù tải từ máy chủ hay tự chọn tệp) thì app ghi lại `build` của mục đó.
 - Hộp nạp ở nơi khác (máy tính, xưởng) thì app chưa biết bản, nên vẫn báo. Người dùng bấm **"Hộp đã có bản này"**
   để tắt thông báo, hoặc **"Bỏ qua bản này"**.
-- Sau này firmware báo được số bản dựng qua Bluetooth thì app sẽ đọc thẳng, không cần nhớ nữa.
+- Từ app 1.4.263: firmware SK từ v5w tự báo số đời qua Bluetooth, app so với `gen` của mục nên hộp nạp ở nơi khác
+  cũng không bị mời nạp lại bản đang chạy. Hộp đời cũ hơn (không báo số đời) thì vẫn theo cách nhớ ở trên.
 
 ## Các bước phát hành
 

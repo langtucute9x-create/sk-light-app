@@ -66,7 +66,7 @@ object X {
             b == 0xC8 -> pairMsg = "Đang ghép…"
             // ghép được là dừng quét luôn (hộp cũng thôi nháy trắng đỏ), chủ dự án yêu cầu 30/11/2026
             b in 0x49..0x4F -> { val n = b - 0x48; if (!pairOk.contains(n)) pairOk.add(n); pairMsg = "Đã ghép hộp phụ $n"; if (pairing) { pairing = false; S.ble.send(Protocol.query(0x0D)) } }
-            b == 0x08 -> { if (pairing) pairMsg = if (pairOk.isEmpty()) "Hộp báo đã xong nhưng chưa ghép được hộp phụ nào" else "Ghép xong"; pairing = false; S.ble.send(Protocol.query(0x0D)) }
+            b == 0x08 -> { if (pairing) pairMsg = Upg.pairEnd(pairOk.size, false); pairing = false; S.ble.send(Protocol.query(0x0D)) }
             b == 0x88 -> { pairMsg = "Ghép thất bại"; pairing = false }
         }
         ver.intValue++
@@ -146,28 +146,68 @@ object X {
     /** MAC hộp đang nối (chữ hoa), rỗng nếu chưa nối. */
     val mac get() = curMac
     private var restoreTries = 0
+    private var carSetAt = 0L
     private fun carPrefs() = S.app.getSharedPreferences("carkeep", Context.MODE_PRIVATE)
     /** Gọi khi nối xong hộp Pocket Link (không phải kết nối trần để nạp). Hỏi loại xe đang đặt để nhớ / đặt lại. */
     fun onConnect(mac: String) {
-        curMac = mac.uppercase(); restoreTries = 0
+        curMac = mac.uppercase(); restoreTries = 0; blkTries = 0
         loadCarList(curMac)
         h.postDelayed({ if (S.connected.value && !S.txt.value && !S.commonBox() && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 3000)
     }
     /** Hộp báo nạp CAN xong: lần nối sau đặt lại loại xe đã nhớ. */
     fun onIapDone() {
-        val mac = curMac; if (mac.isEmpty() || !carPrefs().contains("car_$mac")) return
-        carPrefs().edit().putBoolean("pend_$mac", true).remove("cl2_$mac").apply()
+        val mac = curMac; if (mac.isEmpty()) return
+        val p = carPrefs(); val e = p.edit()
+        if (p.contains("car_$mac")) e.putBoolean("pend_$mac", true).remove("cl2_$mac")
+        if (p.contains("blk_$mac")) e.putBoolean("pendBlk_$mac", true)
+        e.apply()
+    }
+    // ---- Giữ công tắc chức năng xe (khối 05) qua lần nạp CAN: nạp xong hộp báo khối 05 mặc định (hộp bàn 23/12/2026: 80 04 00 18 78 00 -> 09 0C 00 10 78 00).
+    private var blkTries = 0
+    private var blkAt = 0L
+    /** Bấm Bắt đầu nâng cấp: nhớ khối 05 đang đọc được. Lượt đặt lại trước chưa xong thì giữ bản nhớ cũ (hộp đang báo giá trị mặc định). */
+    fun onIapStart() {
+        val mac = curMac; if (mac.isEmpty() || S.commonBox()) return
+        val p = carPrefs(); if (p.getBoolean("pendBlk_$mac", false)) return
+        val b = S.blk
+        if (b == null) p.edit().remove("blk_$mac").apply() else p.edit().putString("blk_$mac", b.joinToString(",")).apply()
+    }
+    /** Câu báo nạp xong theo những gì app đã nhớ cho hộp đang nối. */
+    fun iapDoneNote(): String { val mac = curMac; val p = carPrefs(); return Upg.doneNote(mac.isNotEmpty() && p.contains("car_$mac"), mac.isNotEmpty() && p.contains("blk_$mac")) }
+    /** Hộp vừa báo khối 05: đang chờ đặt lại sau nạp thì ghi lại bản đã nhớ (tối đa 2 lần), xong thì báo người dùng. */
+    fun keepBlk() {
+        val mac = curMac; val cur = S.blk ?: return
+        if (mac.isEmpty() || Iap.busy || S.ble.rawNext || System.currentTimeMillis() - blkAt < 1000) return
+        val p = carPrefs(); if (!p.getBoolean("pendBlk_$mac", false)) return
+        val saved = p.getString("blk_$mac", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.toIntArray()
+        // bản nhớ còn bit chào khi mở khóa (đã bỏ) thì đổi sang chào khi mở cửa lái như S.boChaoMoKhoa, để hai bên không ghi đè nhau
+        if (saved != null && saved.size > 3 && unlockWelcome && saved[3] and 0x20 != 0) saved[3] = (saved[3] and 0x28.inv()) or 0x08
+        val r = Upg.blkRestore(saved, cur, blkTries, p.getBoolean("pend_$mac", false))
+        android.util.Log.i("SKBT", "DATLAI05 r=$r lan=$blkTries hop=${cur.joinToString(" ") { "%02X".format(it) }}")
+        when (r) {
+            1 -> { blkTries++; blkAt = System.currentTimeMillis(); S.ble.send(Protocol.block05(saved!!), 10, true)
+                h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x05)) }, 1200) }
+            3 -> {}
+            2 -> { p.edit().remove("pendBlk_$mac").remove("blk_$mac").apply()
+                Notice.show(S.app, L.tr("Chưa đặt lại được các công tắc chức năng xe sau khi nạp. Nổ máy rồi vào Chức năng xe để bật lại.")) }
+            else -> { p.edit().remove("pendBlk_$mac").remove("blk_$mac").apply()
+                if (blkTries > 0) Notice.show(S.app, L.tr("Đã đặt lại các công tắc chức năng xe như trước khi nạp CAN.")) }
+        }
     }
     private fun keepCar() {
         val mac = curMac; val cur = carCur; if (mac.isEmpty() || cur < 0 || Iap.busy) return
+        if (Upg.staleCarReply(System.currentTimeMillis(), carSetAt)) return
         val p = carPrefs()
         if (p.getBoolean("pend_$mac", false)) {
             val keep = p.getInt("car_$mac", -1)
             val name = p.getString("name_$mac", "") ?: ""
+            android.util.Log.i("SKBT", "DATLAIXE hop=%04X nho=%04X lan=%d".format(cur, keep, restoreTries))
+            // loại xe đặt lại xong (hoặc thôi) thì hỏi lại khối 05 để keepBlk đặt lại công tắc chức năng xe
+            if (keep < 0 || cur == keep || restoreTries >= 2) h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x05)) }, 1500)
             when {
                 keep < 0 -> p.edit().remove("pend_$mac").apply()
                 cur == keep -> { p.edit().remove("pend_$mac").apply(); if (restoreTries > 0) Notice.show(S.app, L.tr("Đã đặt lại loại xe sau khi nạp CAN") + if (name.isNotEmpty()) ": $name" else "") }
-                restoreTries < 2 -> { restoreTries++; setCar(keep shr 8, keep and 0xFF) }
+                restoreTries < 2 -> { restoreTries++; setCar(keep shr 8, keep and 0xFF); h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 1800) }
                 else -> { p.edit().remove("pend_$mac").apply(); Notice.show(S.app, L.tr("Chưa đặt lại được loại xe. Vào Cài đặt nhà máy > Chọn loại xe để chọn.")) }
             }
             return
@@ -175,7 +215,7 @@ object X {
         // hộp tự quên loại xe (về mặc định Volkswagen 01 01) khi không nạp CAN: đặt lại loại xe đã nhớ, không ghi đè bằng giá trị mặc định
         val keep0 = p.getInt("car_$mac", -1)
         if (keep0 >= 0 && keep0 != cur && cur == 0x0101) {
-            if (restoreTries < 2) { restoreTries++; setCar(keep0 shr 8, keep0 and 0xFF)
+            if (restoreTries < 2) { restoreTries++; setCar(keep0 shr 8, keep0 and 0xFF); h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 1800)
                 Notice.show(S.app, L.tr("Hộp quên loại xe, đã đặt lại") + ": " + (p.getString("name_$mac", "") ?: "")); return }
             return
         }
@@ -234,12 +274,11 @@ object X {
         if (key < 0) return "—"
         val sName = CarNames.tr(cars.firstOrNull { it.first == key shr 8 && it.second == 0 }?.third ?: "")
         val mName = if (key and 0xFF == 0) "" else CarNames.tr(cars.firstOrNull { it.first == key shr 8 && it.second == key and 0xFF }?.third ?: "")
-        val t = listOf(sName, mName).filter { it.isNotEmpty() }.joinToString(" · ")
-        return if (t.isEmpty()) "hãng ${key shr 8}, dòng ${key and 0xFF}" else t
+        return Upg.carLabel(key, sName, mName)
     }
     /** Đặt loại xe: 0F | hãng | dòng (mã lấy nguyên từ danh sách hộp gửi về). Sau đó hỏi lại hộp. */
     fun setCar(series: Int, model: Int) {
-        S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x0F, series, model))
+        S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x0F, series, model)); carSetAt = System.currentTimeMillis()
         if (curMac.isNotEmpty()) carPrefs().edit().putInt("car_$curMac", (series shl 8) or model).apply()   // chọn tay hoặc đặt lại: nhớ ngay
         carCur = -1; ver.intValue++
         h.postDelayed({ S.ble.send(Protocol.query(0x0F)) }, 700)
@@ -254,8 +293,9 @@ object X {
         S.pickBox.intValue = 0
         S.saveSettings()
         h.postDelayed({ pairRaw = -1; carCur = -1; S.refreshBlocks(); S.ble.send(Protocol.query(0x03)) }, 2000)
+        h.postDelayed({ resetState = Upg.resetTimeout(resetState) }, 15000)
     }
-    fun onReset() { if (resetState == 1) resetState = 2 }
+    fun onReset() { resetState = Upg.resetReply(resetState) }
 
     // ---- nhật ký khung hộp gửi về (40 khung gần nhất, kèm giờ): để dò hộp báo gì khi bấm nút đổi chế độ trên hộp ----
     val rxLog = mutableStateListOf<String>()
@@ -385,7 +425,7 @@ object X {
     val unlockWelcome get() = fwFeat and 1 != 0
     /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
     val fwGen get() = if (skSig) fwFeat shr 4 else 0
-    private val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
+    val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
         sup == null -> "Đang hỏi hộp…"
@@ -419,7 +459,7 @@ object X {
 
     /** Ghép nối tự động tất cả hộp phụ (60 giây). 03 | 0x48. */
     fun startPair() { pairOk.clear(); pairMsg = "Đang ghép…"; pairing = true; pairLeft = 60; S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x03, 0x48)) }
-    fun stopPair() { pairing = false }
+    fun stopPair() { pairing = false; pairMsg = Upg.PAIR_LEFT; ver.intValue++ }
     /** Xóa hộp phụ: 03 | 0xC0 (đúng như app gốc gửi khi không chọn ghép tự động). */
     fun clearBoxes() { S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x03, 0xC0)); pairRaw = -1; ver.intValue++; S.ble.send(Protocol.query(0x03)) }
 
@@ -519,6 +559,8 @@ fun UpgradePage() {
     var radarAsk by remember { mutableStateOf(false) }
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(Iap.busy) { view.keepScreenOn = Iap.busy; onDispose { view.keepScreenOn = false } }
+    // app chưa đọc được loại xe thì hỏi lại ngay khi mở trang, để nạp xong còn đặt lại được (thử máy thật 23/12/2026)
+    LaunchedEffect(S.connected.value) { if (S.connected.value && X.carCur < 0 && !S.commonBox() && !S.txt.value && !Iap.active()) S.ble.send(Protocol.query(0x0F)) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri: android.net.Uri? ->
         if (uri != null) {
             val name = try {
@@ -583,6 +625,9 @@ fun UpgradePage() {
             else Chip("Bắt đầu nâng cấp", S.connected.value && Iap.hasFile() && upg, Modifier.fillMaxWidth(), 48.dp, 14) {
                 if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn."))
                 else if (!Iap.hasFile() || !upg) Notice.show(ctx, L.tr("Hãy chọn tệp .upg trước."))
+                else if (S.speedKmh.floatValue >= 3f) Notice.show(ctx, L.tr("Xe đang chạy. Dừng xe rồi mới nạp."))
+                // 1.4.263: tệp hỏng, thân lẻ byte hoặc khác dòng hộp thì không cho nạp; chế độ nghiên cứu vẫn nạp được nhưng thấy cảnh báo trong hộp hỏi
+                else if (!S.dev.value && Iap.fileProblem() != null) { val p = Iap.fileProblem() ?: ""; Iap.status = "Không nạp tệp này: $p"; Notice.show(ctx, p) }
                 else if (S.blk == null || S.blkBit(0, 0x04)) radarAsk = true      // app SK Ambient Light bắt tắt công tắc radar trước khi nạp
                 else ask = true
             }
@@ -594,9 +639,9 @@ fun UpgradePage() {
             }
             if (Iap.status.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(Iap.status, 13, FontWeight.SemiBold) }
             Spacer(Modifier.height(6.dp))
-            Hint("Trong lúc nạp: giữ app mở, không tắt máy xe, không ngắt Bluetooth. Hộp nhận cả tệp không đúng dòng, nên phải tự kiểm tên tệp khớp chữ cái dòng trong Mã CAN của hộp (T, U…) trước khi nạp.", 11)
+            Hint("Trong lúc nạp: giữ app mở, không tắt máy xe, không ngắt Bluetooth. App kiểm tệp trước khi nạp (tệp hỏng, thân lẻ byte, khác dòng hộp thì không cho nạp); khi app chưa đọc được Mã CAN của hộp thì phải tự kiểm tên tệp khớp chữ cái dòng (T, U…).", 11)
             Spacer(Modifier.height(6.dp))
-            Hint("Theo hướng dẫn của app cũ: khi chạy tới 98–99% thì chờ vài giây rồi thoát ra, sau đó nối lại Bluetooth.", 11)
+            Hint("Nạp xong app tự ngắt rồi nối lại hộp sau khoảng 15 giây. Không cần thoát trang hay nối lại Bluetooth bằng tay.", 11)
         } else {
             Chip("Bắt đầu nâng cấp", false, Modifier.fillMaxWidth(), 48.dp, 14) { Notice.show(ctx, L.tr("Chưa làm được nâng cấp RF trong app này.")) }
             Spacer(Modifier.height(6.dp))
@@ -642,6 +687,7 @@ fun UpgradePage() {
             Column {
                 T("Tệp: ${Iap.fileName}", 13, FontWeight.Bold)
                 if (X.canModel.isNotEmpty()) T("Mã CAN của hộp: ${X.canModel}", 13)
+                Iap.fileProblem()?.let { Spacer(Modifier.height(8.dp)); T("CẢNH BÁO: $it", 13, FontWeight.Bold, Color(0xFFF44336)) }
                 Spacer(Modifier.height(8.dp))
                 T("Nạp sai tệp hoặc mất điện giữa chừng có thể làm hộp không chạy được. Chỉ nạp khi chắc tệp đúng loại hộp, xe đang cấp điện ổn định và điện thoại ở gần hộp.", 13, color = Grey)
             }
@@ -665,7 +711,7 @@ fun TestHubPage() {
     }
     Card {
         SetTitle(Icons.Filled.Info, "Đọc từ hộp")
-        Feature(Icons.Filled.Speed, "Trạng thái xe trực tiếp", "Tốc độ, số, cửa, dây an toàn. Cần firmware MG5 v4") { S.subPage.intValue = 23 }
+        Feature(Icons.Filled.Speed, "Trạng thái xe trực tiếp", "Tốc độ, số, cửa, dây an toàn. Cần firmware MG5 v5j trở lên") { S.subPage.intValue = 23 }
         Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "ACC, đèn xe, cảnh báo đang chạy") { S.subPage.intValue = 10 }
         if (!S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi ${GhiXe.count} dòng" else "Khóa, mở khóa, cửa, lệnh chào. Gửi file") { S.subPage.intValue = 26 }
         Feature(Icons.Filled.Receipt, "Nhật ký khung và ghi dài trên xe", if (X.recOn) "Đang ghi ${X.recCount} dòng" else "") { S.subPage.intValue = 21 }
@@ -778,7 +824,7 @@ fun PairPage() {
     LaunchedEffect(X.pairing) {
         // chỉ đếm giờ, không hỏi khối 03 mỗi giây (1.4.166: hỏi liên tục làm hộp không ghép được, app gốc chỉ chờ hộp tự báo)
         while (X.pairing && X.pairLeft > 0) { delay(1000); X.pairLeft-- }
-        if (X.pairing) { X.pairing = false; if (X.pairOk.isEmpty()) X.pairMsg = "Hết 60 giây, chưa ghép được hộp phụ nào"; S.ble.send(Protocol.query(0x0D)) }
+        if (X.pairing) { X.pairing = false; X.pairMsg = Upg.pairEnd(X.pairOk.size, true); S.ble.send(Protocol.query(0x0D)) }
     }
     BackRow(8, "Cài đặt nhà máy")
     Card {
@@ -796,7 +842,7 @@ fun PairPage() {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FillBtn(if (X.pairing) "Dừng" else "Bắt đầu ghép nối", Icons.Filled.BluetoothSearching, if (X.pairing) Color(0xFFF44336) else Pink, Modifier.weight(1f)) {
+            FillBtn(if (X.pairing) "Thôi chờ" else "Bắt đầu ghép nối", Icons.Filled.BluetoothSearching, if (X.pairing) Color(0xFFF44336) else Pink, Modifier.weight(1f)) {
                 if (X.pairing) X.stopPair() else X.startPair()
             }
             FillBtn("Xóa hộp phụ", Icons.Filled.Delete, Color(0xFFF44336), Modifier.weight(1f)) { confirm = true }
@@ -933,7 +979,7 @@ fun DeviceInfoRows() {
     if (!S.commonBox() && S.connected.value) Kv("Phần mềm hộp", X.fwText())
     if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") Kv("Phiên bản CAN (hộp báo)", Iap.appVer)
     if (Iap.iapVer.isNotEmpty()) Kv("Phiên bản bộ nạp", Iap.iapVer)
-    if (!S.commonBox()) Kv("Mẫu xe đang chọn", if (X.carCur >= 0 && X.cars.isNotEmpty()) X.carName(X.carCur) else "—")
+    if (!S.commonBox()) Kv("Mẫu xe đang chọn", X.carName(X.carCur))
 }
 
 @Composable
@@ -971,7 +1017,7 @@ fun FactoryPage() {
         Feature(Icons.Filled.Refresh, "Khôi phục cài đặt gốc", "") {
             if (!S.connected.value) Notice.show(ctx, L.tr("Chưa kết nối hộp đèn.")) else reset = 1
         }
-        if (X.resetState != 0) T(if (X.resetState == 2) "Hộp báo đã khôi phục xong." else "Đã gửi lệnh khôi phục, đang chờ hộp trả lời…", 12, FontWeight.SemiBold, SubTxt)
+        if (X.resetState != 0) T(when (X.resetState) { 2 -> "Hộp báo đã khôi phục xong."; 3 -> "Hộp chưa trả lời sau 15 giây. Kiểm tra kết nối rồi xem lại cài đặt của hộp."; else -> "Đã gửi lệnh khôi phục, đang chờ hộp trả lời…" }, 12, FontWeight.SemiBold, SubTxt)
     }
     if (reset == 1) AlertDialog(
         onDismissRequest = { reset = 0 },
@@ -1020,7 +1066,7 @@ fun CarFuncPage() {
         Triple(1, 0x02, "Cảnh báo điểm mù") to "Báo khi có xe trong điểm mù. Dùng màu, vùng và nhịp của xi nhan (xa nháy chậm, gần nháy nhanh) nên luôn bật kèm Cảnh báo xi nhan",
         Triple(0, 0x01, "Cảnh báo quá tốc độ") to "Báo khi vượt ngưỡng tốc độ",
         Triple(1, 0x01, "Cảnh báo áp suất lốp") to "Báo khi lốp thiếu hơi",
-        Triple(0, 0x02, "Hiệu ứng vòng tua") to "Đèn chạy theo vòng tua máy",
+        Triple(0, 0x02, "Hiệu ứng chế độ lái") to "Đèn chạy theo chế độ lái",
         Triple(1, 0x08, "Chế độ khí hậu") to "Đèn chạy theo điều hòa: giảm nhiệt độ màu xanh, tăng nhiệt độ màu đỏ",
         Triple(0, 0x10, "Đèn theo đèn xe") to "Đèn hộp sáng theo đèn pha/đèn vị trí",
         Triple(1, 0x20, "Ẩn đèn gốc của xe") to "Ẩn đèn gốc khi hộp đang chạy. Bật mục này thì các chức năng theo tín hiệu xe ở trên không chạy, nên để tắt"

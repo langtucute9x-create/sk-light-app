@@ -388,6 +388,8 @@ private fun GroupStripBody(modifier: Modifier, gi: Int, g: Group.MyGroup?, loose
                         }
                     }
                     T(L.tr("Hộp mất kết nối: kiểm tra hộp có điện không, hoặc đặt màn hình / điện thoại gần hơn. App tự nối lại khi hộp có sóng."), 12, color = Grey)
+                    // 1.4.263: nút đã có trong chú thích và bản dịch nhưng chưa từng được vẽ; gửi lại chế độ đang chọn cho cả nhóm
+                    OutlineBtn(L.tr("Khớp lại hiệu ứng"), Modifier.fillMaxWidth()) { Group.resync(); Notice.show(S.app, L.tr("Đã gửi lại hiệu ứng cho cả nhóm.")) }
                 }
             },
             confirmButton = { TextButton(onClick = { Group.resumeExtras(); info = null }) { T(L.tr("Nối lại ngay"), 14, FontWeight.Bold, Pink) } },

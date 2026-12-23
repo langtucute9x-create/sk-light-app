@@ -220,6 +220,8 @@ object S {
      */
     fun carSpeed(): Int = CarLive.speedNow() ?: gpsSpeed()
     /** 1.4.224: hộp CAN báo tốc độ (firmware MG5 v5j trở lên, đang nối, ACC bật) thì dùng tốc độ xe; không thì GPS như trên. */
+    /** 1.4.263: tốc độ cho đồng hồ khi hộp không báo: -1 nếu GPS đã mất quá 5 giây (đồng hồ hiện gạch thay vì 0). */
+    fun dialSpeed(): Int = CarLive.speedNow() ?: if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else -1
     fun gpsSpeed(): Int = if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else 0
     /** Nguồn tốc độ đang dùng, để hiện cho người dùng. */
     fun speedSrc(): String = if (CarLive.speedNow() != null) "xe" else "GPS"
@@ -252,6 +254,7 @@ object S {
         CarLive.start()                  // 1.4.224: đọc trạng thái xe ngầm khi hộp có firmware CAN báo được
         detectCar(app)
         sp = app.getSharedPreferences("sklight", Context.MODE_PRIVATE)
+        Voice.unstick(app)
         invert.value = sp.getBoolean("invert2", false)        // khóa mới từ 0.5.28, bỏ giá trị "invert" cũ (mặc định sai)
         warnOn.value = sp.getBoolean("warnOn", false)
         turnStyle.intValue = sp.getInt("turnStyle", 0).coerceIn(0, 1)
@@ -321,6 +324,7 @@ object S {
         (sp.getString("customs", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEach { customs.add(it) }
         (sp.getString("pins", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.distinct().take(MAX_PINS).forEach { pins.add(it) }
         (sp.getString("boxPos", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < boxPos.size) boxPos[i] = v }
+        boxPosMac = (sp.getString("boxPosMac", null) ?: savedMac).uppercase()      // bản cũ lưu chung: coi là của hộp nối gần nhất
         (sp.getString("col", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) col[i] = v and 0xFFFFFF }
         czone.intValue = sp.getInt("czone", 0).coerceIn(0, 2)
         Auto.z2.intValue = sp.getInt("autoZ2", 0).coerceIn(0, Auto.Z2_NAMES.size)
@@ -344,7 +348,7 @@ object S {
             .putInt("lang", L.cur.intValue).putInt("themeMode2", Theme.mode.intValue).putInt("themeAccent", Theme.accent.intValue)
             .putInt("themeFont2", Theme.font.intValue).putInt("themeScale", Theme.scale.intValue).putInt("themeStyle2", Theme.style.intValue).putInt("themeCorner", Theme.corner.intValue).putBoolean("themeFx2", Theme.fx.value)
             .putString("customs", customs.joinToString(",")).putString("pins", pins.joinToString(","))
-            .putString("boxPos", boxPos.joinToString(",")).putInt("autoZ2", Auto.z2.intValue).putString("seqs", Seqs.dump()).apply()
+            .putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", boxPosMac).also { if (boxPosMac.isNotEmpty()) it.putString("boxPos_$boxPosMac", boxPos.joinToString(",")) }.putInt("autoZ2", Auto.z2.intValue).putString("seqs", Seqs.dump()).apply()
     }
 
     fun addDev(d: Dev) {
@@ -406,13 +410,25 @@ object S {
 
     /** Số giá trị hộp trả về ở khối 06; ghi lại đúng chừng đó (app SK Ambient Light gửi 6: táp lô giữa, trước T, trước P, sau T, sau P, đồng hồ). */
     private var ledN = 6
+    // 1.4.263: khối 06 (số LED) và 08 (chào mừng) ghi cả khối. Chưa nhận được khối đó từ hộp trong lần nối này thì không ghi,
+    // nếu không số mặc định trong app (50 bóng, tốc độ 0) đè lên cài đặt thợ đã làm. Chế độ Demo không có hộp nên không chặn.
+    @Volatile var got06 = false
+    @Volatile var got08 = false
+    private fun blockRead(got: Boolean, q: Int): Boolean {
+        if (got || Demo.on.value || !connected.value) return true
+        ble.send(Protocol.query(q))
+        Notice.show(app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại."))
+        return false
+    }
     fun onLeds(v: IntArray) {
+        got06 = true
         ledN = v.size.coerceIn(6, 16)
         for (i in v.indices) if (i < 16) ledRaw[i] = v[i]
         for (s in 0 until 6) leds[s] = ledRaw[ledIdx[s]]
     }
 
     fun on08(data1: Int, mid: Int, data3: Int) {
+        got08 = true
         for (s in 0 until 6) wDir[s] = (data1 shr dirBit[s]) and 1 == 1
         wSpeed.intValue = (mid shr 3) and 3
         wStart.intValue = mid and 7
@@ -617,14 +633,27 @@ object S {
     }
     private val reread08 = Runnable { if (connected.value) ble.send(Protocol.query(0x08)) }
 
-    fun setWSpeed(v: Int) { wSpeed.intValue = v; send08() }
-    fun setWStart(code: Int) { wStart.intValue = code; send08() }
-    fun setWDir(seg: Int, right: Boolean) { wDir[seg] = right; send08() }
+    fun setWSpeed(v: Int) { if (!blockRead(got08, 0x08)) return; wSpeed.intValue = v; send08() }
+    fun setWStart(code: Int) { if (!blockRead(got08, 0x08)) return; wStart.intValue = code; send08() }
+    fun setWDir(seg: Int, right: Boolean) { if (!blockRead(got08, 0x08)) return; wDir[seg] = right; send08() }
 
     fun setLed(seg: Int, v: Int) {
+        if (!blockRead(got06, 0x06)) return
         val n = v.coerceIn(1, 200)
         leds[seg] = n; ledRaw[ledIdx[seg]] = n
         ble.send(Protocol.leds(ledRaw.copyOf(ledN)), 20, true)      // 1.4.174: trước đây luôn gửi 16 giá trị
+    }
+
+    /** 1.4.263: hộp mà sơ đồ ghép cửa [boxPos] đang thuộc về (chữ hoa). Nối hộp khác thì đổi sang sơ đồ của hộp đó, xem Upg.doorMap. */
+    private var boxPosMac = ""
+    fun loadBoxPos(mac: String) {
+        val m = mac.uppercase()
+        val v = Upg.doorMap(sp.getString("boxPos_$m", null), boxPos.joinToString(","), m == boxPosMac)
+        if (m == boxPosMac && sp.contains("boxPos_$m")) return
+        val p = v.split(",").mapNotNull { it.toIntOrNull() }
+        for (i in boxPos.indices) boxPos[i] = p.getOrElse(i) { -1 }
+        pickBox.intValue = 0; boxPosMac = m
+        sp.edit().putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", m).putString("boxPos_$m", boxPos.joinToString(",")).apply()
     }
 
     /** Chạm hộp phụ: hộp đó nháy để biết đang gắn ở cửa nào. */
@@ -680,11 +709,11 @@ object S {
      * lần kết nối sau vẫn trả lại được. [p] = null: đã trả xong.
      */
     fun saveSnaps(text: String) { try { sp.edit().putString("snaps", text).apply() } catch (e: Exception) {} }
-    fun holdP07(p: IntArray?) { try { sp.edit().putString("p07Hold", p?.joinToString(",") ?: "").apply() } catch (e: Exception) {} }
+    // 1.4.263: nhớ kèm địa chỉ hộp, để không trả nhầm sang hộp khác
+    fun holdP07(p: IntArray?) { try { sp.edit().putString("p07Hold", p?.let { savedMac + "|" + it.joinToString(",") } ?: "").apply() } catch (e: Exception) {} }
     /** Gọi sau khi kết nối: còn giá trị gốc chưa trả thì trả lại cho hộp. */
     fun restoreP07() {
-        val v = (sp.getString("p07Hold", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
-        if (v.size != 3) return
+        val v = p07Held(sp.getString("p07Hold", "") ?: "", savedMac) ?: return      // 1.4.263: nối hộp khác thì không ghi, giữ lại chờ đúng hộp
         ble.send(Protocol.block07(v[0], v[1], v[2]), 23)
         holdP07(null)
     }
@@ -699,4 +728,12 @@ object S {
     }
 
     fun refreshBlocks() { for (q in intArrayOf(0x00, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0D)) ble.send(Protocol.query(q)) }
+}
+
+/** Giá trị khối 07 đang giữ hộ, nếu thuộc về hộp [mac]. Tách riêng để kiểm thử được (P07Test). */
+internal fun p07Held(stored: String, mac: String): IntArray? {
+    val i = stored.indexOf('|')
+    if (i >= 0 && !stored.substring(0, i).equals(mac, ignoreCase = true)) return null
+    val v = stored.substring(i + 1).split(",").mapNotNull { it.trim().toIntOrNull() }
+    return if (v.size == 3) v.toIntArray() else null
 }

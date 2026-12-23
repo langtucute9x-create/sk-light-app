@@ -100,6 +100,11 @@ fun WarrantyCard() {
             }
             // mã kích hoạt đang dùng: mặc định ẩn, bấm nút mới hiện
             Spacer(Modifier.height(10.dp))
+            // 1.4.263: máy đang dùng mã đại lý thì không cho hiện mã (khách đọc lại được), và có lối vào trang gỡ mã
+            if (Act.master.value.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { T("Đang dùng mã đại lý", 13, FontWeight.Bold); T(Act.master.value, 12, color = Grey) }
+                OutlineBtn("Quản lý", Modifier.width(96.dp)) { S.subPage.intValue = 13 }
+            } else {
             var showCode by remember { mutableStateOf(false) }
             val cd = Act.code.value
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -109,6 +114,7 @@ fun WarrantyCard() {
                     else androidx.compose.foundation.text.selection.SelectionContainer { T(if (showCode) cd else "•".repeat(cd.length.coerceIn(6, 16)), 15, FontWeight.ExtraBold, if (showCode) AccentText else SubTxt) }
                 }
                 if (cd.isNotEmpty()) OutlineBtn(if (showCode) "Ẩn mã" else "Hiện mã", Modifier.width(96.dp)) { showCode = !showCode }
+            }
             }
             if (Act.needCust.value) {
                 Spacer(Modifier.height(12.dp))
@@ -427,6 +433,8 @@ fun ActivationPage(locked: Boolean) {
                 if (S.connected.value && ck == 2) {
                     Spacer(Modifier.height(14.dp))
                     FillBtn("Thử lại", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { Act.recheck() }
+                    Spacer(Modifier.height(8.dp))
+                    FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }      // 1.4.263: máy có mạng mà máy chủ lỗi thì có lối hỏi SK
                 }
             }
         }

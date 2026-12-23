@@ -50,14 +50,14 @@ private val COLS = listOf("Đỏ" to 0xFF0000, "Xanh lá" to 0x00FF00, "Xanh dư
 
 private fun softChecks(ctx: Context): List<Chk> {
     val bt = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.isEnabled == true
-    val unpaired = S.boxPos.count { it == -1 }
+    val nb = S.nBox(); val unpaired = S.boxPos.take(nb).count { it == -1 }      // 1.4.263: chỉ đếm số hộp phụ xe có, không đếm đủ 6 ô
     val perms = Setup.notifOn(ctx) && Setup.accOn(ctx)
     return listOf(
         Chk("Bluetooth", if (bt) "Đã bật" else "Đang tắt: bật Bluetooth của máy", !bt),
         Chk("Kết nối hộp tổng", if (S.connected.value) "Đã nối" else "Chưa nối hộp đèn", !S.connected.value, "Chọn hộp") { S.pickNow.value = true },
         Chk("Kích hoạt", if (Act.ok.value) "Đã kích hoạt" else "Chưa kích hoạt: nhập mã trên tem hộp", !Act.ok.value),
         Chk("Hộp trả lời lệnh", if (S.blk != null) "Đọc được cài đặt hộp" else "Chưa đọc được cài đặt hộp: nối lại rồi kiểm tra lại", S.blk == null),
-        Chk("Hộp phụ đã gán cửa", if (unpaired == 0) "Cả 4 hộp phụ đã gán" else "$unpaired hộp phụ chưa gán cửa (bỏ qua nếu xe không dùng đủ 4 hộp)", unpaired > 0, "Ghép lại") { S.subPage.intValue = 5 },
+        Chk("Hộp phụ đã gán cửa", if (unpaired == 0) "Cả $nb hộp phụ đã gán" else "$unpaired hộp phụ chưa gán cửa (bỏ qua nếu xe không dùng đủ $nb hộp)", unpaired > 0, "Ghép lại") { S.subPage.intValue = 5 },
         Chk("Quyền dẫn đường", if (perms) "Đọc thông báo, Hỗ trợ tiếp cận: đã bật" else "Chưa bật đủ quyền: báo rẽ sẽ không chạy", !perms)
     )
 }
@@ -216,7 +216,7 @@ fun FaultCheckPage() {
                     T("$where: ${a.title}", 15, FontWeight.Bold)
                     T("Nguyên nhân thường gặp: ${a.cause}", 13, color = SubTxt)
                     Spacer(Modifier.height(4.dp))
-                    T(if (sw) "Vào Cài đặt › Lắp đặt › Ghép nối hộp phụ để ghép lại, rồi kiểm tra lại." else "Cần thợ kiểm tra dây và mắt LED tại gara.", 13)
+                    T(if (sw) "Vào Cài đặt › Cài đặt nhà máy › Ghép nối hộp phụ để ghép lại, rồi kiểm tra lại." else "Cần thợ kiểm tra dây và mắt LED tại gara.", 13)
                 }
             }
             if (hasHw) Card {
@@ -317,10 +317,11 @@ private object Shot {
     /** Ảnh nhỏ cho ô xem trước (xoay đúng chiều). */
     fun thumb(c: Context, u: android.net.Uri): Bitmap? = try {
         if (android.os.Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(u, android.util.Size(320, 320), null)
+        else if (android.os.Build.VERSION.SDK_INT < 28) c.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }) }      // 1.4.263: Android 8 chưa có ImageDecoder
         else android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, info, _ ->
             val s = maxOf(1, maxOf(info.size.width, info.size.height) / 320); d.setTargetSize(info.size.width / s, info.size.height / s)
         }
-    } catch (_: Exception) { null }
+    } catch (_: Throwable) { null }
 }
 
 /** Vẽ nội dung báo cáo thành ảnh nền trắng chữ đen, rộng 1080 px, cao theo số dòng (tối đa 6000 px). */

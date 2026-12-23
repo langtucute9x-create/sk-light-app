@@ -190,12 +190,14 @@ fun IdleSettingsCard(withPreview: Boolean = true) {
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            try {
-                ctx.contentResolver.openInputStream(uri)?.use { inp -> photoFile(ctx).outputStream().use { inp.copyTo(it) } }
-                S.idlePhotoVer.intValue++
-                S.idleBg.intValue = 6; S.saveSettings()
-                Notice.show(ctx, L.tr("Đã đặt ảnh làm màn hình chờ."))
-            } catch (e: Exception) { Notice.show(ctx, L.tr("Không đọc được ảnh này.")) }
+            // 1.4.263: chép ảnh ở luồng riêng, ảnh lớn hoặc ảnh trên đám mây không làm đứng màn hình
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            Thread {
+                try {
+                    ctx.contentResolver.openInputStream(uri)?.use { inp -> photoFile(ctx).outputStream().use { inp.copyTo(it) } }
+                    main.post { S.idlePhotoVer.intValue++; S.idleBg.intValue = 6; S.saveSettings(); Notice.show(ctx, L.tr("Đã đặt ảnh làm màn hình chờ.")) }
+                } catch (e: Exception) { main.post { Notice.show(ctx, L.tr("Không đọc được ảnh này.")) } }
+            }.start()
         }
     }
     Card {
