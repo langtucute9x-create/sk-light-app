@@ -1,0 +1,46 @@
+package vn.sklight.app
+
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Ba lỗi thấy khi thử máy thật với hộp bàn 23/12/2026: lời mời nạp thừa, tải xong bị đẩy về màn Kích hoạt, nạp xong mất công tắc chức năng xe. */
+class SauNapTest {
+    private val names = mapOf(1 to "v5w", 4 to "v5z", 5 to "v6a", 6 to "v6b")
+
+    // ---- hộp đã có bản này chưa
+    @Test fun `hop bao doi 6 thi khong moi nap v6b du dien thoai chua tung nap hop do`() = assertTrue(Upg.boxHas(0, 6020, 6, 6))
+    @Test fun `hop bao doi 5 thi van moi nap v6b`() = assertFalse(Upg.boxHas(0, 6020, 5, 6))
+    @Test fun `hop doi cu khong bao so doi thi van moi`() = assertFalse(Upg.boxHas(0, 6020, 0, 6))
+    @Test fun `muc khong ro doi thi chi so theo ban dung da nho`() { assertFalse(Upg.boxHas(0, 6020, 6, 0)); assertTrue(Upg.boxHas(6020, 6020, 0, 0)) }
+    @Test fun `hop bao doi moi hon muc tren may chu thi khong moi ha cap`() = assertTrue(Upg.boxHas(0, 6020, 7, 6))
+
+    @Test fun `doc doi tu ten ban`() { assertEquals(6, Upg.genOf("MG5 v6b", names)); assertEquals(5, Upg.genOf("mg5 V6A", names)) }
+    @Test fun `ten khong co doi thi la 0`() { assertEquals(0, Upg.genOf("Honda 2024", names)); assertEquals(0, Upg.genOf("", names)) }
+
+    // ---- mở trang nạp
+    @Test fun `chua kich hoat thi khong mo duoc trang nap`() = assertFalse(Upg.canOpenFlash(connected = true, activated = false, dev = false))
+    @Test fun `da kich hoat va dang noi thi mo duoc`() = assertTrue(Upg.canOpenFlash(true, true, false))
+    @Test fun `che do nghien cuu thi mo duoc du chua kich hoat`() = assertTrue(Upg.canOpenFlash(true, false, true))
+    @Test fun `chua noi hop thi khong mo duoc`() = assertFalse(Upg.canOpenFlash(false, true, false))
+
+    // ---- đặt lại công tắc chức năng xe (khối 05) sau nạp: 0 = không làm gì, 1 = ghi lại, 2 = thôi và báo người dùng
+    private val truoc = intArrayOf(0x80, 0x04, 0x00, 0x18, 0x78, 0x00)
+    private val macDinh = intArrayOf(0x09, 0x0C, 0x00, 0x10, 0x78, 0x00)
+    @Test fun `hop ve mac dinh thi ghi lai gia tri truoc khi nap`() = assertEquals(1, Upg.blkRestore(truoc, macDinh, 0))
+    @Test fun `hop da dung gia tri thi khong ghi`() = assertEquals(0, Upg.blkRestore(truoc, truoc.copyOf(), 1))
+    @Test fun `ghi hai lan chua duoc thi thoi`() = assertEquals(2, Upg.blkRestore(truoc, macDinh, 2))
+    @Test fun `khong co ban nho thi khong ghi`() = assertEquals(0, Upg.blkRestore(null, macDinh, 0))
+    @Test fun `khoi khac do dai thi khong ghi`() = assertEquals(0, Upg.blkRestore(truoc, IntArray(8), 0))
+
+    @Test fun `loai xe chua dat lai xong thi cho, chua ghi cong tac`() = assertEquals(3, Upg.blkRestore(truoc, macDinh, 0, carPending = true))
+
+    // ---- hộp trả lời một câu hỏi loại xe tới 4 lần liền nhau (đo 23/12/2026): trả lời tới ngay sau lệnh đặt xe là của câu hỏi cũ, không tính là một lần thử
+    @Test fun `tra loi toi ngay sau lenh dat xe thi bo qua`() = assertTrue(Upg.staleCarReply(now = 10_200, setAt = 10_000))
+    @Test fun `tra loi sau 1,5 giay thi tinh`() = assertFalse(Upg.staleCarReply(now = 11_600, setAt = 10_000))
+    @Test fun `chua gui lenh dat xe thi tinh`() = assertFalse(Upg.staleCarReply(now = 500, setAt = 0))
+
+    // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
+    @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
+    @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))
+    @Test fun `chua nho cong tac thi dan bat lai`() = assertTrue(Upg.doneNote(car = true, blk = false).contains("bật lại"))
+}

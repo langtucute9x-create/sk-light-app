@@ -884,6 +884,7 @@ class BleLed(private val ctx: Context) {
                     else { c.writeType = t; c.value = it.data; g.writeCharacteristic(c) }
                 }
             } catch (_: Exception) {}
+            if (S.dev.value && !Iap.busy && it.data.size in 4..24 && (it.data[3].toInt() and 0xFF) != 0x9C) android.util.Log.i("SKBT", "TX " + it.data.joinToString(" ") { b -> "%02X".format(b) } + (if (sent) "" else " BAN"))
             // 1.4.251: máy báo bận (đang bận ghi / bật thông báo) thì trước đây gói bị mất luôn, nên lệnh hỏi cài đặt lúc mới kết nối có thể không bao giờ tới hộp. Giữ lại thử lại sau 120 ms, tối đa 8 lần cho mỗi gói.
             if (!sent && it.tries < 8) { it.tries++; retryItem = it; main.postDelayed(this, 120); return }
             main.postDelayed(this, if (txt) 80 else 40)
@@ -895,6 +896,7 @@ class BleLed(private val ctx: Context) {
     private fun rx(raw: ByteArray) {
         if (!Iap.busy && Iap.sniffing()) { val c = raw.copyOf(); main.post { Iap.rawRx(c) } }      // nhật ký nâng cấp (không ghi khi đang nạp): mọi byte hộp gửi về, không lọc
         if (X.recOn) { val c = raw.copyOf(); main.post { X.rec(c) } }
+        if (S.dev.value && !Iap.busy && raw.size <= 24 && !(raw.size > 1 && (raw[1].toInt() and 0xFF) == 0x9C)) android.util.Log.i("SKBT", "RX " + raw.joinToString(" ") { b -> "%02X".format(b) })
         // 1 byte: FF = hộp đã nhận, F0 sai tổng kiểm, F3 không hỗ trợ, FC đang bận. FF có thể dính ngay trước khung dữ liệu.
         if (raw.size == 1) { val b = raw[0].toInt() and 0xFF; main.post { X.onNack(b) }; return }
         val all = if (raw.size > 4 && (raw[0].toInt() and 0xFF) == 0xFF && (raw[1].toInt() and 0xFF) == 0x2E) raw.copyOfRange(1, raw.size) else raw
@@ -959,7 +961,7 @@ class BleLed(private val ctx: Context) {
         val v = IntArray(d.size) { d[it].toInt() and 0xFF }
         main.post {
             when {
-                sub == 0x05 && len >= 7 && v.size >= 10 -> { S.blk = IntArray(if (len >= 9 && v.size >= 12) 8 else 6) { v[4 + it] }; S.blkVer.intValue++; S.boChaoMoKhoa() }
+                sub == 0x05 && len >= 7 && v.size >= 10 -> { S.blk = IntArray(if (len >= 9 && v.size >= 12) 8 else 6) { v[4 + it] }; S.blkVer.intValue++; S.boChaoMoKhoa(); X.keepBlk() }
                 sub == 0x08 && len >= 4 && v.size >= 7 -> S.on08(v[4], v[5], v[6])
                 sub == 0x0A && len >= 2 && v.size >= 5 -> { S.clim = intArrayOf(v[4] and 7, if (len >= 3 && v.size >= 6) v[5] else 0x3F, if (len >= 4 && v.size >= 7) v[6] else 0); S.blkVer.intValue++ }      // app gốc nhận cả khi hộp chỉ trả 1–2 byte
                 sub == 0x06 && len >= 7 && v.size >= 10 -> S.onLeds(IntArray(minOf(16, len - 1, v.size - 4)) { v[4 + it] })
@@ -967,7 +969,7 @@ class BleLed(private val ctx: Context) {
                 sub == 0x07 && len >= 4 && v.size >= 7 -> { S.p07 = intArrayOf(v[4], v[5], v[6]); X.on07() }
                 sub == 0x03 && len >= 2 && v.size >= 5 -> X.onPair(v[4])
                 sub == 0x09 && len >= 9 && v.size >= 13 -> X.on09(IntArray(8) { v[4 + it] })
-                sub == 0x0F && len >= 3 && v.size >= 6 -> X.onCarCur(v[4], v[5])
+                sub == 0x0F && len >= 3 && v.size >= 6 -> { android.util.Log.i("SKBT", "XE %02X %02X".format(v[4], v[5])); X.onCarCur(v[4], v[5]) }
                 sub == 0x02 && len >= 5 && v.size >= 8 -> S.onEffect(v[4], v[5], v[6], v[7])
                 sub == 0x01 && len >= 8 && v.size >= 11 -> S.onColor(v[4], (v[5] shl 16) or (v[6] shl 8) or v[7], (v[8] shl 16) or (v[9] shl 8) or v[10])
                 sub == 0x00 && len >= 4 && v.size >= 7 -> S.onBright(v[4], v[5], v[6])

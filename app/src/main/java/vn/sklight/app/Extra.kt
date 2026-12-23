@@ -146,28 +146,68 @@ object X {
     /** MAC hộp đang nối (chữ hoa), rỗng nếu chưa nối. */
     val mac get() = curMac
     private var restoreTries = 0
+    private var carSetAt = 0L
     private fun carPrefs() = S.app.getSharedPreferences("carkeep", Context.MODE_PRIVATE)
     /** Gọi khi nối xong hộp Pocket Link (không phải kết nối trần để nạp). Hỏi loại xe đang đặt để nhớ / đặt lại. */
     fun onConnect(mac: String) {
-        curMac = mac.uppercase(); restoreTries = 0
+        curMac = mac.uppercase(); restoreTries = 0; blkTries = 0
         loadCarList(curMac)
         h.postDelayed({ if (S.connected.value && !S.txt.value && !S.commonBox() && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 3000)
     }
     /** Hộp báo nạp CAN xong: lần nối sau đặt lại loại xe đã nhớ. */
     fun onIapDone() {
-        val mac = curMac; if (mac.isEmpty() || !carPrefs().contains("car_$mac")) return
-        carPrefs().edit().putBoolean("pend_$mac", true).remove("cl2_$mac").apply()
+        val mac = curMac; if (mac.isEmpty()) return
+        val p = carPrefs(); val e = p.edit()
+        if (p.contains("car_$mac")) e.putBoolean("pend_$mac", true).remove("cl2_$mac")
+        if (p.contains("blk_$mac")) e.putBoolean("pendBlk_$mac", true)
+        e.apply()
+    }
+    // ---- Giữ công tắc chức năng xe (khối 05) qua lần nạp CAN: nạp xong hộp báo khối 05 mặc định (hộp bàn 23/12/2026: 80 04 00 18 78 00 -> 09 0C 00 10 78 00).
+    private var blkTries = 0
+    private var blkAt = 0L
+    /** Bấm Bắt đầu nâng cấp: nhớ khối 05 đang đọc được. Lượt đặt lại trước chưa xong thì giữ bản nhớ cũ (hộp đang báo giá trị mặc định). */
+    fun onIapStart() {
+        val mac = curMac; if (mac.isEmpty() || S.commonBox()) return
+        val p = carPrefs(); if (p.getBoolean("pendBlk_$mac", false)) return
+        val b = S.blk
+        if (b == null) p.edit().remove("blk_$mac").apply() else p.edit().putString("blk_$mac", b.joinToString(",")).apply()
+    }
+    /** Câu báo nạp xong theo những gì app đã nhớ cho hộp đang nối. */
+    fun iapDoneNote(): String { val mac = curMac; val p = carPrefs(); return Upg.doneNote(mac.isNotEmpty() && p.contains("car_$mac"), mac.isNotEmpty() && p.contains("blk_$mac")) }
+    /** Hộp vừa báo khối 05: đang chờ đặt lại sau nạp thì ghi lại bản đã nhớ (tối đa 2 lần), xong thì báo người dùng. */
+    fun keepBlk() {
+        val mac = curMac; val cur = S.blk ?: return
+        if (mac.isEmpty() || Iap.busy || S.ble.rawNext || System.currentTimeMillis() - blkAt < 1000) return
+        val p = carPrefs(); if (!p.getBoolean("pendBlk_$mac", false)) return
+        val saved = p.getString("blk_$mac", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.toIntArray()
+        // bản nhớ còn bit chào khi mở khóa (đã bỏ) thì đổi sang chào khi mở cửa lái như S.boChaoMoKhoa, để hai bên không ghi đè nhau
+        if (saved != null && saved.size > 3 && unlockWelcome && saved[3] and 0x20 != 0) saved[3] = (saved[3] and 0x28.inv()) or 0x08
+        val r = Upg.blkRestore(saved, cur, blkTries, p.getBoolean("pend_$mac", false))
+        android.util.Log.i("SKBT", "DATLAI05 r=$r lan=$blkTries hop=${cur.joinToString(" ") { "%02X".format(it) }}")
+        when (r) {
+            1 -> { blkTries++; blkAt = System.currentTimeMillis(); S.ble.send(Protocol.block05(saved!!), 10, true)
+                h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x05)) }, 1200) }
+            3 -> {}
+            2 -> { p.edit().remove("pendBlk_$mac").remove("blk_$mac").apply()
+                Notice.show(S.app, L.tr("Chưa đặt lại được các công tắc chức năng xe sau khi nạp. Nổ máy rồi vào Chức năng xe để bật lại.")) }
+            else -> { p.edit().remove("pendBlk_$mac").remove("blk_$mac").apply()
+                if (blkTries > 0) Notice.show(S.app, L.tr("Đã đặt lại các công tắc chức năng xe như trước khi nạp CAN.")) }
+        }
     }
     private fun keepCar() {
         val mac = curMac; val cur = carCur; if (mac.isEmpty() || cur < 0 || Iap.busy) return
+        if (Upg.staleCarReply(System.currentTimeMillis(), carSetAt)) return
         val p = carPrefs()
         if (p.getBoolean("pend_$mac", false)) {
             val keep = p.getInt("car_$mac", -1)
             val name = p.getString("name_$mac", "") ?: ""
+            android.util.Log.i("SKBT", "DATLAIXE hop=%04X nho=%04X lan=%d".format(cur, keep, restoreTries))
+            // loại xe đặt lại xong (hoặc thôi) thì hỏi lại khối 05 để keepBlk đặt lại công tắc chức năng xe
+            if (keep < 0 || cur == keep || restoreTries >= 2) h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x05)) }, 1500)
             when {
                 keep < 0 -> p.edit().remove("pend_$mac").apply()
                 cur == keep -> { p.edit().remove("pend_$mac").apply(); if (restoreTries > 0) Notice.show(S.app, L.tr("Đã đặt lại loại xe sau khi nạp CAN") + if (name.isNotEmpty()) ": $name" else "") }
-                restoreTries < 2 -> { restoreTries++; setCar(keep shr 8, keep and 0xFF) }
+                restoreTries < 2 -> { restoreTries++; setCar(keep shr 8, keep and 0xFF); h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 1800) }
                 else -> { p.edit().remove("pend_$mac").apply(); Notice.show(S.app, L.tr("Chưa đặt lại được loại xe. Vào Cài đặt nhà máy > Chọn loại xe để chọn.")) }
             }
             return
@@ -175,7 +215,7 @@ object X {
         // hộp tự quên loại xe (về mặc định Volkswagen 01 01) khi không nạp CAN: đặt lại loại xe đã nhớ, không ghi đè bằng giá trị mặc định
         val keep0 = p.getInt("car_$mac", -1)
         if (keep0 >= 0 && keep0 != cur && cur == 0x0101) {
-            if (restoreTries < 2) { restoreTries++; setCar(keep0 shr 8, keep0 and 0xFF)
+            if (restoreTries < 2) { restoreTries++; setCar(keep0 shr 8, keep0 and 0xFF); h.postDelayed({ if (S.connected.value && !Iap.busy) S.ble.send(Protocol.query(0x0F)) }, 1800)
                 Notice.show(S.app, L.tr("Hộp quên loại xe, đã đặt lại") + ": " + (p.getString("name_$mac", "") ?: "")); return }
             return
         }
@@ -239,7 +279,7 @@ object X {
     }
     /** Đặt loại xe: 0F | hãng | dòng (mã lấy nguyên từ danh sách hộp gửi về). Sau đó hỏi lại hộp. */
     fun setCar(series: Int, model: Int) {
-        S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x0F, series, model))
+        S.ble.send(Protocol.frame(Protocol.T_WRITE, 0x0F, series, model)); carSetAt = System.currentTimeMillis()
         if (curMac.isNotEmpty()) carPrefs().edit().putInt("car_$curMac", (series shl 8) or model).apply()   // chọn tay hoặc đặt lại: nhớ ngay
         carCur = -1; ver.intValue++
         h.postDelayed({ S.ble.send(Protocol.query(0x0F)) }, 700)
@@ -385,7 +425,7 @@ object X {
     val unlockWelcome get() = fwFeat and 1 != 0
     /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
     val fwGen get() = if (skSig) fwFeat shr 4 else 0
-    private val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
+    val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b")
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
         sup == null -> "Đang hỏi hộp…"
@@ -519,6 +559,8 @@ fun UpgradePage() {
     var radarAsk by remember { mutableStateOf(false) }
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(Iap.busy) { view.keepScreenOn = Iap.busy; onDispose { view.keepScreenOn = false } }
+    // app chưa đọc được loại xe thì hỏi lại ngay khi mở trang, để nạp xong còn đặt lại được (thử máy thật 23/12/2026)
+    LaunchedEffect(S.connected.value) { if (S.connected.value && X.carCur < 0 && !S.commonBox() && !S.txt.value && !Iap.active()) S.ble.send(Protocol.query(0x0F)) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri: android.net.Uri? ->
         if (uri != null) {
             val name = try {

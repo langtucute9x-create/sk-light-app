@@ -42,7 +42,7 @@ object FwUpdate {
     private val main = Handler(Looper.getMainLooper())
 
     class Fw(val id: String, val name: String, val build: Int, val model: String, val prefix: Boolean, val sk: Boolean,
-             val notes: String, val url: String, val sha: String, val size: Long, val minApp: Int)
+             val notes: String, val url: String, val sha: String, val size: Long, val minApp: Int, val gen: Int = 0)
 
     @Volatile private var list: List<Fw> = emptyList()
     val offer = mutableStateOf<Fw?>(null)
@@ -63,7 +63,8 @@ object FwUpdate {
         return (0 until a.length()).mapNotNull { k ->
             val o = a.optJSONObject(k) ?: return@mapNotNull null
             val f = Fw(o.optString("id"), o.optString("name"), o.optInt("build"), o.optString("model").trim(), o.optString("match", "exact") == "prefix",
-                o.optBoolean("sk", false), o.optString("notes"), o.optString("url"), o.optString("sha256").lowercase(), o.optLong("size"), o.optInt("minApp", 0))
+                o.optBoolean("sk", false), o.optString("notes"), o.optString("url"), o.optString("sha256").lowercase(), o.optLong("size"), o.optInt("minApp", 0),
+                o.optInt("gen", 0).let { g -> if (g > 0 || !o.optBoolean("sk", false)) g else Upg.genOf(o.optString("name"), X.GEN_NAME) })
             // mục thiếu thông tin bắt buộc thì bỏ, không đoán
             if (f.id.isEmpty() || f.build <= 0 || f.model.isEmpty() || !f.url.startsWith("https://") || f.sha.length != 64) null else f
         }
@@ -125,7 +126,7 @@ object FwUpdate {
         val mac = X.mac
         if (!S.connected.value || mac.isEmpty() || S.commonBox() || Iap.busy) { if (!Iap.busy) offer.value = null; return }
         val have = known(mac); val skip = sp().getInt("s_$mac", 0)
-        val best = list.filter { fits(it) && it.build > have }.maxByOrNull { it.build }
+        val best = list.filter { fits(it) && !Upg.boxHas(have, it.build, X.fwGen, it.gen) }.maxByOrNull { it.build }
         offer.value = if (best != null && best.build != skip) best else null
         if (offer.value == null) showDialog.value = false
     }
@@ -138,6 +139,8 @@ object FwUpdate {
     fun download() {
         val f = offer.value ?: return
         if (progress.intValue in 0..100 || Iap.busy) return
+        // thử máy thật 23/12/2026: chưa kích hoạt thì tải xong bị đẩy về màn Kích hoạt mà không báo gì -> báo lý do ngay, không tải
+        if (!Upg.canOpenFlash(S.connected.value, Act.ok.value, S.dev.value)) { msg.value = L.tr("Hộp chưa kích hoạt nên chưa mở được trang nạp. Nhập mã kích hoạt trước rồi bấm lại."); return }
         progress.intValue = 0; msg.value = ""
         Thread {
             var data: ByteArray? = null; var err = ""
@@ -215,7 +218,7 @@ fun FwDialog() {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 T("Mã CAN hộp: ${X.canModel}", 12, color = Grey)
-                T(if (have > 0) "Hộp đang chạy bản dựng $have, bản mới là ${f.build}." else "App chưa biết hộp đang chạy bản nào. Nếu hộp đã nạp bản này rồi thì bấm \"Hộp đã có bản này\".", 12, color = Grey)
+                T(if (have > 0) "Hộp đang chạy bản dựng $have, bản mới là ${f.build}." else if (X.fwGen > 0) "Hộp đang chạy ${X.fwText()}." else "App chưa biết hộp đang chạy bản nào. Nếu hộp đã nạp bản này rồi thì bấm \"Hộp đã có bản này\".", 12, color = Grey)
                 if (f.notes.isNotBlank()) T(f.notes, 13)
                 T("Nạp mất khoảng 3 phút. Đỗ xe, giữ máy xe, giữ app mở và không ngắt Bluetooth đến khi xong.", 12, FontWeight.SemiBold, Pink)
                 if (moving) T("Xe đang chạy: dừng xe rồi mới cập nhật.", 13, FontWeight.Bold, Pink)

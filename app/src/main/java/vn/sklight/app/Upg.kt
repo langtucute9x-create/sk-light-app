@@ -102,6 +102,44 @@ object Upg {
      */
     fun doorMap(own: String?, shared: String, sharedIsThisBox: Boolean): String = own ?: if (sharedIsThisBox) shared else ""
 
+    /**
+     * Hộp đã có bản firmware này chưa. [knownBuild] = bản dựng app nhớ cho hộp (0 = chưa rõ), [boxGen] = số đời hộp tự báo qua 9C (0 = không báo),
+     * [fwGen] = số đời của mục trên máy chủ (0 = không rõ). Thử máy thật 23/12/2026: hộp báo đời 6 (v6b) mà app vẫn mời nạp v6b vì điện thoại chưa từng nạp hộp đó.
+     */
+    fun boxHas(knownBuild: Int, build: Int, boxGen: Int, fwGen: Int): Boolean = knownBuild >= build || (fwGen > 0 && boxGen >= fwGen)
+
+    /** Số đời đọc từ tên bản ("MG5 v6b" -> 6) theo bảng tên đời [names]; không thấy thì 0. */
+    fun genOf(name: String, names: Map<Int, String>): Int {
+        val last = name.trim().substringAfterLast(' ')
+        return names.entries.firstOrNull { it.value.equals(last, true) }?.key ?: 0
+    }
+
+    /** Trang Nâng cấp chỉ mở được khi đã nối hộp và đã kích hoạt (chế độ nghiên cứu thì luôn mở được), xem điều kiện gated ở MainActivity. */
+    fun canOpenFlash(connected: Boolean, activated: Boolean, dev: Boolean): Boolean = dev || (connected && activated)
+
+    /**
+     * Nạp CAN xong, hộp báo khối 05 (công tắc chức năng xe) về mặc định (đo trên hộp bàn 23/12/2026). [saved] = khối app nhớ lúc bấm Bắt đầu,
+     * [cur] = khối hộp vừa báo, [tries] = số lần đã ghi lại. Trả 0 = không làm gì (đã đúng hoặc không có bản nhớ), 1 = ghi lại, 2 = thôi và báo người dùng,
+     * 3 = chờ: [carPending] = loại xe còn chưa đặt lại xong (hộp đang ở loại xe mặc định thì chưa nhận ra ACC của xe nên bỏ qua lệnh ghi khối 05).
+     */
+    fun blkRestore(saved: IntArray?, cur: IntArray, tries: Int, carPending: Boolean = false): Int = when {
+        saved == null || saved.size != cur.size || saved.contentEquals(cur) -> 0
+        carPending -> 3
+        tries < 2 -> 1
+        else -> 2
+    }
+
+    /** Hộp trả lời một câu hỏi loại xe tới 4 lần liền nhau (hộp bàn 23/12/2026): trả lời tới trong 1,5 giây sau lệnh đặt xe là của câu hỏi cũ, không tính là một lần thử. */
+    fun staleCarReply(now: Long, setAt: Long): Boolean = setAt > 0 && now - setAt < 1500
+
+    /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
+    fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau vài giây" + when {
+        car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."
+        car -> " và đặt lại loại xe. Các công tắc chức năng xe đã về mặc định, vào Chức năng xe để bật lại."
+        blk -> " và đặt lại các công tắc chức năng xe. App chưa nhớ loại xe của hộp này, hãy chọn lại loại xe trong Cài đặt nhà máy."
+        else -> ". App chưa nhớ cài đặt của hộp này: hãy chọn lại loại xe trong Cài đặt nhà máy và bật lại các công tắc chức năng xe."
+    }
+
     /** Mật khẩu chế độ nghiên cứu: mã chỉ giữ mã băm SHA-256 (máy dựng đưa vào, không nằm trong kho). Bản dựng không có mã băm thì không ai vào bằng mật khẩu. */
     fun pwOk(pw: String, hash: String): Boolean {
         if (hash.isBlank()) return false
