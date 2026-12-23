@@ -71,9 +71,12 @@ class BleLed(private val ctx: Context) {
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> main.post {
                     if (Demo.on.value) return@post
+                    val lostMac = gatt?.device?.address ?: wantMac
                     try { gatt?.close() } catch (_: Exception) {}
                     gatt = null; wch = null; disc = false
                     if (S.connected.value) S.lostAt = System.currentTimeMillis()
+                    // 23/12/2026 thử trên máy thật: tắt Bluetooth giữa lúc nạp CAN đi qua nhánh này (không qua onConnectionStateChange), nên cũng phải hẹn nạp tiếp ở đây
+                    if (S.connected.value && lostMac != null) flashLost(lostMac)
                     S.connected.value = false; S.scanning.value = false
                     S.conn.value = "Bluetooth đang tắt"
                 }
@@ -199,6 +202,14 @@ class BleLed(private val ctx: Context) {
     private fun iapType(c: BluetoothGattCharacteristic) =
         if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
     private var rawMac = ""
+    /** Vừa mất kết nối với hộp [mac] (gọi trên luồng chính, trước khi tự nối lại). Đang nạp dở thì hẹn lần nối tới là kết nối trần rồi nạp tiếp. */
+    private fun flashLost(mac: String) {
+        if (wantMac == null || !Iap.onLost()) return
+        rawSeq++; rawMac = mac; rawNext = true; rawHold = true; q.clear(); retryItem = null
+    }
+    /** Số thứ tự lượt nối trần. Thử máy thật 23/12/2026: hẹn giờ 20 / 25 giây của lần bấm Bắt đầu xoá nhầm lượt "nối lại để nạp tiếp" tới sau nó,
+     *  nên mỗi hẹn giờ chỉ được đụng vào đúng lượt đã đặt ra nó. */
+    @Volatile var rawSeq = 0
     /** Nạp xong: nối lại kiểu thường (có bắt tay) để app đọc lại cài đặt và đặt lại loại xe, người dùng không phải tự ngắt nối. [at] = connAt lúc hộp báo xong. */
     fun reconnectAfterFlash(at: Long) {
         val m = gatt?.device?.address ?: return
@@ -210,8 +221,9 @@ class BleLed(private val ctx: Context) {
     fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false
         rawMac = m
+        val seq = ++rawSeq
         rawNext = true; rawHold = true; q.clear(); retryItem = null
-        main.postDelayed({ rawHold = false }, 25000)
+        main.postDelayed({ if (rawSeq == seq) rawHold = false }, 25000)
         Group.stop(); closeGatt(); S.connected.value = false; S.conn.value = "Nối lại để nạp…"
         main.postDelayed({ connect(m) }, 500)
         return true
@@ -253,7 +265,7 @@ class BleLed(private val ctx: Context) {
                     if (wasConn) S.lostAt = System.currentTimeMillis()
                     S.connected.value = false; android.util.Log.i("SKBT", "MAT")
                     // 1.4.263: mất kết nối giữa lúc nạp CAN: lần nối lại tới là kết nối trần rồi nạp tiếp, không gửi chuỗi lệnh hỏi vào hộp đang ở bộ nạp
-                    if (wasConn && wantMac != null && Iap.onLost()) { rawMac = g.device.address; rawNext = true; rawHold = true; q.clear(); retryItem = null }
+                    if (wasConn) flashLost(g.device.address)
                     // 15/12/2026: màn hình xe không nối được Pocket Link (ATW / RCH vẫn được): hiện mã lỗi Android và số lần thử để chẩn đoán
                     S.conn.value = if (wasConn) "Mất kết nối" else "Không nối được (mã $status, lần ${retry + 1})"
                     val bye = S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))

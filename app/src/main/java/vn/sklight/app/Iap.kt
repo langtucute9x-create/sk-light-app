@@ -103,13 +103,16 @@ object Iap {
     }
 
     private var resumeTries = 0
+    private var resumed = false      // lượt nạp hiện tại là lượt tự nạp tiếp sau khi mất kết nối
     private val giveUp = Runnable {
-        if (!busy && S.ble.rawNext) { S.ble.rawNext = false; S.ble.rawHold = false; status = "Không nối lại được hộp. Nối lại hộp rồi bấm Bắt đầu để nạp lại."; add("Nối lại quá 90 giây") }
+        // 23/12/2026 thử máy thật: Bluetooth tắt lâu hơn 90 giây. Không bỏ chế độ nối trần (bỏ thì lúc nối lại app gửi chuỗi lệnh thường vào hộp đang ở bộ nạp),
+        // chỉ báo cho người dùng; nối lại được lúc nào thì nạp tiếp lúc đó. Bấm Ngắt kết nối hoặc chọn hộp khác mới thôi.
+        if (!busy && S.ble.rawNext) { status = "Chưa nối lại được hộp. Bật Bluetooth và để điện thoại gần hộp, app sẽ tự nạp tiếp khi nối được."; add("Chưa nối lại sau 90 giây, vẫn chờ") }
     }
     /** BleLed gọi (luồng chính) khi mất kết nối. True = đang nạp dở: lần nối lại tới phải là kết nối trần, nối xong BleLed gọi begin() để nạp tiếp. Xem Upg.resumeAfterLoss. */
     fun onLost(): Boolean {
         if (!Upg.resumeAfterLoss(busy, hasFile(), resumeTries)) return false
-        resumeTries++; busy = false; h.removeCallbacks(watch)
+        resumeTries++; resumed = true; busy = false; h.removeCallbacks(watch)
         status = "Mất kết nối khi đang nạp. Đang nối lại để nạp tiếp (lần $resumeTries)…"; add("Mất kết nối, tự nối lại để nạp tiếp (lần $resumeTries)")
         h.removeCallbacks(giveUp); h.postDelayed(giveUp, 90000)
         return true
@@ -120,10 +123,11 @@ object Iap {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
-        resumeTries = 0
+        resumeTries = 0; resumed = false
         if (!S.ble.reconnectRaw()) { begin(); return }
         status = "Đang nối lại hộp để nạp…"; add("Ngắt rồi nối lại Bluetooth (như app gốc)")
-        h.postDelayed({ if (S.ble.rawNext) { S.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
+        val seq = S.ble.rawSeq
+        h.postDelayed({ if (S.ble.rawNext && S.ble.rawSeq == seq) { S.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
     }
 
     fun begin() {
@@ -198,6 +202,12 @@ object Iap {
             0x84 -> {
                 val e0 = p.getOrElse(1) { 0 }
                 if (e0 == 0 || e0 == 15) { add("Hộp: 84 (không lỗi)"); return }
+                if (busy && Upg.staleTimeout(resumed, e0, System.currentTimeMillis() - startMs, resumeTries)) {
+                    resumeTries++; busy = false; h.removeCallbacks(watch)
+                    status = "Hộp báo hết giờ của lượt nạp bị ngắt. Đang xin nạp lại (lần $resumeTries)…"; add("Hộp báo hết giờ của lượt trước (84 1), nối lại và xin nạp lại (lần $resumeTries)")
+                    h.postDelayed({ if (!busy && !S.ble.rawNext && hasFile()) { if (!S.ble.reconnectRaw()) begin() } }, 1500)
+                    return
+                }
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
                 add(status); busy = false; h.removeCallbacks(watch)
             }

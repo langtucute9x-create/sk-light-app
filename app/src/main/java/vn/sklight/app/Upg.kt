@@ -90,6 +90,12 @@ object Upg {
     fun resumeAfterLoss(busy: Boolean, hasFile: Boolean, tries: Int): Boolean = busy && hasFile && tries < 3
 
     /**
+     * Thử máy thật 23/12/2026: vừa nối lại để nạp tiếp thì hộp báo lỗi 1 (chờ dữ liệu quá 5 giây). Đó là hết giờ của lượt nạp bị ngắt,
+     * không phải của lượt mới. [resumed] = đang ở lượt tự nạp tiếp, [sinceBeginMs] = thời gian từ lúc xin nạp lại. Đúng thì xin nạp lại lần nữa.
+     */
+    fun staleTimeout(resumed: Boolean, err: Int, sinceBeginMs: Long, tries: Int): Boolean = resumed && err == 1 && sinceBeginMs < 10_000 && tries < 3
+
+    /**
      * Sơ đồ ghép cửa của hộp vừa nối. Hộp không trả vị trí cửa (hỏi 7C 04 hộp chỉ báo FF, đo trên hộp bàn 23/12/2026) nên app phải tự nhớ,
      * riêng từng hộp: [own] = bản đã lưu cho hộp này, [shared] = bản đang giữ trong máy, [sharedIsThisBox] = bản đó thuộc đúng hộp này.
      * Hộp khác chưa có bản riêng thì trả rỗng (chưa gán cửa nào), không lấy sơ đồ của xe khác.
