@@ -72,6 +72,12 @@ class SauNapTest {
     @Test fun `hai o tap lo khac nhau thi chi doi ben duoc ghi`() = assertEquals(listOf(77, 90, 3, 3), Upg.lampsAfterSet(listOf(180, 90, 3, 3), 0, 77))
     @Test fun `ghi cua thi chi doi doan do`() = assertEquals(listOf(180, 180, 3, 12), Upg.lampsAfterSet(listOf(180, 180, 3, 3), 3, 12))
 
+    // ---- hộp ATW-HB không nhận lệnh giảm sáng ban đêm (đo 23/12/2026: gửi 1A01, khung 26 vẫn báo 00): phải báo, không lặng lẽ tắt lại
+    @Test fun `hop bao khac dieu vua dat thi la khong nhan`() = assertTrue(Upg.nightRefused(true, false, 1500))
+    @Test fun `hop bao dung dieu vua dat thi khong bao`() = assertFalse(Upg.nightRefused(true, true, 1500))
+    @Test fun `khong vua dat gi thi khong bao`() = assertFalse(Upg.nightRefused(null, false, 1500))
+    @Test fun `khung den som hon 1 giay thi chua ket luan`() = assertFalse(Upg.nightRefused(true, false, 400))
+
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))
