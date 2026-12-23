@@ -496,7 +496,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
             val accent = if (S.on.value) cL else Pink
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
-                    style == 1 || style == 3 -> IdleClock(time, cal, big * 1.2f, accent, round)
+                    style == 1 || style == 3 -> IdleClock(time, cal, Upg.clockFit(big * 1.2f, cfg.screenWidthDp, androidx.compose.ui.platform.LocalDensity.current.fontScale), accent, round)
                     style == 2 -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Big("$spd", big * 1.2f, spdColor); T("km/h", 20, FontWeight.SemiBold, DimTxt) }
                     style == 4 -> if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         AnalogClock(cal, round, accent)

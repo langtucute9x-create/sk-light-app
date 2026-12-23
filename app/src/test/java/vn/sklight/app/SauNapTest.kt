@@ -82,4 +82,27 @@ class SauNapTest {
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))
     @Test fun `chua nho cong tac thi dan bat lai`() = assertTrue(Upg.doneNote(car = true, blk = false).contains("bật lại"))
+
+    // 1.4.266: chế độ demo và màn chờ
+    @Test fun demoCoKhoiCaiDatDeTrangChaoMungDungDuoc() {
+        val b = Upg.demoBlk()
+        assertEquals(8, b.size)
+        assertTrue(b[1] and 0x04 != 0)          // Hiệu ứng chào mừng đang bật
+        assertEquals(1, b[3] and 0x07)          // kiểu chào 1
+    }
+    @Test fun demoLuonGhiCheDoDemoODongTrangThai() {
+        assertEquals("Chế độ demo", Upg.connLine(true, "Chưa kết nối"))
+        assertEquals("Chế độ demo", Upg.connLine(true, "Mất kết nối"))
+        assertEquals("Đã kết nối", Upg.connLine(false, "Đã kết nối"))
+    }
+    @Test fun gioManChoKhongRongHonManHinh() {
+        // màn dọc 380 dp, chữ cỡ thường: 5 ký tự "01:21" phải nằm trong bề ngang
+        val a = Upg.clockFit(118.6f, 380, 1f)
+        assertTrue(a * 3.3f <= 380 - 48 + 0.01f)
+        // chữ hệ thống phóng 1,3 lần thì cỡ gốc phải nhỏ lại tương ứng
+        val b = Upg.clockFit(118.6f, 380, 1.3f)
+        assertTrue(b * 1.3f * 3.3f <= 380 - 48 + 0.01f)
+        // màn ngang rộng: giữ nguyên cỡ muốn
+        assertEquals(120f, Upg.clockFit(120f, 1280, 1f), 0.001f)
+    }
 }

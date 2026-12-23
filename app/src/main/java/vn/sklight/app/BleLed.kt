@@ -81,6 +81,7 @@ class BleLed(private val ctx: Context) {
                     S.conn.value = "Bluetooth đang tắt"
                 }
                 BluetoothAdapter.STATE_ON -> main.postDelayed({
+                    if (Demo.on.value) return@postDelayed
                     S.conn.value = "Chưa kết nối"; retry = 0
                     val m = wantMac
                     if (m != null && gatt == null) connect(m) else S.autoConnect()
@@ -261,6 +262,7 @@ class BleLed(private val ctx: Context) {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 main.post {
                     if (gatt != null && gatt !== g) { try { g.close() } catch (_: Exception) {}; return@post }      // báo trễ của kết nối cũ (đã chuyển sang hộp khác): bỏ qua
+                    if (Demo.on.value) { try { g.close() } catch (_: Exception) {}; return@post }      // 1.4.266: báo trễ của hộp thật sau khi vào demo
                     val wasConn = S.connected.value
                     if (wasConn) S.lostAt = System.currentTimeMillis()
                     S.connected.value = false; android.util.Log.i("SKBT", "MAT")

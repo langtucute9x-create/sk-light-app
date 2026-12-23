@@ -37,6 +37,7 @@ object Demo {
         S.conn.value = "Chế độ demo"
         Act.ok.value = true
         S.connected.value = true
+        S.blk = Upg.demoBlk(); S.blkVer.intValue++      // 1.4.266
         sp(c).edit().putBoolean("on", true).apply()
     }
 
@@ -45,6 +46,7 @@ object Demo {
         sp(c).edit().putBoolean("on", false).apply()
         S.connected.value = false
         Act.ok.value = Act.master.value.isNotEmpty()
+        S.blk = null; S.blkVer.intValue++
         S.devName.value = ""
         S.conn.value = "Chưa kết nối"
         S.userOff = false

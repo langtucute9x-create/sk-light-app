@@ -598,6 +598,7 @@ object S {
         val b = blk?.copyOf() ?: return false
         for ((i, mask, value) in cac) b[i] = (b[i] and mask.inv()) or (value and mask)
         blk = b; blkVer.intValue++
+        if (Demo.on.value) return true      // 1.4.266: demo không có hộp để hỏi lại
         ble.send(Protocol.block05(b), 10, true)
         // hộp chỉ nhận ghi khi xe đang bật ACC; xe tắt máy thì bỏ qua và báo lại giá trị cũ (công tắc tự nhảy về). Đọc lại và báo cho người dùng biết.
         blkChk = cac; main.removeCallbacks(blkCheck)

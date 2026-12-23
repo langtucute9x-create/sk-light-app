@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
@@ -292,7 +294,15 @@ fun Car3DView(v: CarView, blink: Boolean, modifier: Modifier, fallback: @Composa
     LaunchedEffect(paint) { car.paint(paint) }
     BoxWithConstraints(modifier.pointerInput(Unit) { detectHorizontalDragGestures { _, dx -> car.yaw += dx * 0.006f } }) {
         car.zoom(((maxWidth.value / maxHeight.value.coerceAtLeast(1f)) / 1.32f).coerceIn(1f, 1.22f))
-        AndroidView({ car.textureView }, Modifier.fillMaxSize())
+        // 1.4.266: quầng đèn pha hắt ra ngoài khung hình bị cắt thành cạnh thẳng (thấy trên máy thật): làm mờ dần 10% ở bốn mép khung
+        val fade = arrayOf(0f to Color.Transparent, 0.1f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent)
+        AndroidView({ car.textureView }, Modifier.fillMaxSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*fade), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*fade), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            })
         Row(Modifier.align(Alignment.BottomEnd).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(Color(0xFFC81E2B), Color(0xFFE9EDF2), Color(0xFF3A3F47)).forEachIndexed { i, c ->
                 Box(
