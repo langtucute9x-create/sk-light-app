@@ -100,10 +100,10 @@ private val QUICK = listOf(
             "Lần đầu máy hỏi cho phép cài từ nguồn này: bật cho SK Light; Play Protect cảnh báo thì chọn Vẫn cài đặt.",
             "Kiểm tra bằng tay: Cài đặt › Kiểm tra cập nhật.")),
     Quick("Sự cố thường gặp", "Ghép lại hộp phụ, khi nào ra gara", R.drawable.cn_s7_d, R.drawable.cn_s7_n, listOf(
-        "Cả một cửa không sáng: bật nguồn xe, bấm Bắt đầu ghép nối, đợi tối đa 60 giây.",
-        "Trạng thái chuyển từ Chưa ghép sang đã ghép.",
-        "Số lượng hộp phụ chọn đúng số hộp xe đang có.",
-        "Xóa hộp phụ chỉ dùng khi thay hộp mới."),
+        "Cả một cửa không sáng: bật nguồn xe, bấm Bắt đầu ghép nối. Đèn hộp phụ nháy trắng đỏ là đang ghép.",
+        "Đèn hộp phụ thôi nháy là đã ghép; Trạng thái báo Ghép xong và app tự thôi chờ.",
+        "Số lượng hộp phụ chọn đúng số hộp xe đang có: xe 4 cửa đặt 4, xe MPV 6 cửa đặt 6.",
+        "Đèn vẫn nháy mãi hoặc thay hộp mới: bấm Xóa hộp phụ (xóa xong đèn đứng màu đỏ) rồi ghép lại."),
         "Sáng nửa thanh, nháy loạn màu, lúc sáng lúc không là lỗi phần cứng: vui lòng quay lại gara đã lắp đặt để được kiểm tra cụ thể.",
         listOf(
             "Đèn không báo rẽ: kiểm tra đủ quyền ở trang Dẫn đường và app bản đồ đang dẫn đường.",
