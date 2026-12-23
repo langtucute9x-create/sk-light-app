@@ -169,9 +169,16 @@ object Upg {
     fun lampStep(cur: Int, delta: Int): Int? = if (cur <= 0) null else (cur + delta).coerceIn(1, 200)
     fun lampTyped(s: String): Int? = s.toIntOrNull()?.takeIf { it in 1..200 }
 
-    /** Khung <4F…> hộp ATW gửi khi vào chế độ nhà máy (<2101>): ô 9..12 là số bóng đoạn đầu, viết thập phân 4 chữ số.
-     *  Đo trên hộp ATW-HB 23/12/2026: 0180, ghi <1C0077> thì thành 0077. Các đoạn khác chưa đo nên chưa đọc. */
-    fun lamp0Of(f: String): Int? = if (f.startsWith("<4F") && f.length >= 13) f.substring(9, 13).toIntOrNull()?.takeIf { it in 1..999 } else null
+    /** Khung <4F…> hộp ATW gửi khi vào chế độ nhà máy (<2101>): bốn số bóng, mỗi số thập phân 4 chữ số, ở ô 9, 15, 21, 27.
+     *  Đo trên hộp ATW-HB 23/12/2026 bằng cách ghi 77 từng đoạn rồi trả lại: lệnh 1C và 0F đều đổi cả ô 9 và ô 15 (táp lô),
+     *  lệnh 13 đổi ô 21 (cửa trước), lệnh 1D đổi ô 27 (cửa sau). Trả [táp lô lái, táp lô phụ, cửa trước, cửa sau]; khung khác / cụt / sai số thì null. */
+    fun lampsOf(f: String): IntArray? {
+        if (!f.startsWith("<4F") || f.length < 31) return null
+        return IntArray(4) { f.substring(9 + it * 6, 13 + it * 6).toIntOrNull()?.takeIf { v -> v in 1..999 } ?: return null }
+    }
+    /** Số bóng app hiện sau khi ghi [x] cho đoạn [i]: hai ô táp lô đang bằng nhau thì hộp đổi cả hai (như đo ở trên). */
+    fun lampsAfterSet(cur: List<Int>, i: Int, x: Int): List<Int> =
+        cur.mapIndexed { k, v -> if (k == i || (i < 2 && k < 2 && cur[0] == cur[1] && cur[0] > 0)) x else v }
 
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {

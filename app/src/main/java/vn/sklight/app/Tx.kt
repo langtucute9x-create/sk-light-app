@@ -153,7 +153,7 @@ object Tx {
     }
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     private val LAMP_CODES = listOf("1C", "0F", "13", "1D")
-    fun setLamps(i: Int, n: Int) { val x = n.coerceIn(1, 200); lamps[i] = x; cmd(LAMP_CODES[i] + "0" + x.toString().padStart(3, '0'), 950 + i) }
+    fun setLamps(i: Int, n: Int) { val x = n.coerceIn(1, 200); val nw = Upg.lampsAfterSet(lamps.toList(), i, x); for (k in 0..3) lamps[k] = nw[k]; cmd(LAMP_CODES[i] + "0" + x.toString().padStart(3, '0'), 950 + i) }
     fun originalLights() = cmd("4100")
     fun restore() = cmd("4200")
 
@@ -219,7 +219,7 @@ object Tx {
                 if (ft.all { it == '0' || it == '1' }) dialFeat.value = ft
                 dialAt.longValue = System.currentTimeMillis()
             }
-            "4F" -> Upg.lamp0Of(f)?.let { lamps[0] = it }
+            "4F" -> Upg.lampsOf(f)?.let { for (i in 0..3) lamps[i] = it[i] }
             "13" -> {
                 val body = f.trim('<', '>').drop(2)
                 val sb = StringBuilder()
@@ -548,7 +548,7 @@ fun TxInstallCard() {
                     OutlineBtn("+", Modifier.width(48.dp)) { Upg.lampStep(Tx.lamps[i], 1)?.let { Tx.setLamps(i, it) } ?: run { edit = i } }
                 }
             }
-            Hint(L.tr("Số bóng của từng đoạn (1–200). Hộp không báo số đang đặt: chạm vào số để nhập số bóng thật của đoạn đó."), 12)
+            Hint(L.tr("Số bóng của từng đoạn (1–200). Chạm vào số để nhập. Hộp không báo số đang đặt thì hiện gạch: nhập số bóng thật của đoạn đó."), 12)
             OutlineBtn(L.tr("Nháy thử đèn nguyên bản của xe"), Modifier.fillMaxWidth()) { Tx.originalLights() }
             Hint(L.tr("Mã xe công tắc gạt nằm ở Cài đặt › Cài đặt nhà máy › Chọn loại xe."), 12)
         }

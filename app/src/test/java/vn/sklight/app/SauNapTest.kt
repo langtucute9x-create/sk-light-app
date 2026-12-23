@@ -63,10 +63,14 @@ class SauNapTest {
     @Test fun `nhap so bong hop le`() = assertEquals(72, Upg.lampTyped("72"))
     @Test fun `nhap so bong sai thi bo`() { assertNull(Upg.lampTyped("")); assertNull(Upg.lampTyped("0")); assertNull(Upg.lampTyped("201")); assertNull(Upg.lampTyped("ab")) }
 
-    // ---- khung 4F hộp ATW gửi khi vào chế độ nhà máy: ô 9..12 là số bóng đoạn đầu (đo 23/12/2026: 0180, ghi 77 thì thành 0077)
-    @Test fun `doc so bong doan dau tu khung 4F`() = assertEquals(180, Upg.lamp0Of("<4F0055AA0180010180000003010003010101>"))
-    @Test fun `khung 4F sau khi ghi 77`() = assertEquals(77, Upg.lamp0Of("<4F0055AA0077010077000003010003010101>"))
-    @Test fun `khung khac hoac cut thi khong doc`() { assertNull(Upg.lamp0Of("<230000000000000100>")); assertNull(Upg.lamp0Of("<4F0055AA01>")); assertNull(Upg.lamp0Of("<4F0055AA0000010180>")); assertNull(Upg.lamp0Of("<4F0055AAZZZZ010180>")) }
+    // ---- khung 4F hộp ATW gửi khi vào chế độ nhà máy, đo 23/12/2026 bằng cách ghi 77 từng đoạn rồi trả lại:
+    //      ô 9..12 và 15..18 = táp lô (lệnh 1C và 0F đều đổi cả hai ô), 21..24 = cửa trước (13), 27..30 = cửa sau (1D)
+    @Test fun `doc du bon so bong tu khung 4F`() = assertArrayEquals(intArrayOf(180, 180, 3, 3), Upg.lampsOf("<4F0055AA0180010180000003010003010101>"))
+    @Test fun `khung 4F sau khi ghi cua sau 77`() = assertArrayEquals(intArrayOf(180, 180, 3, 77), Upg.lampsOf("<4F0055AA0180010180000003010077010101>"))
+    @Test fun `khung khac hoac cut thi khong doc`() { assertNull(Upg.lampsOf("<230000000000000100>")); assertNull(Upg.lampsOf("<4F0055AA0180010180000003>")); assertNull(Upg.lampsOf("<4F0055AAZZZZ010180000003010003010101>")) }
+    @Test fun `hai o tap lo dang bang nhau thi ghi mot ben doi ca hai`() = assertEquals(listOf(77, 77, 3, 3), Upg.lampsAfterSet(listOf(180, 180, 3, 3), 1, 77))
+    @Test fun `hai o tap lo khac nhau thi chi doi ben duoc ghi`() = assertEquals(listOf(77, 90, 3, 3), Upg.lampsAfterSet(listOf(180, 90, 3, 3), 0, 77))
+    @Test fun `ghi cua thi chi doi doan do`() = assertEquals(listOf(180, 180, 3, 12), Upg.lampsAfterSet(listOf(180, 180, 3, 3), 3, 12))
 
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
