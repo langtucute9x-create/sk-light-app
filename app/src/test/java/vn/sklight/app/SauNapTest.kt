@@ -63,6 +63,11 @@ class SauNapTest {
     @Test fun `nhap so bong hop le`() = assertEquals(72, Upg.lampTyped("72"))
     @Test fun `nhap so bong sai thi bo`() { assertNull(Upg.lampTyped("")); assertNull(Upg.lampTyped("0")); assertNull(Upg.lampTyped("201")); assertNull(Upg.lampTyped("ab")) }
 
+    // ---- khung 4F hộp ATW gửi khi vào chế độ nhà máy: ô 9..12 là số bóng đoạn đầu (đo 23/12/2026: 0180, ghi 77 thì thành 0077)
+    @Test fun `doc so bong doan dau tu khung 4F`() = assertEquals(180, Upg.lamp0Of("<4F0055AA0180010180000003010003010101>"))
+    @Test fun `khung 4F sau khi ghi 77`() = assertEquals(77, Upg.lamp0Of("<4F0055AA0077010077000003010003010101>"))
+    @Test fun `khung khac hoac cut thi khong doc`() { assertNull(Upg.lamp0Of("<230000000000000100>")); assertNull(Upg.lamp0Of("<4F0055AA01>")); assertNull(Upg.lamp0Of("<4F0055AA0000010180>")); assertNull(Upg.lamp0Of("<4F0055AAZZZZ010180>")) }
+
     // ---- câu báo nạp xong phải nói đúng việc app sẽ làm
     @Test fun `nho ca hai thi bao dat lai ca hai`() { val s = Upg.doneNote(car = true, blk = true); assertTrue(s.contains("loại xe")); assertTrue(s.contains("công tắc")); assertFalse(s.contains("chọn lại")) }
     @Test fun `chua nho loai xe thi dan nguoi dung chon lai`() = assertTrue(Upg.doneNote(car = false, blk = true).contains("chọn lại loại xe"))

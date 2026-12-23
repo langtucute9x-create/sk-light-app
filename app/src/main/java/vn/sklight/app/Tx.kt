@@ -219,6 +219,7 @@ object Tx {
                 if (ft.all { it == '0' || it == '1' }) dialFeat.value = ft
                 dialAt.longValue = System.currentTimeMillis()
             }
+            "4F" -> Upg.lamp0Of(f)?.let { lamps[0] = it }
             "13" -> {
                 val body = f.trim('<', '>').drop(2)
                 val sb = StringBuilder()

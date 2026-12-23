@@ -169,6 +169,10 @@ object Upg {
     fun lampStep(cur: Int, delta: Int): Int? = if (cur <= 0) null else (cur + delta).coerceIn(1, 200)
     fun lampTyped(s: String): Int? = s.toIntOrNull()?.takeIf { it in 1..200 }
 
+    /** Khung <4F…> hộp ATW gửi khi vào chế độ nhà máy (<2101>): ô 9..12 là số bóng đoạn đầu, viết thập phân 4 chữ số.
+     *  Đo trên hộp ATW-HB 23/12/2026: 0180, ghi <1C0077> thì thành 0077. Các đoạn khác chưa đo nên chưa đọc. */
+    fun lamp0Of(f: String): Int? = if (f.startsWith("<4F") && f.length >= 13) f.substring(9, 13).toIntOrNull()?.takeIf { it in 1..999 } else null
+
     /** Câu báo khi nạp xong: chỉ hứa đặt lại những gì app thật sự đã nhớ cho hộp này. */
     fun doneNote(car: Boolean, blk: Boolean): String = "Nâng cấp xong. App tự nối lại hộp sau khoảng 15 giây" + when {
         car && blk -> " và đặt lại loại xe, các công tắc chức năng xe như trước khi nạp."
