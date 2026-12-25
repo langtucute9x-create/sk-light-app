@@ -30,21 +30,25 @@ class DriverInService : Service() {
                 val to = m.replyTo
                 val lim = S.speedLimit.intValue
                 val now = android.os.SystemClock.elapsedRealtime()
+                // 1.4.267: góc lái (hộp MG5 v6c) gửi ngay mỗi khi hộp trả lời, khoảng 10 lần/giây, kèm đủ các số khác
+                if (to != null) GocLai.driverCon { g -> try { to.send(tin(true, g)) } catch (_: Throwable) {} }
                 // 1.4.224: có dữ liệu xe từ hộp CAN thì gửi kèm Bundle (kmh, gear, turn, acc) mỗi 1 giây hoặc khi số / xi nhan đổi
                 val car = CarLive.fresh()
                 val sig = if (car) (CarLive.gearCode() shl 8) or (CarLive.turn() shl 4) or (if (CarLive.acc == true) 1 else 0) else -1
                 if (to != null && (lim != sentLimit || now - sentAt > 5000 || (car && (sig != sentSig || now - sentAt > 1000)) || (!car && sentSig != -1))) {
                     try {
-                        val msg = android.os.Message.obtain(null, 2, lim, Limit.source)
-                        if (car || sentSig != -1) msg.data = android.os.Bundle().apply {
-                            putInt("kmh", CarLive.speedNow() ?: -1); putInt("gear", CarLive.gearCode()); putInt("turn", CarLive.turn()); putBoolean("acc", CarLive.acc == true)
-                        }
-                        to.send(msg); sentLimit = lim; sentAt = now; sentSig = sig
+                        to.send(tin(car || sentSig != -1)); sentLimit = lim; sentAt = now; sentSig = sig
                     } catch (_: Throwable) { sentLimit = -1 }
                 }
             } catch (_: Throwable) {}
         }
         true
+    }
+    private fun tin(xe: Boolean, goc: Float = Float.NaN) = android.os.Message.obtain(null, 2, S.speedLimit.intValue, Limit.source).apply {
+        if (xe) data = android.os.Bundle().apply {
+            putInt("kmh", CarLive.speedNow() ?: -1); putInt("gear", CarLive.gearCode()); putInt("turn", CarLive.turn()); putBoolean("acc", CarLive.acc == true)
+            if (!goc.isNaN()) putFloat("steer", goc)          // độ, dương = trái
+        }
     }
     private val messenger = Messenger(h)
     override fun onBind(intent: Intent?): IBinder = messenger.binder
