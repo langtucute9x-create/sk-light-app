@@ -5,27 +5,33 @@ package vn.sklight.driver
  * chống đọc lặp, ghi chuyến đi. Sửa số ở đây thì sửa cả bài kiểm tra.
  */
 
-/** Giới hạn tốc độ đang dùng: SK Light gửi sang (còn tươi) hoặc người lái chọn tay. Chọn tay giữ tới khi SK Light báo một số MỚI khác 0. */
+/**
+ * Giới hạn tốc độ đang dùng: SK Light gửi sang (còn tươi) hoặc người lái chọn tay. Chọn tay giữ tới khi SK Light báo một số MỚI khác 0,
+ * hoặc tới khi tắt app (0.8.1: không nhớ sang lần chạy sau, kẻo hôm sau đi đường khác vẫn bị báo theo số cũ).
+ */
 class LimitPick {
     var manual = 0; private set
     private var lastLink = 0
 
-    /** [link] = số SK Light đang báo (0 = chưa biết / SK Light không gửi). Trả về giới hạn dùng (0 = không có) và nguồn: 1 SK Light, 2 chọn tay. */
-    fun pick(link: Int): Pair<Int, Int> {
+    /** [link] = số SK Light đang báo (0 = chưa biết / SK Light không gửi). Trả về giới hạn dùng (0 = không có) và nguồn: 1 SK Light, 2 chọn tay, 3 SK Light lấy từ bản đồ mở ([sure] = false). */
+    fun pick(link: Int, sure: Boolean = true): Pair<Int, Int> {
         if (link > 0 && link != lastLink) manual = 0   // gặp biển mới: bỏ số chọn tay
-        lastLink = link
-        return if (manual > 0) manual to 2 else if (link > 0) link to 1 else 0 to 0
+        if (link > 0) lastLink = link          // số chớp mất rồi hiện lại vẫn là biển cũ
+        return if (manual > 0) manual to 2 else if (link > 0) link to (if (sure) 1 else 3) else 0 to 0
     }
 
     /** Chạm một số: chọn số đó; chạm lại đúng số đang chọn tay thì bỏ chọn tay (về số của SK Light). */
     fun tap(v: Int) { manual = if (manual == v) 0 else v }
-
-    /** Nạp lại số chọn tay đã lưu. */
-    fun restore(v: Int) { manual = v.coerceAtLeast(0) }
 }
 
 /** Quá tốc độ: vượt giới hạn hơn 2 km/h (GPS lệch chừng 1–2 km/h). */
 fun overSpeed(kmh: Float, limit: Int) = limit > 0 && kmh > limit + 2f
+
+/**
+ * Có báo quá tốc độ không. Số từ bản đồ mở (nguồn 3) có thể là của đường bên cạnh nên chỉ hiện biển, không đọc, không tô đỏ, không ghi vào chuyến đi;
+ * SK Light cũng không nháy đèn với nguồn này. Lỗi 25/12/2026: đường 70 mà đọc "quá tốc độ, giới hạn 50".
+ */
+fun baoQuaTocDo(kmh: Float, limit: Int, src: Int) = src != 3 && overSpeed(kmh, limit)
 
 /** Cổng chống lặp: cùng một câu chỉ cho qua khi đã cách lần trước ít nhất [gapMs]. */
 class Gate(private val gapMs: Long) {
@@ -120,9 +126,11 @@ object DuongLai {
 
     /** Độ cong (1/m), dương = sang trái. [goc] độ vô lăng, dương = đánh trái; NaN = không có tín hiệu. */
     fun doCong(goc: Float, kmh: Float): Float {
-        if (goc.isNaN() || kotlin.math.abs(goc) < 3f) return 0f
+        val a = kotlin.math.abs(goc)
+        if (goc.isNaN() || a <= 3f) return 0f
         val v = maxOf(0f, kmh) / 3.6f
-        return goc * CONG_MOI_DO / (1f + GIAM_THEO_TOC * v * v)
+        val g = if (a < 9f) (a - 3f) * 1.5f else a          // 3 đến 9 độ tăng dần, khỏi giật một nấc khi vừa rời thẳng lái
+        return (if (goc > 0f) g else -g) * CONG_MOI_DO / (1f + GIAM_THEO_TOC * v * v)
     }
 
     /** Mép đường cách tim xe [mep] mét (dương = phải), ở chỗ cách camera [truoc] mét về phía trước: nằm lệch ngang bao nhiêu mét. null = đường đã quay ngang, không tới chỗ đó. */
@@ -142,17 +150,97 @@ object DuongLai {
         ra[0] = rm * kotlin.math.cos(g) - r; ra[1] = kotlin.math.abs(rm) * kotlin.math.sin(g) - CAM_TOI_CAU_SAU
     }
 
-    /** Đang đánh lái khi chạy chậm: cất ba thẻ dưới đáy để thấy đoạn đường ngay trước đầu xe. [dangGon] = đang cất sẵn. */
-    fun thuGon(goc: Float, kmh: Float, dangGon: Boolean): Boolean {
-        if (goc.isNaN()) return false
-        val g = kotlin.math.abs(goc)
-        return if (dangGon) g > 25f && kmh < 35f else g > 45f && kmh < 25f
-    }
-
     /** Độ rõ 0..1 của vạch dẫn: rõ khi chạy chậm (dưới 20 km/h) hoặc đánh lái nhiều; chạy nhanh mà lái thẳng thì mờ hẳn cho đỡ rối. */
     fun doRo(goc: Float, kmh: Float): Float {
         if (goc.isNaN()) return 0f
         val cham = (40f - maxOf(0f, kmh)) / 20f; val danh = (kotlin.math.abs(goc) - 30f) / 60f
         return maxOf(cham, danh).coerceIn(0f, 1f)
     }
+}
+
+/**
+ * Làm mượt thảm xanh (0.8.2). Hộp chỉ trả góc lái khoảng 10 lần mỗi giây, màn vẽ 30 đến 60 lần: góc vẽ bám theo góc nhận được như lò xo tắt dần, tính theo thời gian
+ * thật, nên trôi đều chứ không chạy rồi khựng ở mỗi số. Thử trên góc lái MG5 thật: trễ như cách cũ (khoảng 0,2 giây), độ giật còn 1/5.
+ * Mất tín hiệu thì thảm mờ dần tại chỗ; có lại thì hiện dần ở góc mới.
+ */
+class LaiMuot {
+    var goc = Float.NaN; private set
+    var cong = 0f; private set
+    var ro = 0f; private set
+    private var da = 0f; private var hien = 0f; private var roT = Float.NaN; private var toc = Float.NaN; private var luc = 0L
+
+    fun toi(moi: Float, kmh: Float, ms: Long) {
+        val dt = (ms - luc).coerceIn(0L, 1000L) / 1000f; luc = ms
+        fun tien(tau: Float) = 1f - kotlin.math.exp(-dt / tau)
+        toc = if (toc.isNaN()) kmh else toc + (kmh - toc) * tien(0.4f)
+        if (moi.isNaN()) { hien *= 1f - tien(0.12f); if (hien < 0.02f) { hien = 0f; goc = Float.NaN; roT = Float.NaN } }
+        else {
+            if (goc.isNaN()) { goc = moi; da = 0f; hien = 0f }
+            hien += (1f - hien) * tien(0.12f)
+            val e = kotlin.math.exp(-CUNG * dt); val d = goc - moi; val k = (da + CUNG * d) * dt
+            da = (da - CUNG * k) * e; goc = moi + (d + k) * e
+        }
+        cong = DuongLai.doCong(goc, toc)
+        val r = DuongLai.doRo(goc, toc); roT = if (roT.isNaN()) r else roT + (r - roT) * tien(0.15f); ro = roT * hien
+    }
+    private companion object { const val CUNG = 18f }
+}
+
+/** Một vật mô hình thấy trong hình, đủ số để theo dõi: khung, nhóm, [dist] mét, [x] mét lệch tim làn mình (dương = phải), [moi] = vừa thấy ở lần nhìn này. */
+class Vat(val l: Float, val t: Float, val r: Float, val b: Float, val kind: Int, val dist: Float, val x: Float, val moi: Boolean) {
+    var ma = -1; var du = false; var nguoc = false
+}
+
+/**
+ * Theo dõi từng xe qua nhiều khung hình để chọn đúng xe phía trước (0.8.2). Trước đây xét từng hình riêng: tâm xe lọt vệt làn là tính ngay, nên xe ngược chiều ở làn trái
+ * bị báo "Phanh" khi đường cong hoặc camera lệch hướng (anh gặp trên xe 25/12/2026).
+ * - Xe mới thấy phải theo được khoảng 0,35 giây mới tính; đang lao tới nhanh hơn tốc độ xe mình mà không ở giữa làn thì chờ thêm tới 0,8 giây cho rõ.
+ * - Xe ngược chiều (lại gần nhanh hơn hẳn tốc độ xe mình) và đường đi kéo dài tới ngang mình nằm hẳn bên trái: bỏ qua. Kéo dài tới giữa làn mình thì vẫn báo.
+ * Người và động vật không bao giờ bị bỏ qua.
+ */
+class TheoXe {
+    private class Vet(val ma: Int, var v: Vat, val tu: Long) { var luc = tu; var nguoc = false; val t = ArrayList<Long>(); val d = ArrayList<Float>(); val x = ArrayList<Float>() }
+    private val vet = ArrayList<Vet>()
+    private var so = 0
+
+    private fun giong(a: Vat, b: Vat): Float {
+        if ((a.kind >= 3) != (b.kind >= 3)) return 0f
+        val w = minOf(a.r, b.r) - maxOf(a.l, b.l); val h = minOf(a.b, b.b) - maxOf(a.t, b.t); if (w <= 0f || h <= 0f) return 0f
+        val g = w * h; return g / ((a.r - a.l) * (a.b - a.t) + (b.r - b.l) * (b.b - b.t) - g)
+    }
+    /** Đường thẳng khớp nhất y = a + b·x: trả về (a, b). */
+    private fun khop(x: List<Float>, y: List<Float>): Pair<Float, Float> {
+        val mx = x.average().toFloat(); val my = y.average().toFloat(); var xy = 0f; var xx = 0f
+        for (i in x.indices) { xy += (x[i] - mx) * (y[i] - my); xx += (x[i] - mx) * (x[i] - mx) }
+        val b = if (xx < 1e-6f) 0f else xy / xx; return my - b * mx to b
+    }
+
+    /** Nhận các vật thấy lúc [ms], ghi vào từng vật: mã theo dõi, đã đủ chắc để báo chưa, có phải xe ngược chiều sắp lướt qua không. [kmh] tốc độ xe mình, âm = chưa biết. */
+    fun nhin(ds: List<Vat>, kmh: Float, ms: Long) {
+        vet.removeAll { ms - it.luc > 600 }
+        val cap = ArrayList<Triple<Float, Vat, Vet>>(); for (v in ds) for (q in vet) { val g = giong(v, q.v); if (g > 0.15f) cap.add(Triple(g, v, q)) }
+        cap.sortByDescending { it.first }
+        val co = HashMap<Vat, Vet>(); val dung = HashSet<Vet>(); for ((_, v, q) in cap) if (v !in co && q !in dung) { co[v] = q; dung.add(q) }
+        for (v in ds) {
+            val q = co[v] ?: Vet(so++, v, ms).also { vet.add(it) }
+            if (v.moi || q.t.isEmpty()) {          // vật giữ lại từ lần nhìn trước không phải số đo mới
+                q.v = v; q.luc = ms; q.t.add(ms); q.d.add(v.dist); q.x.add(v.x)
+                while (q.t.size > 3 && ms - q.t[0] > 1200) { q.t.removeAt(0); q.d.removeAt(0); q.x.removeAt(0) }
+            }
+            val tuoi = ms - q.tu; val giua = kotlin.math.abs(v.x) < 0.9f; val minh = maxOf(0f, kmh) / 3.6f
+            var laoToi = false
+            if (v.kind < 3 && q.t.size >= 3) {
+                val toi = -khop(q.t.map { (it - ms) / 1000f }, q.d).second          // mét mỗi giây đang lại gần
+                val qua = khop(q.d, q.x).first          // lúc ngang mình thì lệch tim làn bao nhiêu mét
+                laoToi = toi > minh + 2.5f
+                if (laoToi && qua < -1.3f && q.t.size >= 4) q.nguoc = true
+                if (q.nguoc && ((qua > -0.6f && laoToi) || (v.dist < 12f && giua))) q.nguoc = false
+            }
+            v.ma = q.ma; v.nguoc = q.nguoc
+            v.du = q.t.size >= 2 && tuoi >= (if (v.kind >= 3) 200 else if (laoToi && !giua) 800 else 350)
+        }
+    }
+
+    /** Vật gần nhất nằm trong làn của mình. Người và động vật hay băng ngang nên nới rộng thêm một nửa. */
+    fun chon(ds: List<Vat>): Vat? = ds.filter { it.du && !it.nguoc && kotlin.math.abs(it.x) < 1.75f * (if (it.kind >= 3) 1.5f else 1f) }.minByOrNull { it.dist }
 }

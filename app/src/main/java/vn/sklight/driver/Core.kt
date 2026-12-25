@@ -138,7 +138,6 @@ class Cfg(c: Context) {
     @Volatile var beep = sp.getBoolean("beep", true)
     @Volatile var voice = sp.getBoolean("voice", true)       // 0.7.0: đọc cảnh báo bằng giọng tiếng Việt
     @Volatile var sens = sp.getInt("sens", 1).coerceIn(0, 2) // 0.7.0: mức báo "Gần": 0 sớm, 1 tiêu chuẩn, 2 muộn
-    @Volatile var manLimit = sp.getInt("manLimit", 0)        // 0.7.0: giới hạn tốc độ chọn tay (0 = theo SK Light)
     @Volatile var thermal = sp.getBoolean("thermal", true)
     @Volatile var roi = sp.getBoolean("roi", true)           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
     @Volatile var tele = sp.getBoolean("tele", true)         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
@@ -168,7 +167,7 @@ class Cfg(c: Context) {
         sp.edit().putInt("src", src).putBoolean("auto", auto).putString("url1", url1).putString("url2", url2).putInt("ankFmt", ankFmt)
             .putFloat(k("horizon"), horizon).putFloat(k("vx"), vx).putFloat(k("laneK"), laneK).putFloat(k("camH"), camH).putFloat(k("vfov"), vfov).putFloat(k("front"), front).putBoolean("autoH", autoH)
             .putFloat("gap", gapSec).putInt("gapMode", gapMode).putInt("startKmh", startKmh).putBoolean("beep", beep).putBoolean("thermal", thermal)
-            .putBoolean("voice", voice).putInt("sens", sens).putInt("manLimit", manLimit)
+            .putBoolean("voice", voice).putInt("sens", sens)
             .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putBoolean("roi", roi).putBoolean("tele", tele).putInt("kinds", kinds or 1).apply()
     }
 }
@@ -269,8 +268,7 @@ class Frame(
     val level: Int, val fps: Float, val inferMs: Float, val hy: Float, val vpx: Float, val laneK: Float, val hf: Float,
     val gpu: Boolean, val hot: Boolean, val startKmh: Int,
     val calib: Int = 0, val tele: RectF? = null, // tự kiểm tra cân chỉnh bằng bề ngang ô tô: 0 ổn / chưa đủ dữ liệu, 1 đang báo XA hơn thực tế, 2 đang báo GẦN hơn thực tế, 3 không nạp được bộ nhận diện (chỉ có hình)
-    val limit: Int = 0, val limSrc: Int = 0, val over: Boolean = false, // 0.7.0: giới hạn tốc độ (0 chưa biết), nguồn 1 SK Light / 2 chọn tay, đang quá tốc độ
+    val limit: Int = 0, val limSrc: Int = 0, val over: Boolean = false, // 0.7.0: giới hạn tốc độ (0 chưa biết), nguồn 1 SK Light / 2 chọn tay / 3 bản đồ mở, đang quá tốc độ
     val sens: Int = 1,
     val spdCar: Boolean = false, val rev: Boolean = false, val turn: Int = 0, // 0.7.4: tốc độ lấy từ xe (SK Light / hộp CAN), đang lùi, xi nhan bit0 trái bit1 phải
-    val steer: Float = Float.NaN, // 0.8.0: góc vô lăng (độ, dương = đánh trái), NaN = không có tín hiệu: vẽ hành lang thẳng như cũ
 )

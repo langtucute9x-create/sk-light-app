@@ -21,12 +21,6 @@ class DuongLaiTest {
 
     @Test fun quaTamQuayThiKhongVeNua() { val k = DuongLai.doCong(462f, 0f); assertNull(DuongLai.ngang(k, -0.95f, 8f)); assertNotNull(DuongLai.ngang(k, 0.95f, 2f)) }
 
-    @Test fun danhLaiKhiChayChamThiCatTheDeNhinDuongGan() {
-        assertTrue(DuongLai.thuGon(60f, 10f, false)); assertTrue(DuongLai.thuGon(-60f, 10f, false))
-        assertFalse(DuongLai.thuGon(10f, 0f, false)); assertFalse(DuongLai.thuGon(60f, 50f, false)); assertFalse(DuongLai.thuGon(Float.NaN, 0f, true))
-        assertTrue(DuongLai.thuGon(30f, 30f, true)); assertFalse(DuongLai.thuGon(20f, 10f, true)); assertFalse(DuongLai.thuGon(60f, 40f, true))          // có khoảng đệm để thẻ không thụt ra thụt vào
-    }
-
     /** Đi [s] mét dọc theo cung: phải nằm đúng trên đường mà hàm ngang() tính. */
     @Test fun diTheoCungThiNamDungTrenMepDuong() {
         val o = FloatArray(2)

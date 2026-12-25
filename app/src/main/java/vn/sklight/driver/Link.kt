@@ -23,10 +23,12 @@ import android.os.SystemClock
 object Link {
     @Volatile private var limit = 0
     @Volatile private var limitAt = 0L
+    /** Số lấy từ biển trên app bản đồ (true) hay từ bản đồ mở, có thể là của đường bên cạnh (false). */
+    @Volatile var limitSure = true; private set
     private val inbox = Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m ->
         if (m.what == 2) {
             val t = SystemClock.elapsedRealtime()
-            limit = m.arg1.coerceIn(0, 200); limitAt = t
+            limit = m.arg1.coerceIn(0, 200); limitAt = t; limitSure = m.arg2 != 2
             // 0.7.4: SK Light 1.4.224 gửi kèm trạng thái xe đọc từ hộp CAN (không có = SK Light cũ / hộp không có firmware CAN)
             val b = try { m.peekData() } catch (_: Throwable) { null }
             if (b != null && b.containsKey("gear")) {
@@ -118,6 +120,7 @@ object Link {
                 replyTo = inbox
                 data = Bundle().apply {
                     putInt("level", level); putFloat("dist", dist); putLong("cam", camAt); putFloat("min", minD); putLong("sent", SystemClock.elapsedRealtime())
+                    putBoolean("hien", MainActivity.shown)          // 0.8.1: màn này đang hiện thì SK Light ẩn biển nổi, khỏi thấy hai biển
                 }
             })
             sending = true

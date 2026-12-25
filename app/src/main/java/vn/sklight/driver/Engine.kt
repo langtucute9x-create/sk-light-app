@@ -73,10 +73,11 @@ object Engine {
     @Volatile var autoEst = -1f          // chân trời ước lượng (trung vị), -1 chưa đủ mẫu
     private val lock = Any()
 
-    private class Raw(val r: RectF, val name: String, val kind: Int, val score: Float, val cut: Boolean)
+    private class Raw(val r: RectF, val name: String, val kind: Int, val score: Float, val cut: Boolean, val moi: Boolean = false)
     private var lastWide: List<Raw> = emptyList()
     private var lastTele: List<Raw> = emptyList()
     private var teleRect: RectF? = null
+    private var theo = TheoXe(); private var leadMa = -1
     private fun iou(a: RectF, b: RectF): Float {
         val iw = minOf(a.right, b.right) - maxOf(a.left, b.left); val ih = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
         if (iw <= 0f || ih <= 0f) return 0f
@@ -97,7 +98,6 @@ object Engine {
         cfg = Cfg(app)
         pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
         try { tone = ToneGenerator(AudioManager.STREAM_MUSIC, 90) } catch (_: Throwable) {}
-        limits.restore(cfg.manLimit)
         Trip.init(app)
         if (cfg.voice) Voice.init(app)
         inited = true
@@ -109,7 +109,7 @@ object Engine {
     private val limits = LimitPick()
     private var wasOver = false
     /** Chạm một số giới hạn trên màn Lái xe (chạm lại số đang chọn tay thì về số của SK Light). */
-    fun tapLimit(v: Int) { synchronized(limits) { limits.tap(v); cfg.manLimit = limits.manual }; cfg.save() }
+    fun tapLimit(v: Int) { synchronized(limits) { limits.tap(v) } }
     /** Đổi mức báo "Gần" (0 sớm, 1 tiêu chuẩn, 2 muộn). */
     fun setSens(s: Int) { cfg.sens = s.coerceIn(0, 2); cfg.save() }
 
@@ -121,7 +121,7 @@ object Engine {
     /** Bắt đầu một lần chạy nguồn mới: xóa số liệu làm mượt của nguồn cũ. */
     fun reset(name: String) {
         synchronized(lock) {
-            smooth = -1f; lastT = 0L; fps = 0f; lastLevel = 0; calibN = 0; calibLog = 0f; calibHy = -1f; calibCh = -1f; hzs.clear(); autoN = 0; autoEst = -1f
+            theo = TheoXe(); leadMa = -1; smooth = -1f; lastT = 0L; fps = 0f; lastLevel = 0; calibN = 0; calibLog = 0f; calibHy = -1f; calibCh = -1f; hzs.clear(); autoN = 0; autoEst = -1f
             lastWide = emptyList(); lastTele = emptyList(); teleRect = null; frames = 0L; srcW = 0; srcH = 0; lastFrameAt = 0L; srcName = name; status = "Đang kết nối…"
         }
     }
@@ -190,7 +190,7 @@ object Engine {
             val spd0 = Rules.pickSpeed(car0, if (now0 - speedAt < 4000) speedKmh else -1f)
             Link.send(app, cfg.link, 0, -1f, camAt, -1f)
             val fr0 = Frame(bmp, emptyList(), null, -1f, 0f, spd0, cfg.minDist(spd0), 0, 0f, 0f, cfg.horizon * h0, w0 / 2f + cfg.vx * w0, cfg.laneK,
-                cfg.camH * Rules.focalPx(h0, cfg.vfov), false, hot, cfg.startKmh, 3, null, spdCar = car0 >= 0, rev = Link.reverse(now0), turn = Link.turn(now0), steer = Link.steer(now0))
+                cfg.camH * Rules.focalPx(h0, cfg.vfov), false, hot, cfg.startKmh, 3, null, spdCar = car0 >= 0, rev = Link.reverse(now0), turn = Link.turn(now0))
             ui?.invoke(fr0); mirror?.invoke(fr0)
             return
         }
@@ -245,8 +245,8 @@ object Engine {
         if (tele) lastTele = found else lastWide = found
         // ghép hai lần nhìn gần nhất: cùng một vật (khung chồng nhau nhiều) thì lấy khung của ô nhìn xa vì mép đáy chính xác hơn
         val raws = ArrayList<Raw>()
-        for (t in lastTele) raws.add(Raw(RectF(t.r), t.name, t.kind, t.score, t.cut))
-        for (q in lastWide) if (lastTele.none { iou(it.r, q.r) > 0.3f }) raws.add(Raw(RectF(q.r), q.name, q.kind, q.score, q.cut))
+        for (t in lastTele) raws.add(Raw(RectF(t.r), t.name, t.kind, t.score, t.cut, tele))
+        for (q in lastWide) if (lastTele.none { iou(it.r, q.r) > 0.3f }) raws.add(Raw(RectF(q.r), q.name, q.kind, q.score, q.cut, !tele))
         // 2) người ngồi trên xe máy / xe đạp: gộp vào xe thành một vật, đáy khung lấy ở bánh xe
         val gone = HashSet<Raw>()
         for (b in raws) if (b.kind == 1 || b.kind == 2) for (q in raws) if (q.kind == 3 && q !in gone) {
@@ -254,8 +254,7 @@ object Engine {
             if (q.r.centerX() > b.r.left - pad && q.r.centerX() < b.r.right + pad && q.r.bottom > b.r.top && q.r.top < b.r.bottom) { b.r.union(q.r); gone.add(q) }
         }
         // 3) lọc theo nhóm đang bật, tính khoảng cách, chọn vật dẫn đầu
-        val boxes = ArrayList<Box>()
-        var lead: Box? = null
+        val boxes = ArrayList<Box>(); val vats = ArrayList<Vat>(); val cua = HashMap<Vat, Box>()
         var cw = 0f // tự kiểm tra cân chỉnh: tỉ số (mét theo chân trời) / (mét theo bề ngang ô tô 1,8 m) của ô tô nhìn từ sau rõ nhất
         for (q in raws) {
             if (q in gone || (kinds shr q.kind) and 1 == 0) continue
@@ -265,9 +264,9 @@ object Engine {
             val bx = Box(bb, q.name, q.kind, q.score, Rules.fromBumper(dist, cfg.front))
             boxes.add(bx)
             if (dist > 0f && dist < 150f) {
-                // chỉ lấy vật nằm trong làn của mình (theo hai mép đã căn). Người và động vật hay băng ngang nên nới rộng thêm một nửa.
-                val half = laneK * below * (if (q.kind >= 3) 1.5f else 1f)
-                if (abs(bb.centerX() - vpx) < half && (lead == null || bx.dist < lead!!.dist)) lead = bx
+                // lệch tim làn mình bao nhiêu mét, theo hai mép đã căn (nửa làn 1,75 m); TheoXe chọn xe phía trước ở dưới
+                val vt = Vat(bb.left, bb.top, bb.right, bb.bottom, q.kind, dist, (bb.centerX() - vpx) / (laneK * below) * 1.75f, q.moi)
+                vats.add(vt); cua[vt] = bx
             }
             // ô tô con nhìn từ sau / trước (khung gần vuông), không chạm mép hình, đủ to: bề ngang thật khoảng 1,8 m
             val asp = bb.width() / bb.height().coerceAtLeast(1f)
@@ -288,20 +287,22 @@ object Engine {
         val now = SystemClock.elapsedRealtime()
         if (lastT != 0L) { val f = 1000f / (now - lastT).coerceAtLeast(1); fps = if (fps == 0f) f else fps * 0.8f + f * 0.2f }
         lastT = now
-        val l = lead
-        smooth = if (l == null) -1f else if (smooth < 0f) l.dist else smooth * 0.6f + l.dist * 0.4f
-        // sai số ước lượng: đáy khung lệch khoảng 2 điểm ảnh thì khoảng cách lệch bấy nhiêu
-        val err = if (l == null) 0f else (smooth * 2f / (l.r.bottom - hy).coerceAtLeast(2f)).coerceAtLeast(1f)
         val carKmh = Link.carSpeed(now)
         val spd = Rules.pickSpeed(carKmh, if (now - speedAt < 4000) speedKmh else -1f)   // 0.7.4: tốc độ xe từ SK Light (hộp CAN) trước, GPS sau
+        theo.nhin(vats, spd, now); val dau = theo.chon(vats)          // 0.8.2: theo từng xe qua nhiều hình, bỏ xe ngược chiều sắp lướt qua bên trái
+        val l = dau?.let { cua[it] }; val ma = dau?.ma ?: -1
+        val doiXe = ma != leadMa; leadMa = ma          // đổi sang xe khác thì không trộn số mét của xe cũ
+        smooth = if (l == null) -1f else if (smooth < 0f || doiXe) l.dist else smooth * 0.6f + l.dist * 0.4f
+        // sai số ước lượng: đáy khung lệch khoảng 2 điểm ảnh thì khoảng cách lệch bấy nhiêu
+        val err = if (l == null) 0f else (smooth * 2f / (l.r.bottom - hy).coerceAtLeast(2f)).coerceAtLeast(1f)
         val rev = Link.reverse(now)
         val start = cfg.startKmh
         val minD = cfg.minDist(spd)
         // "Gần": còn cách mức tối thiểu chưa tới 15% (ít nhất 5 m); mức báo sớm / muộn đổi phần cộng thêm này
         val sens = cfg.sens
         val level = Rules.levelDrive(if (l == null) -1f else smooth, minD, sens, rev)
-        val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now)) }
-        val over = spd > 0f && overSpeed(spd, lim)
+        val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now), Link.limitSure) }
+        val over = spd > 0f && baoQuaTocDo(spd, lim, limSrc)
         // Giọng đọc (0.7.0): đọc khi trạng thái xấu đi. Không đọc được (tắt, máy không có giọng Việt) thì giữ tiếng bíp như cũ khi quá gần.
         val said = if (cfg.voice) {
             Speak.phrase(lastLevel, level, l?.kind ?: 0, wasOver, over, lim)?.let { Voice.say(it, now) } ?: false
@@ -312,9 +313,9 @@ object Engine {
         if (level == 3 && cfg.beep && voiceOn && !said && lastLevel == 3 && now - lastBeep > 2500) { lastBeep = now; try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 160) } catch (_: Throwable) {} }
         if (said) lastBeep = now
         lastLevel = level; wasOver = over
-        Trip.feed(spd, level, if (l == null) -1f else smooth, lim)
+        Trip.feed(spd, level, if (l == null) -1f else smooth, if (limSrc == 3) 0 else lim)
         Link.send(app, cfg.link, level, smooth, camAt, minD)
-        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now), steer = Link.steer(now))
+        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now))
         ui?.invoke(fr)
         mirror?.invoke(fr)
     }

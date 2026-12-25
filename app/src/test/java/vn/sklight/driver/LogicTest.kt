@@ -64,4 +64,17 @@ class LogicTest {
         now += 5 * 60_000; assertTrue(t.feed(now, 0f, 0, -1f, 60, 0.0))           // đứng yên quá 5 phút: hết chuyến
         assertEquals(stop, t.end); assertFalse(t.active)
     }
+
+    /** 25/12/2026: đường 70 mà đọc "quá tốc độ, giới hạn 50": số lấy từ bản đồ mở có thể là đường bên cạnh nên chỉ hiện, không báo. */
+    @Test fun gioiHanTuBanDoMoChiHienKhongBao() {
+        val g = LimitPick()
+        assertEquals(50 to 3, g.pick(50, sure = false))
+        assertFalse(baoQuaTocDo(80f, 50, 3)); assertTrue(baoQuaTocDo(80f, 50, 1)); assertTrue(baoQuaTocDo(80f, 50, 2)); assertFalse(baoQuaTocDo(51f, 50, 1))
+        g.tap(70); assertEquals(70 to 2, g.pick(50, sure = false))          // chọn tay thì vẫn được báo
+    }
+
+    @Test fun soChopMatRoiHienLaiThiVanGiuChonTay() {
+        val g = LimitPick()
+        g.pick(50); g.tap(70); g.pick(0); assertEquals(70 to 2, g.pick(50))
+    }
 }
