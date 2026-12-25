@@ -40,6 +40,10 @@ object DriverLink {
     /** Có tín hiệu trong 3 giây gần đây. */
     fun fresh(now: Long = SystemClock.elapsedRealtime()) = lastAt.longValue != 0L && now - lastAt.longValue <= 3000
 
+    /** 1.4.268: màn SK Driver đang hiện trước mặt (SK Driver 0.8.1 trở lên có gửi "hien"). */
+    @Volatile var hien = false
+    fun showing() = hien && fresh()
+
     /** Loại cảnh báo đang cần chạy theo SK Driver: 8 quá gần, 9 gần, 0 không. */
     fun kind(): Int {
         if ((!S.drvOn.value && !DriverSim.on.value) || lastAt.longValue == 0L) return 0

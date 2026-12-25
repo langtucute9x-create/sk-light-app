@@ -962,17 +962,37 @@ object Speaker {
 
 private fun micAllowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-/** Nút mic: chạm để nói, chạm lần nữa để hủy. */
+/** Việc của nút mic: chạm để nói, chạm lần nữa để hủy, chưa có quyền micro thì xin. */
 @Composable
-fun MicBtn(size: Int = 46) {
+private fun micTap(): () -> Unit {
     val ctx = LocalContext.current
-    val on = S.voiceState.intValue == 1
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) Voice.start(ctx) else Notice.show(ctx, L.tr("Cần quyền micro để ra lệnh bằng giọng nói."), true)
     }
+    return { if (S.voiceState.intValue == 1) Voice.close() else if (micAllowed(ctx)) Voice.start(ctx) else ask.launch(Manifest.permission.RECORD_AUDIO) }
+}
+
+/** 1.4.269: nút gọi trợ lý trên màn hình chờ. [label] = kèm chữ (màn ngang), [dim] = nút mờ cho kiểu Tối giản. */
+@Composable
+fun IdleMic(modifier: Modifier, label: Boolean, dim: Boolean = false) {
+    val tap = micTap(); val sh = RoundedCornerShape(25.dp)
+    Row(
+        modifier.height(50.dp).widthIn(min = 50.dp).clip(sh).then(if (dim) Modifier else Modifier.background(Pink)).clickable { S.lastTouch = System.currentTimeMillis(); tap() }.padding(horizontal = if (label) 18.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Filled.Mic, "Ra lệnh bằng giọng nói", tint = if (dim) Color(0x99FFFFFF) else Color.White, modifier = Modifier.size(26.dp))
+        if (label) { Spacer(Modifier.width(8.dp)); T("Trợ lý AI", 15, FontWeight.Bold, Color.White) }
+    }
+}
+
+/** Nút mic: chạm để nói, chạm lần nữa để hủy. */
+@Composable
+fun MicBtn(size: Int = 46) {
+    val on = S.voiceState.intValue == 1
+    val tap = micTap()
     Box(
         Modifier.size(size.dp).orb(on)
-            .clickable { if (on) Voice.close() else if (micAllowed(ctx)) Voice.start(ctx) else ask.launch(Manifest.permission.RECORD_AUDIO) },
+            .clickable { tap() },
         contentAlignment = Alignment.Center
     ) { Icon(Icons.Filled.Mic, "Ra lệnh bằng giọng nói", tint = if (on) Color.White else Pink, modifier = Modifier.size((size / 2).dp)) }
 }

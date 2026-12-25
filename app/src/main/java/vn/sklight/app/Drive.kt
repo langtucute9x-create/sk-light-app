@@ -94,7 +94,7 @@ object Gps {
             S.speedKmh.floatValue = if (l.hasSpeed()) l.speed * 3.6f else 0f
             if (l.hasSpeed()) S.gpsAt = System.currentTimeMillis()
             S.setPlace(l.latitude, l.longitude)
-            Limit.onLocation(l.latitude, l.longitude, S.speedKmh.floatValue)
+            Limit.onLocation(l.latitude, l.longitude, S.speedKmh.floatValue, if (l.hasBearing()) l.bearing else null)
             LimitSign.sync()
             AlertBridge.refresh()                               // xét quá tốc độ ngay khi GPS có số mới, không chờ lần đọc màn hình kế tiếp
         }

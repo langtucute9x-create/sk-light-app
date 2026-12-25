@@ -167,7 +167,7 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
     // biển giới hạn tốc độ, cảnh báo quá tốc độ và chỉ dẫn rẽ nằm ngay trên hai đồng hồ (1.4.243); hộp không báo tốc độ thì đồng hồ hiện tốc độ GPS
     val limit = S.speedLimit.intValue
     val spdNow = v?.speed ?: S.carSpeed()
-    val hud = Hud(limit, limit > 0 && spdNow > limit, if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.dialSpeed() else -1)
+    val hud = Hud(limit, Upg.quaGioiHan(Limit.source, limit, spdNow), if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.dialSpeed() else -1)
     Cluster(v ?: BLANK, v != null, false, blink, roll, avail = avail, bare = true, hud = hud)
 }
 

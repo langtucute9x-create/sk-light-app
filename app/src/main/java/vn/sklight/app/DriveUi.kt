@@ -328,7 +328,7 @@ private fun NavCard(hero: Boolean, wide: Boolean) {
             if (line.isNotEmpty()) Text(line, fontSize = (if (hero) 22 else 16).sp, fontWeight = FontWeight.SemiBold, color = Color.White, fontFamily = Inter, maxLines = if (hero) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (hero && S.navApp.value.isNotEmpty()) Text(S.navApp.value, fontSize = 13.sp, color = DimTxt, fontFamily = Inter, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (S.speedLimit.intValue > 0) { Spacer(Modifier.width(10.dp)); SpeedSign(S.speedLimit.intValue, if (hero) 76.dp else 52.dp, S.carSpeed() > S.speedLimit.intValue) }
+        if (S.speedLimit.intValue > 0) { Spacer(Modifier.width(10.dp)); SpeedSign(S.speedLimit.intValue, if (hero) 76.dp else 52.dp, Upg.quaGioiHan(Limit.source, S.speedLimit.intValue, S.carSpeed())) }
         else if (S.limitNoData.value) { Spacer(Modifier.width(10.dp)); NoLimitTag(hero) }
     }
 }
@@ -410,7 +410,7 @@ private fun AnalogClock(cal: Calendar, d: Dp, accent: Color) {
 /** Vòng tốc độ 0..160 km/h, có vạch đỏ ở mức giới hạn nếu biết. */
 @Composable
 private fun SpeedGauge(spd: Int, limit: Int, d: Dp, cA: Color, cB: Color) {
-    val over = limit > 0 && spd > limit
+    val over = Upg.quaGioiHan(Limit.source, limit, spd)
     Box(Modifier.size(d), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val sw = size.minDimension * 0.07f
@@ -460,7 +460,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
     val nav = S.navOn.value
     val spd = S.carSpeed()
     val limit = S.speedLimit.intValue
-    val spdColor = if (limit > 0 && spd > limit) LimitRed else Color.White
+    val spdColor = if (Upg.quaGioiHan(Limit.source, limit, spd)) LimitRed else Color.White
     Box(Modifier.fillMaxSize().background(if (bg == 1) Color.Black else Color(0xFF0D0F15)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = exit)) {
         if (photo != null) {
             Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -565,20 +565,24 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
                     Text(S.song.value, fontSize = 16.sp, color = DimTxt, fontFamily = Inter, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (!plain) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Scenes.all().forEachIndexed { i, sc ->
-                    val on = S.sceneSel.intValue == i
-                    Row(
-                        Modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Color(0x38FFFFFF) else Color(0x14FFFFFF))
-                            .border(1.dp, if (on) Color.White else Color(0x40FFFFFF), RoundedCornerShape(25.dp))
-                            .clickable { Scenes.apply(i); S.lastTouch = System.currentTimeMillis() }.padding(start = 14.dp, end = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(18.dp).clip(CircleShape).background(sceneBrush(sc)))
-                        Spacer(Modifier.width(10.dp))
-                        T(sc.name, 15, FontWeight.Bold, Color.White)
+            if (!plain) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Scenes.all().forEachIndexed { i, sc ->
+                        val on = S.sceneSel.intValue == i
+                        Row(
+                            Modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Color(0x38FFFFFF) else Color(0x14FFFFFF))
+                                .border(1.dp, if (on) Color.White else Color(0x40FFFFFF), RoundedCornerShape(25.dp))
+                                .clickable { Scenes.apply(i); S.lastTouch = System.currentTimeMillis() }.padding(start = 14.dp, end = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(sceneBrush(sc)))
+                            Spacer(Modifier.width(10.dp))
+                            T(sc.name, 15, FontWeight.Bold, Color.White)
+                        }
                     }
                 }
+                Spacer(Modifier.width(10.dp))
+                IdleMic(Modifier, wide)          // đứng yên ở góc phải, hàng bối cảnh cuộn bên cạnh
             }
         }
         // kiểu Tối giản không có hàng nút phía trên: để một nút mờ ở góc để vẫn đổi được kiểu
@@ -586,6 +590,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
             Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(10.dp).size(46.dp).clip(CircleShape).clickable(onClick = nextStyle),
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Autorenew, "Đổi kiểu màn hình chờ", tint = Color(0x66FFFFFF), modifier = Modifier.size(22.dp)) }
+        if (plain) IdleMic(Modifier.align(Alignment.BottomEnd).systemBarsPadding().padding(10.dp), false, dim = true)
     }
 }
 

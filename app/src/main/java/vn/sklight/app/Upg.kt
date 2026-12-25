@@ -83,6 +83,9 @@ object Upg {
      */
     fun speedAlert(source: Int, limit: Int, speed: Int, already: Boolean): Boolean = source != 2 && limit > 0 && speed > (if (already) limit else limit + 3)
 
+    /** 1.4.268: tô đỏ tốc độ khi vượt giới hạn. Số từ bản đồ mở chỉ để tham khảo nên không tô đỏ, cùng lý do với [speedAlert]. */
+    fun quaGioiHan(source: Int, limit: Int, speed: Int): Boolean = source != 2 && limit > 0 && speed > limit
+
     /**
      * Mất kết nối giữa lúc nạp CAN: hộp đang ở bộ nạp, nối lại kiểu thường sẽ gửi cả chuỗi lệnh hỏi vào bộ nạp. Còn tệp và chưa quá 3 lần
      * thì nối lại "trần" rồi nạp tiếp (công cụ bàn thử hop_ble.py làm đúng cách này, hộp bị ngắt giữa chừng nạp lại vẫn được).

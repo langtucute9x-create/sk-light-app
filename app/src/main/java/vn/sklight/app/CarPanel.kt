@@ -119,7 +119,7 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
     private fun zone() = if (txt()) Tx.zone.intValue else S.czone.intValue
     private fun colOf(z: Int) = (if (txt()) Tx.col[z] else S.col[z]) and 0xFFFFFF
     private fun bri9() = if (txt()) Tx.bri[Tx.zone.intValue].coerceIn(0, 9) else Math.round(S.bri[S.zone.intValue] * 9 / 100f).coerceIn(0, 9)
-    private fun over() = S.speedLimit.intValue > 0 && S.carSpeed() > S.speedLimit.intValue
+    private fun over() = Upg.quaGioiHan(Limit.source, S.speedLimit.intValue, S.carSpeed())
     private fun nightOn() = if (txt()) Tx.night.value else S.nightOn.value
     private fun sig(): String {
         val now = System.currentTimeMillis()

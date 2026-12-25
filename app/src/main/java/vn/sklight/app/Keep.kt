@@ -31,7 +31,11 @@ import kotlin.math.abs
 
 /** Dịch vụ chạy nền: giữ kết nối với hộp đèn (tự nối lại), và giữ nút nổi trên màn hình. */
 class KeepService : Service() {
-    companion object { @Volatile var alive = false }
+    companion object {
+        @Volatile var alive = false
+        @Volatile var dangBat = false      // đã bảo bật, dịch vụ chưa kịp chạy lên
+        @Volatile var tatNgay = false      // bị bảo tắt trong lúc đó: chạy lên rồi tự tắt
+    }
     private val h = Handler(Looper.getMainLooper())
     private var lostSince = 0L
     private var swiped = false      // 1.4.263: app bị vuốt tắt lúc đang nạp firmware, nạp xong mới ngắt hộp
@@ -96,7 +100,9 @@ class KeepService : Service() {
                 if (!ok) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             }
             else startForeground(1, n)
-        } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
+        } catch (e: Exception) { dangBat = false; stopSelf(); return START_NOT_STICKY }
+        dangBat = false
+        if (tatNgay) { tatNgay = false; stopSelf(); return START_NOT_STICKY }
         alive = true
         if (S.bgGps()) Gps.start(this)
         lostSince = 0L; swiped = false

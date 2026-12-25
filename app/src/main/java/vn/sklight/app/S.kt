@@ -568,10 +568,15 @@ object S {
     fun syncService(ctx: Context = app, boot: Boolean = false) {
         val c = ctx.applicationContext
         try {
-            if (!(bgAlways() || boot || connected.value || ble.wants)) { c.stopService(Intent(c, KeepService::class.java)); return }
+            if (!(bgAlways() || boot || connected.value || ble.wants)) {
+                // 1.4.269: vừa bảo bật mà dịch vụ chưa kịp chạy thì tắt ngay là Android cho sập app; để dịch vụ chạy lên rồi tự tắt
+                if (KeepService.dangBat) KeepService.tatNgay = true else c.stopService(Intent(c, KeepService::class.java))
+                return
+            }
             if (Build.VERSION.SDK_INT >= 31 && c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+            KeepService.tatNgay = false; KeepService.dangBat = true
             c.startForegroundService(Intent(c, KeepService::class.java))
-        } catch (_: Exception) {}
+        } catch (_: Exception) { KeepService.dangBat = false }
     }
     // chế độ tự tạo (id >= 100) đọc tốc độ trực tiếp, không cần gửi lại lệnh hiệu ứng
     fun setSpeed(v: Int) { if (v != speed.intValue) { speed.intValue = v; if (mode.intValue < 100) sendEffect() } }

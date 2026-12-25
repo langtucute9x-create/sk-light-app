@@ -51,15 +51,17 @@ object Limit {
 
     // Vùng đường đã tải (1.4.149): tải một lần các đoạn có maxspeed trong bán kính 400 m rồi tra tại máy cho mọi vị trí trong vùng,
     // ra gần mép vùng (cách tâm > 250 m) hoặc quá 15 phút mới tải lại. Trước đây mỗi 12 giây gọi máy chủ một lần → hay hết giờ chờ.
-    private class Way(val v: Int, val g: List<DoubleArray>)
-    @Volatile private var ways: List<Way> = emptyList()
+    // 1.4.268: tải cả đường KHÔNG ghi giới hạn, để biết xe đang ở đường nào thay vì mượn số của đường bên (xem KhopDuong)
+    @Volatile private var ways: List<KhopDuong.Duong> = emptyList()
+    @Volatile private var huong: Float? = null          // hướng xe chạy theo GPS, giữ số cuối khi xe chậm
     @Volatile private var areaLat = Double.NaN
     @Volatile private var areaLon = Double.NaN
     @Volatile private var areaAt = 0L
     private var fails = 0
 
     /** Gọi mỗi lần GPS có vị trí mới. */
-    fun onLocation(lat: Double, lon: Double, kmh: Float) {
+    fun onLocation(lat: Double, lon: Double, kmh: Float, bearing: Float? = null) {
+        if (bearing != null && kmh >= 8f) huong = bearing
         if (kmh < 5f && osm > 0) osmAt = System.currentTimeMillis()      // xe đứng yên (chờ đèn đỏ): vẫn là đoạn đường đó, giữ giới hạn đã tra
         if (S.limitOsm.value && kmh >= 5f && !areaLat.isNaN() && dist(lat, lon, areaLat, areaLon) < 380.0) {
             val v = nearest(lat, lon); osm = v; osmAt = System.currentTimeMillis()
@@ -84,15 +86,7 @@ object Limit {
         }.start()
     }
 
-    private fun nearest(lat: Double, lon: Double): Int {
-        var best = 0; var bestD = Double.MAX_VALUE
-        for (w in ways) {
-            var d = Double.MAX_VALUE
-            for (j in 0 until w.g.size - 1) d = minOf(d, segDist(lat, lon, w.g[j], w.g[j + 1]))
-            if (d < bestD) { bestD = d; best = w.v }
-        }
-        return if (bestD <= 30.0) best else 0
-    }
+    private fun nearest(lat: Double, lon: Double): Int = KhopDuong.chon(lat, lon, huong, ways, osm)
 
     @Volatile private var qInfo = ""
     private fun note(t: String) { main.post { S.limitNote.value = t } }
@@ -100,16 +94,6 @@ object Limit {
     private fun dist(a: Double, b: Double, c: Double, d: Double): Double {
         val k = 111320.0
         return hypot((a - c) * k, (b - d) * k * cos(Math.toRadians(a)))
-    }
-
-    /** Khoảng cách (m) từ điểm tới đoạn thẳng AB, tính trên mặt phẳng cục bộ. */
-    private fun segDist(lat: Double, lon: Double, a: DoubleArray, b: DoubleArray): Double {
-        val k = 111320.0; val kx = k * cos(Math.toRadians(lat))
-        val px = (lon - a[1]) * kx; val py = (lat - a[0]) * k
-        val bx = (b[1] - a[1]) * kx; val by = (b[0] - a[0]) * k
-        val l2 = bx * bx + by * by
-        val t = if (l2 < 1e-6) 0.0 else ((px * bx + py * by) / l2).coerceIn(0.0, 1.0)
-        return hypot(px - bx * t, py - by * t)
     }
 
     private fun parse(s: String): Int {
@@ -156,8 +140,8 @@ object Limit {
         } catch (_: Exception) { null }
     }
 
-    private fun load(lat: Double, lon: Double): List<Way> {
-        val q = "[out:json][timeout:15];way(around:400,$lat,$lon)[\"highway\"][\"maxspeed\"];out tags geom;"
+    private fun load(lat: Double, lon: Double): List<KhopDuong.Duong> {
+        val q = "[out:json][timeout:15];way(around:400,$lat,$lon)[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$\"];out tags geom;"
         var last: Exception? = null; var firstErr = ""
         for (k in SERVERS.indices) {
             val i = (good + k) % SERVERS.size
@@ -171,16 +155,15 @@ object Limit {
                 val body = c.inputStream.bufferedReader().use { it.readText() }
                 c.disconnect()
                 val els = JSONObject(body).optJSONArray("elements") ?: throw Exception("trả về rỗng")
-                val out = ArrayList<Way>()
+                val out = ArrayList<KhopDuong.Duong>()
                 for (n in 0 until els.length()) {
                     val e = els.getJSONObject(n)
                     val v = parse(e.optJSONObject("tags")?.optString("maxspeed") ?: "")
-                    if (v == 0) continue
                     val g = e.optJSONArray("geometry") ?: continue
-                    out.add(Way(v, (0 until g.length()).map { val p = g.getJSONObject(it); doubleArrayOf(p.getDouble("lat"), p.getDouble("lon")) }))
+                    out.add(KhopDuong.Duong(v, (0 until g.length()).map { val p = g.getJSONObject(it); doubleArrayOf(p.getDouble("lat"), p.getDouble("lon")) }))
                 }
                 good = i
-                qInfo = "máy chủ ${i + 1}, ${out.size} đoạn có giới hạn trong 400 m" + if (out.isEmpty()) " (OSM chưa có dữ liệu khu này)" else ""
+                qInfo = "máy chủ ${i + 1}, ${out.count { it.v > 0 }} trên ${out.size} đoạn đường có giới hạn trong 400 m" + if (out.none { it.v > 0 }) " (OSM chưa có dữ liệu khu này)" else ""
                 return out
             } catch (e: Exception) { last = Exception("máy chủ ${i + 1}: " + (e.message ?: e.javaClass.simpleName).replace("javax.net.ssl.SSLHandshakeException: ", "").replace("java.security.cert.CertificateException: ", "").take(140), e) }
             if (k == 0) firstErr = last?.message ?: ""
@@ -188,31 +171,4 @@ object Limit {
         throw Exception(firstErr + if (last?.message != firstErr) " | " + (last?.message ?: "") else "")
     }
 
-    @Suppress("unused")
-    private fun query(lat: Double, lon: Double): Int {
-        val q = "[out:json][timeout:6];way(around:30,$lat,$lon)[\"highway\"][\"maxspeed\"];out tags geom;"
-        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-        c.connectTimeout = 4000; c.readTimeout = 7000; c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("User-Agent", "SK-Light/${S.VER}")
-        c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-        if (c.responseCode != 200) { val rc = c.responseCode; c.disconnect(); qInfo = "máy chủ trả mã $rc"; return 0 }
-        val body = c.inputStream.bufferedReader().use { it.readText() }
-        c.disconnect()
-        val els = JSONObject(body).optJSONArray("elements") ?: run { qInfo = "trả về rỗng"; return 0 }
-        qInfo = if (els.length() == 0) "không có đoạn đường nào trong 30 m ghi giới hạn (OSM chưa có dữ liệu)" else "${els.length()} đoạn có giới hạn trong 30 m"
-        var best = 0; var bestD = Double.MAX_VALUE
-        for (i in 0 until els.length()) {
-            val e = els.getJSONObject(i)
-            val v = parse(e.optJSONObject("tags")?.optString("maxspeed") ?: "")
-            if (v == 0) continue
-            val g = e.optJSONArray("geometry") ?: continue
-            var d = Double.MAX_VALUE
-            for (j in 0 until g.length() - 1) {
-                val p = g.getJSONObject(j); val n = g.getJSONObject(j + 1)
-                d = minOf(d, segDist(lat, lon, doubleArrayOf(p.getDouble("lat"), p.getDouble("lon")), doubleArrayOf(n.getDouble("lat"), n.getDouble("lon"))))
-            }
-            if (d < bestD) { bestD = d; best = v }
-        }
-        return if (bestD <= 30.0) best else 0
-    }
 }

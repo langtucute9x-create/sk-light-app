@@ -27,6 +27,7 @@ class DriverInService : Service() {
                 S.init(this)
                 val b = m.data
                 DriverLink.onSignal(b.getInt("level", 0), b.getFloat("dist", -1f), b.getLong("cam", 0L), b.getLong("sent", 0L), false, b.getFloat("min", -1f))
+                val h0 = b.getBoolean("hien", false); if (h0 != DriverLink.hien) { DriverLink.hien = h0; LimitSign.sync() }
                 val to = m.replyTo
                 val lim = S.speedLimit.intValue
                 val now = android.os.SystemClock.elapsedRealtime()

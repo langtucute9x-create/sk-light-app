@@ -17,7 +17,7 @@ import kotlin.math.abs
 /**
  * Biển giới hạn tốc độ nổi trên ứng dụng khác. Chỉ hiện khi giới hạn đang lấy từ bản đồ mở (OpenStreetMap), tức là không có app bản đồ nào
  * đang hiện biển (không mở bản đồ, hoặc Google Maps không có biển), để thay cho biển của app bản đồ. Trong SK Light thì hình Mô phỏng đã có biển.
- * Số đổi màu đỏ khi xe đang chạy quá giới hạn. Kéo được sang chỗ khác. Cần quyền hiển thị trên ứng dụng khác (cùng quyền với nút nổi).
+ * Chỉ để tham khảo nên không đổi màu khi chạy quá (1.4.268). SK Driver đang mở thì ẩn vì SK Driver đã có biển riêng. Kéo được sang chỗ khác. Cần quyền hiển thị trên ứng dụng khác (cùng quyền với nút nổi).
  */
 @SuppressLint("StaticFieldLeak", "ClickableViewAccessibility")
 object LimitSign {
@@ -28,7 +28,7 @@ object LimitSign {
     @Volatile var rect: Rect? = null
 
     private class SignView(c: Context) : View(c) {
-        var n = 0; var over = false
+        var n = 0
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(cv: Canvas) {
             val s = minOf(width, height).toFloat(); val cx = width / 2f; val cy = height / 2f
@@ -42,7 +42,7 @@ object LimitSign {
             }
             p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt(); cv.drawCircle(cx, cy, s * 0.48f, p)
             p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.11f; p.color = 0xFFE53935.toInt(); cv.drawCircle(cx, cy, s * 0.42f, p)
-            p.style = Paint.Style.FILL; p.color = if (over) 0xFFD50000.toInt() else 0xFF111111.toInt()
+            p.style = Paint.Style.FILL; p.color = 0xFF111111.toInt()
             p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER; p.textSize = s * (if (n >= 100) 0.34f else 0.42f)
             cv.drawText(n.toString(), cx, cy - (p.descent() + p.ascent()) / 2f, p)
         }
@@ -53,11 +53,10 @@ object LimitSign {
         try {
             val c = S.app.applicationContext
             val lim = S.speedLimit.intValue
-            val want = S.limitOsm.value && ((Limit.source == 2 && lim > 0) || S.limitNoData.value) && !S.uiStarted && Settings.canDrawOverlays(c)
+            val want = S.limitOsm.value && ((Limit.source == 2 && lim > 0) || S.limitNoData.value) && !S.uiStarted && !DriverLink.showing() && Settings.canDrawOverlays(c)
             if (!want) { hide(); return }
-            val over = S.carSpeed() > lim
             val v = view
-            if (v != null) { if (v.n != lim || v.over != over) { v.n = lim; v.over = over; v.invalidate() }; return }
+            if (v != null) { if (v.n != lim) { v.n = lim; v.invalidate() }; return }
             val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val d = c.resources.displayMetrics.density
             val size = (64 * d).toInt()
@@ -65,7 +64,7 @@ object LimitSign {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
             l.gravity = Gravity.TOP or Gravity.START
             l.x = if (px >= 0) px else (16 * d).toInt(); l.y = if (py >= 0) py else (110 * d).toInt()
-            val nv = SignView(c).apply { n = lim; this.over = over }
+            val nv = SignView(c).apply { n = lim }
             var dx = 0f; var dy = 0f; var sx = 0; var sy = 0
             nv.setOnTouchListener { _, e ->
                 when (e.action) {
