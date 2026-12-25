@@ -83,4 +83,18 @@ class RulesTest {
             assertEquals(hy, Rules.horizonFromCar(bottom, widthPx, 1.25f), 0.01f)
         }
     }
+
+    // 0.7.4: tốc độ xe từ SK Light (hộp CAN) được dùng trước GPS; số R tạm dừng cảnh báo xe phía trước
+    @Test fun tocDoXeTruocGps() {
+        assertEquals(52f, Rules.pickSpeed(52, 48f), 0f)
+        assertEquals(0f, Rules.pickSpeed(0, 30f), 0f)
+        assertEquals(48f, Rules.pickSpeed(-1, 48f), 0f)
+        assertEquals(-1f, Rules.pickSpeed(-1, -1f), 0f)
+    }
+
+    @Test fun soLuiTamDungCanhBao() {
+        assertEquals(3, Rules.levelDrive(10f, 35f, 1, false))
+        assertEquals(0, Rules.levelDrive(10f, 35f, 1, true))
+        assertEquals(0, Rules.levelDrive(-1f, 35f, 1, true))
+    }
 }

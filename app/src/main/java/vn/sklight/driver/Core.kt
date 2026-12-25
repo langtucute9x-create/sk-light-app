@@ -221,6 +221,12 @@ object Rules {
     fun horizonFromCar(bottom: Float, widthPx: Float, camH: Float): Float = bottom - camH * widthPx / 1.8f
 
     /** Mức cảnh báo: 0 không có vật, 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ / chưa có GPS. [dist] < 0 = không có vật dẫn đầu. */
+    /** 0.7.4: tốc độ dùng cho cảnh báo: tốc độ xe từ SK Light nếu có (>= 0), không thì GPS (-1 = chưa có). */
+    fun pickSpeed(car: Int, gps: Float): Float = if (car >= 0) car.toFloat() else gps
+
+    /** 0.7.4: đang lùi (số R) thì tạm dừng cảnh báo xe phía trước: mức 0, không đọc, không bíp, SK Light không nháy đèn. */
+    fun levelDrive(dist: Float, minD: Float, sens: Int, reverse: Boolean): Int = if (reverse) 0 else level(dist, minD, sens)
+
     fun level(dist: Float, minD: Float, sens: Int = 1): Int = if (dist < 0f) 0 else if (minD < 0f) 4 else if (dist < minD) 3 else if (dist < nearDist(minD, sens)) 2 else 1
 
     /** Tiêu cự tính bằng điểm ảnh từ chiều cao hình và góc nhìn dọc (độ). */
@@ -265,4 +271,6 @@ class Frame(
     val calib: Int = 0, val tele: RectF? = null, // tự kiểm tra cân chỉnh bằng bề ngang ô tô: 0 ổn / chưa đủ dữ liệu, 1 đang báo XA hơn thực tế, 2 đang báo GẦN hơn thực tế, 3 không nạp được bộ nhận diện (chỉ có hình)
     val limit: Int = 0, val limSrc: Int = 0, val over: Boolean = false, // 0.7.0: giới hạn tốc độ (0 chưa biết), nguồn 1 SK Light / 2 chọn tay, đang quá tốc độ
     val sens: Int = 1,
+    val spdCar: Boolean = false, val rev: Boolean = false, val turn: Int = 0, // 0.7.4: tốc độ lấy từ xe (SK Light / hộp CAN), đang lùi, xi nhan bit0 trái bit1 phải
+    val steer: Float = Float.NaN, // 0.8.0: góc vô lăng (độ, dương = đánh trái), NaN = không có tín hiệu: vẽ hành lang thẳng như cũ
 )

@@ -11,8 +11,8 @@ android {
         applicationId = "vn.sklight.driver"
         minSdk = 29
         targetSdk = 36
-        versionCode = 38
-        versionName = "0.7.3"
+        versionCode = 40
+        versionName = "0.8.0-thu"
         // Bản thường chỉ đóng gói cho chip ARM (điện thoại, màn hình xe). Máy ảo thử nghiệm trên GitHub là x86_64: đặt biến EMU=1 để thêm.
         ndk { abiFilters += if (System.getenv("EMU") != null) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -56,6 +56,17 @@ android {
         checkReleaseBuilds = false
     }
 }
+
+// Mô hình nhận diện det.tflite không nằm trong kho (GitHub Actions tải lúc build, xem .github/workflows/build.yml).
+// Build trên máy mà thiếu tệp thì APK chạy được nhưng báo "không chạy được bộ nhận diện" (0.7.3 / 0.7.4 build tay 14/12): chặn luôn.
+val kiemMoHinh by tasks.registering {
+    val f = file("src/main/assets/det.tflite")
+    doLast {
+        if (!f.exists() || f.length() < 1_000_000L)
+            throw GradleException("Thiếu app/src/main/assets/det.tflite (mô hình nhận diện). Tải efficientdet_lite0 int8 theo .github/workflows/build.yml rồi build lại.")
+    }
+}
+tasks.named("preBuild") { dependsOn(kiemMoHinh) }
 
 dependencies {
     testImplementation("junit:junit:4.13.2")

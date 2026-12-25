@@ -106,3 +106,53 @@ class TripLog {
 
     private fun add(e: TripEvent) { events.add(e); if (events.size > 200) events.removeAt(0) }
 }
+
+/**
+ * Đường xe sẽ đi theo góc vô lăng (0.8.0), tính cho mặt đường phẳng. Gốc là giữa cầu sau, vì cầu sau luôn lăn theo cung tròn quanh tâm quay.
+ * Hai hệ số đo từ log MG5 thật (24/12): lệch tốc độ hai bánh cùng cầu 0,00065 mỗi độ vô lăng, vết bánh 1,56 m; chạy nhanh thì xe quay ít hơn một chút.
+ * Xe khác phải đo lại hai hệ số này.
+ */
+object DuongLai {
+    private const val CONG_MOI_DO = 0.000417f          // 1/m cho mỗi độ vô lăng
+    private const val GIAM_THEO_TOC = 0.0005f          // theo (m/s) bình phương
+    const val CAM_TOI_CAU_SAU = 1.6f                   // camera sau kính lái nằm trước cầu sau khoảng 1,6 m
+    const val NUA_XE = 0.95f                           // nửa bề ngang xe, cộng chút dư
+
+    /** Độ cong (1/m), dương = sang trái. [goc] độ vô lăng, dương = đánh trái; NaN = không có tín hiệu. */
+    fun doCong(goc: Float, kmh: Float): Float {
+        if (goc.isNaN() || kotlin.math.abs(goc) < 3f) return 0f
+        val v = maxOf(0f, kmh) / 3.6f
+        return goc * CONG_MOI_DO / (1f + GIAM_THEO_TOC * v * v)
+    }
+
+    /** Mép đường cách tim xe [mep] mét (dương = phải), ở chỗ cách camera [truoc] mét về phía trước: nằm lệch ngang bao nhiêu mét. null = đường đã quay ngang, không tới chỗ đó. */
+    fun ngang(cong: Float, mep: Float, truoc: Float): Float? {
+        if (kotlin.math.abs(cong) < 1e-5f) return mep
+        val y = truoc + CAM_TOI_CAU_SAU
+        val r = 1f / cong; val rm = r + mep          // tâm quay nằm bên trái r mét; mép phải xa tâm hơn khi đánh trái
+        val trong = rm * rm - y * y
+        if (rm * r <= 0f || trong <= (0.17f * rm) * (0.17f * rm)) return null          // quay quá 80 độ
+        return (if (r > 0f) kotlin.math.sqrt(trong) else -kotlin.math.sqrt(trong)) - r
+    }
+
+    /** Điểm sau khi đi [s] mét từ cầu sau dọc theo cung, trên mép [mep]: ra[0] lệch ngang (dương = phải), ra[1] cách camera về phía trước, đều là mét. */
+    fun theo(cong: Float, mep: Float, s: Float, ra: FloatArray) {
+        if (kotlin.math.abs(cong) < 1e-5f) { ra[0] = mep; ra[1] = s - CAM_TOI_CAU_SAU; return }
+        val r = 1f / cong; val rm = r + mep; val g = s * kotlin.math.abs(cong)
+        ra[0] = rm * kotlin.math.cos(g) - r; ra[1] = kotlin.math.abs(rm) * kotlin.math.sin(g) - CAM_TOI_CAU_SAU
+    }
+
+    /** Đang đánh lái khi chạy chậm: cất ba thẻ dưới đáy để thấy đoạn đường ngay trước đầu xe. [dangGon] = đang cất sẵn. */
+    fun thuGon(goc: Float, kmh: Float, dangGon: Boolean): Boolean {
+        if (goc.isNaN()) return false
+        val g = kotlin.math.abs(goc)
+        return if (dangGon) g > 25f && kmh < 35f else g > 45f && kmh < 25f
+    }
+
+    /** Độ rõ 0..1 của vạch dẫn: rõ khi chạy chậm (dưới 20 km/h) hoặc đánh lái nhiều; chạy nhanh mà lái thẳng thì mờ hẳn cho đỡ rối. */
+    fun doRo(goc: Float, kmh: Float): Float {
+        if (goc.isNaN()) return 0f
+        val cham = (40f - maxOf(0f, kmh)) / 20f; val danh = (kotlin.math.abs(goc) - 30f) / 60f
+        return maxOf(cham, danh).coerceIn(0f, 1f)
+    }
+}

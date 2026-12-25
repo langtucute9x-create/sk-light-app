@@ -186,10 +186,11 @@ object Engine {
             // Không nạp được mô hình nhận diện (máy không hỗ trợ): vẫn hiện hình camera và báo rõ, không để màn hình đen.
             val w0 = bmp.width.toFloat(); val h0 = bmp.height.toFloat()
             val now0 = SystemClock.elapsedRealtime()
-            val spd0 = if (now0 - speedAt < 4000) speedKmh else -1f
+            val car0 = Link.carSpeed(now0)
+            val spd0 = Rules.pickSpeed(car0, if (now0 - speedAt < 4000) speedKmh else -1f)
             Link.send(app, cfg.link, 0, -1f, camAt, -1f)
             val fr0 = Frame(bmp, emptyList(), null, -1f, 0f, spd0, cfg.minDist(spd0), 0, 0f, 0f, cfg.horizon * h0, w0 / 2f + cfg.vx * w0, cfg.laneK,
-                cfg.camH * Rules.focalPx(h0, cfg.vfov), false, hot, cfg.startKmh, 3, null)
+                cfg.camH * Rules.focalPx(h0, cfg.vfov), false, hot, cfg.startKmh, 3, null, spdCar = car0 >= 0, rev = Link.reverse(now0), turn = Link.turn(now0), steer = Link.steer(now0))
             ui?.invoke(fr0); mirror?.invoke(fr0)
             return
         }
@@ -291,12 +292,14 @@ object Engine {
         smooth = if (l == null) -1f else if (smooth < 0f) l.dist else smooth * 0.6f + l.dist * 0.4f
         // sai số ước lượng: đáy khung lệch khoảng 2 điểm ảnh thì khoảng cách lệch bấy nhiêu
         val err = if (l == null) 0f else (smooth * 2f / (l.r.bottom - hy).coerceAtLeast(2f)).coerceAtLeast(1f)
-        val spd = if (now - speedAt < 4000) speedKmh else -1f
+        val carKmh = Link.carSpeed(now)
+        val spd = Rules.pickSpeed(carKmh, if (now - speedAt < 4000) speedKmh else -1f)   // 0.7.4: tốc độ xe từ SK Light (hộp CAN) trước, GPS sau
+        val rev = Link.reverse(now)
         val start = cfg.startKmh
         val minD = cfg.minDist(spd)
         // "Gần": còn cách mức tối thiểu chưa tới 15% (ít nhất 5 m); mức báo sớm / muộn đổi phần cộng thêm này
         val sens = cfg.sens
-        val level = Rules.level(if (l == null) -1f else smooth, minD, sens)
+        val level = Rules.levelDrive(if (l == null) -1f else smooth, minD, sens, rev)
         val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now)) }
         val over = spd > 0f && overSpeed(spd, lim)
         // Giọng đọc (0.7.0): đọc khi trạng thái xấu đi. Không đọc được (tắt, máy không có giọng Việt) thì giữ tiếng bíp như cũ khi quá gần.
@@ -311,7 +314,7 @@ object Engine {
         lastLevel = level; wasOver = over
         Trip.feed(spd, level, if (l == null) -1f else smooth, lim)
         Link.send(app, cfg.link, level, smooth, camAt, minD)
-        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens)
+        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now), steer = Link.steer(now))
         ui?.invoke(fr)
         mirror?.invoke(fr)
     }

@@ -78,6 +78,9 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private var tintA = 0f
     private var tintCol = Ui.AMBER
     private var pressed = 0
+    private var steerA = Float.NaN
+    private var gon = false
+    private var gonA = 0f
 
     /** Vùng chạm: mã việc 1 cân chỉnh, 2 cài đặt, 3 chuyến đi, 1000 + số = chọn giới hạn, 200 nhạy hơn, 201 ít nhạy hơn. */
     private val hitR = ArrayList<RectF>()
@@ -137,25 +140,35 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         // ---- hành lang làn: từ mép dưới hình tới vật phía trước (không có vật thì tới gần chân trời)
         val nearB = bh - fr.hy
         val farB = if (lead != null) (lead.r.bottom - fr.hy).coerceIn(4f, nearB) else min(8f, nearB)
-        if (nearB > farB) {
+        // 0.8.0: có góc vô lăng thì uốn hành lang theo đường xe sẽ đi; làm mượt để không giật giữa hai lần nhận tín hiệu
+        val lai = if (fr.rev) Float.NaN else fr.steer
+        steerA = if (lai.isNaN()) Float.NaN else if (steerA.isNaN()) lai else steerA + (lai - steerA) * 0.25f
+        val cong = DuongLai.doCong(steerA, fr.speed)
+        val ro = DuongLai.doRo(steerA, fr.speed)
+        val lan = if (fr.level == 2 || fr.level == 3) 1f else 1f - ro          // đã có đường dẫn thì hành lang nhường chỗ, trừ khi đang cảnh báo gần
+        if (lan < 0.03f) Unit
+        else if (nearB > farB && cong != 0f) drawCong(cv, fr, cong, lan, col, nearB, farB, t, u, ox, oy, k)
+        else if (nearB > farB) {
             fun quad(b0: Float, b1: Float) {
                 path.rewind()
                 path.moveTo(X(fr.vpx - fr.laneK * b0), Y(fr.hy + b0)); path.lineTo(X(fr.vpx + fr.laneK * b0), Y(fr.hy + b0))
                 path.lineTo(X(fr.vpx + fr.laneK * b1), Y(fr.hy + b1)); path.lineTo(X(fr.vpx - fr.laneK * b1), Y(fr.hy + b1)); path.close()
                 cv.drawPath(path, p)
             }
-            p.color = col; p.alpha = 0x47
+            p.color = col; p.alpha = (0x47 * lan).toInt()
             quad(farB, nearB)
             // dải sáng chạy về phía trước, đúng phối cảnh (mỗi 6 m một dải dài 2,5 m)
-            p.alpha = 0x55
+            p.alpha = (0x55 * lan).toInt()
             val dNear = fr.hf / nearB; val dFar = fr.hf / farB
             var d = dNear + (t * 9f) % 6f
             while (d < dFar) { quad(fr.hf / min(d + 2.5f, dFar), fr.hf / d); d += 6f }
-            p.alpha = 255; p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND
+            p.alpha = (255 * lan).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND
             cv.drawLine(X(fr.vpx - fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx - fr.laneK * nearB), Y(fr.hy + nearB), p)
             cv.drawLine(X(fr.vpx + fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx + fr.laneK * nearB), Y(fr.hy + nearB), p)
             p.style = Paint.Style.FILL
         }
+
+        if (nearB > 8f) drawVach(cv, fr, cong, ro, t, u, ox, oy, k)
 
         // ---- các vật khác: khung mảnh
         p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * u; p.color = 0x99FFFFFF.toInt()
@@ -228,9 +241,22 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         if (!port) {
             val ch = 196f * u; val gap = 16f * u; val y0 = H - 24f * u - ch
             val cw = (W - 48f * u - 2f * gap) / 3f
+            gon = fr.level < 2 && DuongLai.thuGon(steerA, fr.speed, gon); gonA += ((if (gon) 1f else 0f) - gonA) * 0.15f          // đang cảnh báo gần thì không cất thẻ
+            val h0 = hitR.size
+            cv.save(); cv.translate(0f, gonA * (ch + 30f * u))
             drawSpeedCard(cv, fr, 24f * u, y0, cw, ch, u)
             drawDistCard(cv, fr, col, 24f * u + cw + gap, y0, cw, ch, u)
             drawMinCard(cv, fr, 24f * u + 2f * (cw + gap), y0, cw, ch, u)
+            cv.restore()
+            if (gonA > 0.05f) {
+                while (hitR.size > h0) { hitR.removeAt(hitR.size - 1); hitA.removeAt(hitA.size - 1) }          // thẻ đang cất thì không bấm được
+                val bh1 = 64f * u; val by = H - 24f * u - bh1
+                cv.saveLayerAlpha(0f, by - 4f * u, 300f * u, H, (255 * gonA).toInt().coerceIn(0, 255))
+                panel(cv, 24f * u, by, 190f * u, bh1, u, 0x33FFFFFF)
+                p.style = Paint.Style.FILL; p.textAlign = Paint.Align.LEFT; p.color = Ui.WHITE; p.textSize = 42f * u; val so = if (fr.speed < 0f) "–" else fr.speed.roundToInt().toString(); cv.drawText(so, 44f * u, by + 47f * u, p)
+                val rong = p.measureText(so); p.textSize = 20f * u; cv.drawText("km/h", 52f * u + rong, by + 47f * u, p)
+                cv.restore()
+            }
             cardsTop = y0
         } else {
             val need = 3f * 186f + 2f * 10f + 14f
@@ -247,6 +273,97 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         drawButtons(cv, u, W, port)
         drawCalibNote(cv, fr, u, W, cardsTop)
         postInvalidateOnAnimation() // giữ hiệu ứng chạy đều giữa hai khung hình camera
+    }
+
+    /** Điểm trên mặt đường: [truoc] mét trước camera, mép [mep] mét. laneK ứng với nửa làn 1,75 m nên đổi mét ra điểm ảnh theo nó. */
+    private fun diem(fr: Frame, cong: Float, mep: Float, truoc: Float, ox: Float, oy: Float, k: Float, out: FloatArray): Boolean {
+        val x = DuongLai.ngang(cong, mep, truoc) ?: return false
+        val b = fr.hf / truoc
+        out[0] = ox + (fr.vpx + fr.laneK * b * x / 1.75f) * k; out[1] = oy + (fr.hy + b) * k; return true
+    }
+    private val q = FloatArray(2)
+    /** Nối các điểm của một mép từ [d0] tới [d1] mét vào [path]; trả về khoảng cách xa nhất còn vẽ được. */
+    private fun mep(fr: Frame, cong: Float, m: Float, d0: Float, d1: Float, ox: Float, oy: Float, k: Float) {
+        for (i in 0..36) {
+            val d = d0 * Math.pow((d1 / d0).toDouble(), i / 36.0).toFloat()          // dày ở gần, thưa ở xa
+            if (!diem(fr, cong, m, d, ox, oy, k, q)) return
+            if (i == 0) path.moveTo(q[0], q[1]) else path.lineTo(q[0], q[1])
+        }
+    }
+    /** Chỗ xa nhất cả hai mép còn vẽ được: vào cua gắt thì đường quay ngang ra khỏi hình. */
+    private fun xaNhat(cong: Float, m: Float, d1: Float): Float { var d = d1; while (d > 0.5f && (DuongLai.ngang(cong, m, d) == null || DuongLai.ngang(cong, -m, d) == null)) d *= 0.95f; return d }
+
+    /** Hành lang uốn theo góc vô lăng, màu theo mức cảnh báo, dải sáng chạy như hành lang thẳng. */
+    private fun drawCong(cv: Canvas, fr: Frame, cong: Float, lan: Float, col: Int, nearB: Float, farB: Float, t: Float, u: Float, ox: Float, oy: Float, k: Float) {
+        val m = 1.75f; val d0 = fr.hf / nearB; val d1 = xaNhat(cong, m, min(fr.hf / farB, 45f)); if (d1 <= d0) return          // xa hơn 45 m thì góc lái lúc này không còn nói được gì
+        fun dai(a: Float, b: Float) {
+            path.rewind(); var dau = true
+            for (s in 0..1) for (i in 0..14) {          // mép trái đi ra, mép phải đi về
+                val e = if (s == 0) i / 14f else 1f - i / 14f
+                val d = a * Math.pow((b / a).toDouble(), e.toDouble()).toFloat()
+                if (diem(fr, cong, if (s == 0) -m else m, d, ox, oy, k, q)) { if (dau) path.moveTo(q[0], q[1]) else path.lineTo(q[0], q[1]); dau = false }
+            }
+            path.close(); cv.drawPath(path, p)
+        }
+        p.style = Paint.Style.FILL; p.color = col; p.alpha = (0x47 * lan).toInt(); dai(d0, d1)
+        p.alpha = (0x55 * lan).toInt(); var d = d0 + (t * 9f) % 6f
+        while (d < d1) { dai(d, min(d + 2.5f, d1)); d += 6f }
+        p.alpha = (255 * lan).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        path.rewind(); mep(fr, cong, -m, d0, d1, ox, oy, k); mep(fr, cong, m, d0, d1, ox, oy, k); cv.drawPath(path, p)
+        p.style = Paint.Style.FILL
+    }
+
+    private val vD = FloatArray(4000); private val vM = IntArray(4000); private val vI = ShortArray(12000)
+    private fun tron(a: Int, b: Int, t: Float): Int {
+        val e = t.coerceIn(0f, 1f)
+        fun c(d: Int): Int { val x = (a shr d) and 255; val y = (b shr d) and 255; return (x + (y - x) * e).toInt() shl d }
+        return c(24) or c(16) or c(8) or c(0)
+    }
+    private fun mo(m: Int, a: Float) = (m and 0xFFFFFF) or ((255 * a.coerceIn(0f, 1f)).toInt() shl 24)
+
+    /**
+     * Tấm lưới nằm bẹp trên mặt đường, uốn theo đường xe đi: [cot] là các vị trí ngang (mét), [hang] số hàng từ [s0] tới [s1] mét. Bề ngang tính bằng mét nên tự to ở gần, nhỏ ở xa;
+     * màu cho từng đỉnh nên chỗ sáng chuyển sang chỗ tối êm, không có viền cứng. [lech]: cột nào nhô lên trước bao nhiêu mét (đầu mũi tên).
+     */
+    private fun luoi(cv: Canvas, fr: Frame, cong: Float, cot: FloatArray, s0: Float, s1: Float, hang: Int, ox: Float, oy: Float, k: Float, lech: FloatArray? = null, mau: (Float, Int) -> Int) {
+        var n = 0; var ni = 0; val w = cot.size
+        for (h in 0..hang) { val e = h / hang.toFloat(); val s = s0 + (s1 - s0) * e * (0.45f + 0.55f * e)          // hàng dày ở gần
+            for (c in 0 until w) {
+                DuongLai.theo(cong, cot[c], s + (lech?.get(c) ?: 0f), q); val b = fr.hf / max(q[1], 0.6f)
+                vD[2 * n] = ox + (fr.vpx + fr.laneK * b * q[0] / 1.75f) * k; vD[2 * n + 1] = oy + (fr.hy + b) * k; vM[n] = mau(s, c)
+                if (h > 0 && c > 0) { val d = n; val x = intArrayOf(d - w - 1, d - w, d - 1, d - w, d, d - 1); for (y in x) vI[ni++] = y.toShort() }
+                n++
+            }
+        }
+        p.shader = null; p.style = Paint.Style.FILL; p.color = Ui.WHITE; p.alpha = 255
+        cv.drawVertices(Canvas.VertexMode.TRIANGLES, 2 * n, vD, 0, null, 0, vM, 0, vI, 0, ni, p)
+    }
+    /** Vệt sáng dọc đường: lõi sáng ở giữa, quầng tan dần hai bên. */
+    private fun vet(cv: Canvas, fr: Frame, cong: Float, tam: Float, loi: Float, quang: Float, s0: Float, s1: Float, ox: Float, oy: Float, k: Float, ro: (Float) -> Float, mau: (Float) -> Int) {
+        val cot = floatArrayOf(tam - quang, tam - loi * 1.5f, tam - loi, tam, tam + loi, tam + loi * 1.5f, tam + quang)
+        luoi(cv, fr, cong, cot, s0, s1, 36, ox, oy, k) { s, c -> val m = mau(s); val r = ro(s)
+            when (c) { 0, 6 -> mo(m, 0f); 1, 5 -> mo(m, 0.38f * r); 2, 4 -> mo(tron(m, -1, 0.25f), r); else -> mo(tron(m, -1, 0.6f), r) } }
+    }
+
+    /** Đường dẫn theo góc vô lăng (0.8.0): vùng thân xe sẽ quét qua, tính tới khoảng 11 mét trước camera. */
+    private fun drawVach(cv: Canvas, fr: Frame, cong: Float, ro: Float, t: Float, u: Float, ox: Float, oy: Float, k: Float) {
+        if (ro < 0.03f) return
+        val m = DuongLai.NUA_XE; val ac = abs(cong); val cs = DuongLai.CAM_TOI_CAU_SAU
+        val hep = if (ac < 1e-5f) 1e5f else 1f / ac - m - 0.35f          // bán kính nhỏ nhất trong tấm lưới
+        val s0 = if (ac < 1e-5f) cs + 0.9f else kotlin.math.asin(min(0.95f, (cs + 0.9f) / hep)) / ac
+        val s1 = if (ac < 1e-5f) cs + 11f else min(cs + 11f, 1.4f / ac); if (s1 - s0 < 0.5f) return
+        fun tan(s: Float): Float { val e = ((s1 - s) / (s1 - s0) / 0.65f).coerceIn(0f, 1f); return ro * e * e * (3f - 2f * e) }          // tan dần về phía xa
+        val mau = { s: Float -> tron(0xFF1FE3C2.toInt(), 0xFF3B9BFF.toInt(), (s - cs - 2f) / 7f) }          // xanh ngọc ở gần, xanh dương ở xa
+        val rong = floatArrayOf(-m, -m * 0.75f, -m * 0.4f, 0f, m * 0.4f, m * 0.75f, m)
+        // thảm: sáng hơn ở hai mép, giữa trong để vẫn thấy đường
+        luoi(cv, fr, cong, rong, s0, s1, 30, ox, oy, k) { s, c -> mo(mau(s), floatArrayOf(0.46f, 0.28f, 0.17f, 0.13f, 0.17f, 0.28f, 0.46f)[c] * tan(s)) }
+        for (x in floatArrayOf(-m, m)) vet(cv, fr, cong, x, 0.045f, 0.30f, s0, s1, ox, oy, k, ::tan, mau)
+        val buoc = 1.9f; var s = s0 + (t * 1.6f) % buoc          // mũi tên chạy theo hướng xe sẽ đi
+        while (s < s1 - 1f) {
+            val r = tan(s) * ((s - s0) / 0.8f).coerceIn(0f, 1f)
+            luoi(cv, fr, cong, floatArrayOf(-0.46f, -0.23f, 0f, 0.23f, 0.46f), s, s + 0.26f, 2, ox, oy, k, floatArrayOf(0f, 0.21f, 0.42f, 0.21f, 0f)) { z, _ -> mo(tron(mau(z), -1, 0.55f), 0.85f * r) }
+            s += buoc
+        }
     }
 
     /** Biển tròn viền đỏ. Chưa có giới hạn: vòng xám, dấu gạch. Quá tốc độ: nháy. Dưới biển ghi nguồn (SK Light / chọn tay). */
@@ -285,7 +402,8 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private fun drawSpeedCard(cv: Canvas, fr: Frame, x: Float, y: Float, w: Float, h: Float, cu: Float) {
         panel(cv, x, y, w, h, cu, if (fr.over) Ui.RED else 0x33FFFFFF)
         val px = x + 18f * cu; val inner = w - 36f * cu
-        label(cv, "TỐC ĐỘ · GPS", px, y + 30f * cu, cu)
+        val tn = when (fr.turn) { 1 -> " · XI NHAN TRÁI"; 2 -> " · XI NHAN PHẢI"; 3 -> " · ĐÈN KHẨN CẤP"; else -> "" }
+        label(cv, (if (fr.spdCar) "TỐC ĐỘ · XE" else "TỐC ĐỘ · GPS") + (if (fr.rev) " · SỐ R" else "") + tn, px, y + 30f * cu, cu)
         val base = y + 96f * cu
         p.textSize = 64f * cu; p.color = if (fr.over) Ui.RED else Ui.WHITE
         var nx = px
@@ -324,7 +442,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         val px = x + 18f * cu; val bwid = w - 36f * cu
         val hasMin = fr.minD > 0f
         val lb = when (fr.level) {
-            0 -> "KHÔNG CÓ VẬT PHÍA TRƯỚC"; 1 -> "AN TOÀN"; 2 -> "GẦN MỨC TỐI THIỂU"; 3 -> "GẦN HƠN QUY ĐỊNH"
+            0 -> if (fr.rev) "ĐANG LÙI · TẠM DỪNG CẢNH BÁO" else "KHÔNG CÓ VẬT PHÍA TRƯỚC"; 1 -> "AN TOÀN"; 2 -> "GẦN MỨC TỐI THIỂU"; 3 -> "GẦN HƠN QUY ĐỊNH"
             else -> if (fr.speed < 0f) "CHƯA CÓ TỐC ĐỘ GPS" else "CHƯA ĐỦ TỐC ĐỘ CẢNH BÁO"
         }
         label(cv, lb, px, y + 30f * cu, cu, col)

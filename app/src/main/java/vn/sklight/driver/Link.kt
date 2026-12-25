@@ -17,14 +17,42 @@ import android.os.SystemClock
  * SK Light không báo đã nháy đèn hay đã nối hộp đèn chưa.
  * 0.7.0: tin 1 gắn replyTo; SK Light từ 1.4.214 trả tin 2 (arg1 = giới hạn tốc độ km/h, 0 = chưa biết; arg2 = nguồn) khi số đổi hoặc mỗi 5 giây.
  * Quá 15 giây không có tin 2 (SK Light bản cũ, SK Light tắt) thì coi như không có giới hạn từ SK Light.
+ * 0.7.4: tin 2 của SK Light 1.4.224 có thêm data (kmh, gear 1 P/2 R/3 N/4 D, turn bit0 trái bit1 phải, acc) khi hộp CAN báo trạng thái xe,
+ * gửi mỗi khoảng 1 giây. Dùng tốc độ xe thay GPS khi còn mới (dưới 2 giây); số R thì Engine tạm dừng cảnh báo xe phía trước.
  */
 object Link {
     @Volatile private var limit = 0
     @Volatile private var limitAt = 0L
     private val inbox = Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m ->
-        if (m.what == 2) { limit = m.arg1.coerceIn(0, 200); limitAt = SystemClock.elapsedRealtime() }
+        if (m.what == 2) {
+            val t = SystemClock.elapsedRealtime()
+            limit = m.arg1.coerceIn(0, 200); limitAt = t
+            // 0.7.4: SK Light 1.4.224 gửi kèm trạng thái xe đọc từ hộp CAN (không có = SK Light cũ / hộp không có firmware CAN)
+            val b = try { m.peekData() } catch (_: Throwable) { null }
+            if (b != null && b.containsKey("gear")) {
+                carKmh = b.getInt("kmh", -1); carGear = b.getInt("gear", 0); carTurn = b.getInt("turn", 0); carAcc = b.getBoolean("acc", false); carAt = t
+            }
+            if (b != null && b.containsKey("steer")) { carSteer = b.getFloat("steer", Float.NaN); steerAt = t }
+        }
         true
     })
+
+    @Volatile private var carKmh = -1
+    @Volatile private var carGear = 0
+    @Volatile private var carTurn = 0
+    @Volatile private var carAcc = false
+    @Volatile private var carAt = 0L
+    @Volatile private var carSteer = Float.NaN
+    @Volatile private var steerAt = 0L
+    /** 0.8.0: góc vô lăng (độ, dương = đánh trái); NaN = SK Light chưa gửi hoặc đã cũ quá 0,6 giây. */
+    fun steer(now: Long = SystemClock.elapsedRealtime()): Float = if (steerAt != 0L && now - steerAt < 600) carSteer else Float.NaN
+    private fun carFresh(now: Long) = carAt != 0L && now - carAt < 2000
+    /** Tốc độ xe (km/h) SK Light đọc từ hộp CAN, -1 = không có hoặc đã cũ quá 2 giây (khi đó dùng GPS). */
+    fun carSpeed(now: Long = SystemClock.elapsedRealtime()): Int = if (carFresh(now)) carKmh else -1
+    /** Xe đang vào số R (theo hộp CAN). */
+    fun reverse(now: Long = SystemClock.elapsedRealtime()): Boolean = carFresh(now) && carGear == 2
+    /** Xi nhan: bit0 trái, bit1 phải (0 khi không có dữ liệu xe). */
+    fun turn(now: Long = SystemClock.elapsedRealtime()): Int = if (carFresh(now)) carTurn and 3 else 0
 
     /** Giới hạn tốc độ SK Light đang báo (km/h), 0 = không có / đã cũ. */
     fun limit(now: Long = SystemClock.elapsedRealtime()): Int = if (limitAt != 0L && now - limitAt < 15000) limit else 0
