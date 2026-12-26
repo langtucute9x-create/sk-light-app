@@ -173,7 +173,7 @@ class MjpegSrc(private val ctx: Context, private val url: String) : Src {
             }
             val jpg = b ?: continue
             var bmp = try { BitmapFactory.decodeByteArray(jpg, 0, jpg.size) } catch (_: Throwable) { null } ?: continue
-            if (bmp.width > 1280) bmp = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true)
+            if (bmp.width > 1920) bmp = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true)
             Engine.feed(bmp, at)
         }
     }
@@ -249,27 +249,11 @@ class RtspSrc(private val ctx: Context, private val url: String) : Src {
         }
     }
 
-    /** YUV_420_888 sang Bitmap, thu nhỏ khi hình rộng hơn 960 điểm ảnh để xử lý nhanh. */
+    private var diem: IntArray? = null
     private fun yuvToBitmap(img: Image): Bitmap {
-        val w = img.width; val hgt = img.height
-        val step = (w + 959) / 960
-        val ow = w / step; val oh = hgt / step
-        val yp = img.planes[0]; val up = img.planes[1]; val vp = img.planes[2]
-        val yb = yp.buffer; val ub = up.buffer; val vb = vp.buffer
-        val px = IntArray(ow * oh)
-        for (y in 0 until oh) {
-            val sy = y * step
-            for (x in 0 until ow) {
-                val sx = x * step
-                val yy = yb.get(sy * yp.rowStride + sx * yp.pixelStride).toInt() and 0xFF
-                val u = (ub.get((sy / 2) * up.rowStride + (sx / 2) * up.pixelStride).toInt() and 0xFF) - 128
-                val v = (vb.get((sy / 2) * vp.rowStride + (sx / 2) * vp.pixelStride).toInt() and 0xFF) - 128
-                val r = (yy + ((359 * v) shr 8)).coerceIn(0, 255)
-                val g = (yy - ((88 * u + 183 * v) shr 8)).coerceIn(0, 255)
-                val b = (yy + ((454 * u) shr 8)).coerceIn(0, 255)
-                px[y * ow + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-            }
-        }
-        return Bitmap.createBitmap(px, ow, oh, Bitmap.Config.ARGB_8888)
+        val w = img.width; val h = img.height; val y = img.planes[0]; val u = img.planes[1]; val v = img.planes[2]
+        val px = diem?.takeIf { it.size == w * h } ?: IntArray(w * h).also { diem = it }
+        Yuv.doi(y.buffer, y.rowStride, u.buffer, v.buffer, u.rowStride, u.pixelStride, w, h, px)
+        return Engine.khungTrong(w, h).also { it.copyPixelsFromBuffer(java.nio.IntBuffer.wrap(px)) }
     }
 }

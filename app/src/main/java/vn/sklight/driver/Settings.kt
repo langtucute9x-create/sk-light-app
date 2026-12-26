@@ -103,6 +103,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
     private lateinit var srcStatus: TextView
     private lateinit var srcHint: TextView
     private lateinit var probeMsg: TextView
+    private val lanTinh by lazy { Ui.text(act, "", 12f, Ui.GREEN) }
     private lateinit var fmtRow: LinearLayout
     private lateinit var srcSeg: LinearLayout
     private lateinit var manual: LinearLayout
@@ -111,7 +112,8 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
     private val tick = object : Runnable {
         override fun run() {
             if (visibility != VISIBLE) return
-            srcStatus.text = if (!DriverService.running) "Chưa chạy" else Engine.status.ifEmpty { "Đang kết nối…" } + (if (Engine.frames > 0) " · ${Engine.frames} khung hình" else "")
+            srcStatus.text = if (!DriverService.running) "Chưa chạy" else Engine.status.ifEmpty { "Đang kết nối…" } + (if (Engine.frames > 0) " · camera ${Engine.camFps.toInt()} hình/giây${Engine.kieu}" else "")
+            lanTinh.text = if (!DriverService.running) "" else "Vạch làn: " + LanMay.tinh + "\n" + LanMay.tinhCan()
             postDelayed(this, 700)
         }
     }
@@ -284,6 +286,8 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
             (if (cfg.isCar) Ui.row(act, "Luôn chạy nền", "Máy này là màn hình xe / Android box nên app luôn chạy nền", null)
             else Ui.row(act, "Luôn chạy nền", "Tắt: mất hình camera quá 1 phút thì tự dừng chạy nền, mở app là chạy lại. Bật: luôn chạy, cứ dò lại camera", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() })),
             Ui.row(act, "Nhìn xa", "Soi thêm một ô nhỏ ở cuối đường để thấy xe ở xa. Hình rõ hơn nên máy làm việc nhiều hơn", Ui.switch(act, cfg.tele) { cfg.tele = it; cfg.save(); act.restartSource() }),
+            Ui.row(act, "Vạch làn xanh", "Hai dải xanh bám vạch của làn đang đi. Tự động: đo sức máy, máy yếu thì giảm nhịp hoặc tắt để dành sức cho nhận xe", Ui.seg(act, listOf("Tự động", "Bật", "Tắt"), cfg.lan) { cfg.lan = it; cfg.save(); LanMay.doiCheDo() }),
+            lanTinh,
             Ui.row(act, "Nhận diện dải giữa hình", "Vật ở xa rõ hơn; vật sát đầu xe (dưới 3 m) bị cắt đáy", Ui.switch(act, cfg.roi) { cfg.roi = it; cfg.save() }),
             Ui.row(act, "Giảm xử lý khi máy nóng", "Tự bỏ bớt một nửa số khung hình", Ui.switch(act, cfg.thermal) { cfg.thermal = it; cfg.save() }),
             Ui.row(act, "Cảnh báo lệch làn", "Đang phát triển, chưa dùng được", Ui.soon(act)),

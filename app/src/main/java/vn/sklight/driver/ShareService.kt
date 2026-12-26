@@ -37,23 +37,25 @@ class ShareService : Service() {
                     @Suppress("DEPRECATION")
                     surface = m.data.getParcelable("s"); sw = m.arg1; sh = m.arg2; drawn = 0; err = ""
                     if (view == null) view = DriveView(this, {}, {})
-                    Engine.mirror = { fr -> view?.show(fr); kick() }
+                    Engine.mirror = { fr -> view?.show(fr); kick() }; Engine.hinhMoiGuong = { kick() }
                     kick()
                 }
-                2 -> { Engine.mirror = null; surface = null }
+                2 -> { Engine.mirror = null; Engine.hinhMoiGuong = null; surface = null }
                 3 -> {
                     val v = view
                     val scr = if (!DriverService.running) 0 else v?.hitAt(m.arg1.toFloat(), m.arg2.toFloat()) ?: -1
                     try { m.replyTo?.send(Message.obtain(null, 4, scr, 0)) } catch (_: Throwable) {}
                 }
-                DRAW -> { draw(); report(); tick() }
+                DRAW -> { val t0 = android.os.SystemClock.uptimeMillis(); draw(); val t1 = android.os.SystemClock.uptimeMillis(); veTu = t1 + (t1 - t0).coerceAtMost(200); report(); tick() }
             }
         } catch (e: Throwable) { err = "Lỗi ${e.javaClass.simpleName}: ${e.message ?: ""}"; report() }
         true
     }
     private val messenger = Messenger(h)
 
-    private fun kick() { h.removeMessages(DRAW); h.sendEmptyMessage(DRAW) }
+    /** Vẽ ngay khi có hình mới, nhưng nghỉ ít nhất bằng thời gian lần vẽ trước để không chiếm hết một nhân. */
+    @Volatile private var veTu = 0L
+    private fun kick() { h.removeMessages(DRAW); h.sendEmptyMessageAtTime(DRAW, maxOf(veTu, android.os.SystemClock.uptimeMillis())) }
     /** Không có khung hình mới vẫn vẽ lại đều để hiện trạng thái (chưa chạy, mất hình). */
     private fun tick() { h.removeMessages(DRAW); if (surface != null) h.sendEmptyMessageDelayed(DRAW, 700) }
 
@@ -82,6 +84,6 @@ class ShareService : Service() {
     }
 
     override fun onBind(i: Intent): IBinder { Engine.init(this); return messenger.binder }
-    override fun onUnbind(i: Intent): Boolean { Engine.mirror = null; h.post { surface = null }; return false }
-    override fun onDestroy() { Engine.mirror = null; ht.quitSafely(); super.onDestroy() }
+    override fun onUnbind(i: Intent): Boolean { Engine.mirror = null; Engine.hinhMoiGuong = null; h.post { surface = null }; return false }
+    override fun onDestroy() { Engine.mirror = null; Engine.hinhMoiGuong = null; ht.quitSafely(); super.onDestroy() }
 }

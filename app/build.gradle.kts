@@ -11,10 +11,10 @@ android {
         applicationId = "vn.sklight.driver"
         minSdk = 29
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.8.2"
+        versionCode = 48
+        versionName = "0.9.1-thu"
         // Bản thường chỉ đóng gói cho chip ARM (điện thoại, màn hình xe). Máy ảo thử nghiệm trên GitHub là x86_64: đặt biến EMU=1 để thêm.
-        ndk { abiFilters += if (System.getenv("EMU") != null) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += if (System.getenv("ABI") != null) listOf(System.getenv("ABI")) else if (System.getenv("EMU") != null) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Hai ban: full = APK tai ngoai (co tu cap nhat), play = CH Play (khong tu cap nhat, khong quyen cai APK)
@@ -81,4 +81,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
     // Nhan dien vat the chay tren may (MediaPipe Tasks, giay phep Apache-2.0)
     implementation("com.google.mediapipe:tasks-vision:0.10.29")
+    // Chay mo hinh nhan lan (ONNX Runtime, giay phep MIT). Mo hinh lan32.onnx khong nam trong kho; thieu thi app van chay, chi khong co vach lan.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }

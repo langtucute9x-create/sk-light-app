@@ -2,3 +2,5 @@ build/
 .gradle/
 local.properties
 app/src/main/assets/det.tflite
+
+app/src/main/assets/lan32.onnx

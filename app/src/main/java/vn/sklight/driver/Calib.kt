@@ -40,7 +40,8 @@ class CalibView(c: Context, private val cfg: Cfg, private val onDrag: () -> Unit
         k = min(width / bw, height / bh)
         val ox = (width - bw * k) / 2f; val oy = (height - bh * k) / 2f
         dst.set(ox, oy, ox + bw * k, oy + bh * k)
-        p.isFilterBitmap = true; cv.drawBitmap(fr.bmp, null, dst, p)
+        val hinh = Engine.hinh?.takeIf { it.width == fr.bmp.width && it.height == fr.bmp.height } ?: fr.bmp          // hình mới nhất của camera, không chờ nhận diện
+        p.isFilterBitmap = true; cv.drawBitmap(hinh, null, dst, p)
         // dùng thông số đang chỉnh (không chờ khung hình sau) để kéo thấy ngay
         val hy = cfg.horizon * bh; val vpx = bw / 2f + cfg.vx * bw; val lk = cfg.laneK
         fun X(x: Float) = ox + x * k
@@ -237,7 +238,7 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
             bar("Hướng thẳng", -200, 200, { (cfg.vx * 1000).roundToInt() }, { cfg.vx = it / 1000f }, { (if (it > 0) "+" else "") + it / 10 + "%" }, 1),
             bar("Bề rộng làn", 50, 300, { (cfg.laneK * 100).roundToInt() }, { cfg.laneK = it / 100f }, { "$it" }, 2),
             lvl,
-            Ui.row(act, "Tự căn chân trời khi lái", "Dựa vào các ô tô thấy trên đường và độ cao camera (bước 4). Cần nhập đúng độ cao camera", Ui.switch(act, cfg.autoH) { cfg.autoH = it; cfg.save() }),
+            Ui.row(act, "Tự tinh chỉnh khi xe chạy", "Nên bật. App tự căn hướng, độ cao và thước đo theo vạch làn, mặt đường và tốc độ xe. Số đã căn tay vẫn giữ cho xe ở gần", Ui.switch(act, cfg.autoH) { cfg.autoH = it; cfg.save() }),
             autoTxt,
             Ui.pill(act, "Tự căn có hình hướng dẫn", true) { autoMode = true; collecting = false; autoRes.text = ""; render() },
             Ui.pill(act, "Căn theo xe vừa thấy") { val e = Engine.autoEst; if (e in 0.2f..0.8f) { cfg.horizon = e; cfg.save(); syncBars(); view.invalidate() } }
@@ -402,8 +403,9 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
     }
 
     /** Nhận khung hình mới từ luồng phân tích. */
+    fun veLai() = view.postInvalidateOnAnimation()
     fun show(fr: Frame) {
-        view.f = fr; view.postInvalidate()
+        view.f = fr; veLai()
         post {
             if (autoMode) { autoFrame(fr); return@post }
             when (n) {
@@ -412,7 +414,7 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
                     live2b.text = "Đang chạy trên " + (if (fr.gpu) "GPU" else "CPU") + (if (fr.hot) " · máy đang nóng, đã giảm xử lý" else "")
                 }
                 3 -> {
-                    autoTxt.text = if (Engine.autoEst in 0.2f..0.8f) "Đã thấy đủ xe: chân trời ước lượng ${(Engine.autoEst * 100).roundToInt()}% (đang đặt ${(act.cfg.horizon * 100).roundToInt()}%)" else "Đã gom ${Engine.autoN}/20 mẫu ô tô. Cần thấy xe ô tô nhìn từ phía sau."
+                    autoTxt.text = LanMay.tinhCan() + "\n" + if (Engine.autoEst in 0.2f..0.8f) "Đã thấy đủ xe: chân trời ước lượng ${(Engine.autoEst * 100).roundToInt()}% (đang đặt ${(act.cfg.horizon * 100).roundToInt()}%)" else "Đã gom ${Engine.autoN}/20 mẫu ô tô. Cần thấy xe ô tô nhìn từ phía sau."
                     val a = kotlin.math.abs(act.roll)
                     if (act.cfg.src == 0) {
                         // camera điện thoại: đo độ nghiêng của chính máy

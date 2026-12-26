@@ -158,12 +158,13 @@ class MainActivity : ComponentActivity() {
         if (began && !DriverService.running) DriverService.start(this)
         if (Engine.status.isNotEmpty()) drive.note = Engine.status
         Engine.noteCb = { s -> drive.note = s; drive.postInvalidate() }
+        Engine.hinhMoi = { when (screen) { 0 -> drive.postInvalidateOnAnimation(); 1 -> calib.veLai() } }
         Engine.ui = { fr -> when (screen) { 0 -> drive.show(fr); 1 -> calib.show(fr) } }
     }
 
     override fun onStop() {
         shown = false
-        Engine.ui = null; Engine.noteCb = null
+        Engine.ui = null; Engine.hinhMoi = null; Engine.noteCb = null
         super.onStop()
     }
 

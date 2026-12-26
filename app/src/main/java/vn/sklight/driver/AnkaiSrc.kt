@@ -5,11 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.YuvImage
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -84,6 +81,7 @@ class AnkaiSrc(private val ctx: Context) : Src {
     @Volatile private var surfFrames = 0
     private var surfMode = 0          // 0 RGBA_8888, 1 YUV_420_888
     private var surfWait = 0
+    private var coRong = 1920          // 0.8.3: xin khung 1920x1080 cho nét như màn của hãng (trước đây 1280x720)
     private var raw: Bitmap? = null
 
     /**
@@ -96,17 +94,23 @@ class AnkaiSrc(private val ctx: Context) : Src {
         if (id == 0) return
         stopSurface(); surfFrames = 0
         try {
-            val th = HandlerThread("ankai-img").also { it.start() }
+            val th = HandlerThread("ankai-img", android.os.Process.THREAD_PRIORITY_DISPLAY).also { it.start() }
             rdThread = th
             val fmt = if (surfMode == 0) PixelFormat.RGBA_8888 else ImageFormat.YUV_420_888
-            val r = ImageReader.newInstance(1280, 720, fmt, 3)
+            val r = ImageReader.newInstance(coRong, coRong * 9 / 16, fmt, 3)
             r.setOnImageAvailableListener({ rd ->
                 try {
                     val img = rd.acquireLatestImage() ?: return@setOnImageAvailableListener
                     try {
                         val at = SystemClock.elapsedRealtime()
                         val bmp = if (surfMode == 0) rgba(img) else yuvToBmp(img)
-                        if (bmp != null) { surfFrames++; Engine.feed(bmp, at) }
+                        surfFrames++
+                        if (surfFrames == 1) Engine.kieu = if (surfMode == 0) ", RGBA" else ", YUV"
+                        // Xin khung lớn mà app hãng chỉ vẽ vào một góc: xin lại khung 1280 như trước.
+                        if (coRong > 1280 && surfFrames <= 60 && surfFrames % 10 == 0 && chiPhuMotGoc(bmp.width, bmp.height) { x, y -> bmp.getPixel(x, y) }) {
+                            coRong = 1280; Handler(android.os.Looper.getMainLooper()).post { if (run) startSurface() }; return@setOnImageAvailableListener
+                        }
+                        Engine.feed(bmp, at)
                     } finally { img.close() }
                 } catch (_: Throwable) {}
             }, Handler(th.looper))
@@ -133,28 +137,25 @@ class AnkaiSrc(private val ctx: Context) : Src {
         rdThread = null
     }
 
-    private fun rgba(img: android.media.Image): Bitmap? {
+    private fun rgba(img: android.media.Image): Bitmap {
         val pl = img.planes[0]
         val rw = pl.rowStride / pl.pixelStride
-        var r = raw
+        val ra = Engine.khungTrong(img.width, img.height)
+        pl.buffer.rewind()
+        if (rw == img.width) { ra.copyPixelsFromBuffer(pl.buffer); return ra }
+        var r = raw          // dòng có phần đệm bên phải: chép cả rồi cắt
         if (r == null || r.width != rw || r.height != img.height) { r = Bitmap.createBitmap(rw, img.height, Bitmap.Config.ARGB_8888); raw = r }
-        pl.buffer.rewind(); r!!.copyPixelsFromBuffer(pl.buffer)
-        return Bitmap.createBitmap(r, 0, 0, img.width, img.height)
+        r!!.copyPixelsFromBuffer(pl.buffer)
+        android.graphics.Canvas(ra).drawBitmap(r, 0f, 0f, null)
+        return ra
     }
 
-    private fun yuvToBmp(img: android.media.Image): Bitmap? {
-        val w = img.width; val h = img.height
-        val y = img.planes[0]; val u = img.planes[1]; val v = img.planes[2]
-        val nv = ByteArray(w * h * 3 / 2)
-        var o = 0
-        for (row in 0 until h) { y.buffer.position(row * y.rowStride); y.buffer.get(nv, o, w); o += w }
-        for (row in 0 until h / 2) for (col in 0 until w / 2) {
-            val vi = row * v.rowStride + col * v.pixelStride; val ui = row * u.rowStride + col * u.pixelStride
-            nv[o++] = v.buffer.get(vi); nv[o++] = u.buffer.get(ui)
-        }
-        val out = java.io.ByteArrayOutputStream()
-        YuvImage(nv, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 85, out)
-        return BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+    private var diem: IntArray? = null
+    private fun yuvToBmp(img: android.media.Image): Bitmap {
+        val w = img.width; val h = img.height; val y = img.planes[0]; val u = img.planes[1]; val v = img.planes[2]
+        val px = diem?.takeIf { it.size == w * h } ?: IntArray(w * h).also { diem = it }
+        Yuv.doi(y.buffer, y.rowStride, u.buffer, v.buffer, u.rowStride, u.pixelStride, w, h, px)
+        return Engine.khungTrong(w, h).also { it.copyPixelsFromBuffer(java.nio.IntBuffer.wrap(px)) }
     }
     private var regTry = 0
 
@@ -303,7 +304,9 @@ class AnkaiSrc(private val ctx: Context) : Src {
             }
             if (surfFrames == 0 && reader != null && ++surfWait >= 5) {
                 surfWait = 0
-                if (surfMode == 0) { surfMode = 1; startSurface() } else { stopSurface(); rec("mặt phẳng không có hình, dùng cách đọc vùng nhớ") }
+                if (surfMode == 0) { surfMode = 1; startSurface() }
+                else if (coRong > 1280) { coRong = 1280; surfMode = 0; startSurface() }          // không nhận khung lớn: thử lại đúng cỡ cũ
+                else { stopSurface(); rec("mặt phẳng không có hình, dùng cách đọc vùng nhớ") }
             }
             if (surfFrames > 0) { Thread.sleep(500); continue }
             if (!got) {
@@ -354,32 +357,19 @@ class AnkaiSrc(private val ctx: Context) : Src {
     private fun rgba(b: ByteArray, o: Int, w: Int, h: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(b, o, w * h * 4))
-        return if (w > 1280) Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true) else bmp
+        return bmp
     }
 
     private fun yuv(b: ByteArray, o: Int, w: Int, h: Int, fmt: Int): Bitmap {
-        val step = (w + 959) / 960
-        val ow = w / step; val oh = h / step
-        val px = IntArray(ow * oh)
-        val c0 = o + w * h; val cw = w / 2; val q = cw * (h / 2)
-        for (y in 0 until oh) {
-            val sy = y * step
-            for (x in 0 until ow) {
-                val sx = x * step
-                val yy = b[o + sy * w + sx].toInt() and 0xFF
-                val ci = (sy / 2) * cw + sx / 2
-                val u: Int; val v: Int
-                when (fmt) {
-                    2 -> { u = (b[c0 + ci].toInt() and 0xFF) - 128; v = (b[c0 + q + ci].toInt() and 0xFF) - 128 }
-                    1 -> { u = (b[c0 + ci * 2].toInt() and 0xFF) - 128; v = (b[c0 + ci * 2 + 1].toInt() and 0xFF) - 128 }
-                    else -> { v = (b[c0 + ci * 2].toInt() and 0xFF) - 128; u = (b[c0 + ci * 2 + 1].toInt() and 0xFF) - 128 }
-                }
-                val r = (yy + ((359 * v) shr 8)).coerceIn(0, 255)
-                val g = (yy - ((88 * u + 183 * v) shr 8)).coerceIn(0, 255)
-                val bl = (yy + ((454 * u) shr 8)).coerceIn(0, 255)
-                px[y * ow + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
-            }
+        val c0 = o + w * h; val q = (w / 2) * (h / 2)
+        fun tu(i: Int) = java.nio.ByteBuffer.wrap(b, i, b.size - i).slice()
+        val px = diem?.takeIf { it.size == w * h } ?: IntArray(w * h).also { diem = it }
+        val y = tu(o)
+        when (fmt) {
+            2 -> Yuv.doi(y, w, tu(c0), tu(c0 + q), w / 2, 1, w, h, px)
+            1 -> Yuv.doi(y, w, tu(c0), tu(c0 + 1), w, 2, w, h, px)
+            else -> Yuv.doi(y, w, tu(c0 + 1), tu(c0), w, 2, w, h, px)
         }
-        return Bitmap.createBitmap(px, ow, oh, Bitmap.Config.ARGB_8888)
+        return Engine.khungTrong(w, h).also { it.copyPixelsFromBuffer(java.nio.IntBuffer.wrap(px)) }
     }
 }

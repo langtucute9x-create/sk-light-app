@@ -83,6 +83,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private var tintCol = Ui.AMBER
     private var pressed = 0
     private val muot = LaiMuot()
+    private val lanMuot = LanMuot()
     /** Góc vô lăng lúc này: hỏi thẳng mỗi lần vẽ, không chờ khung hình camera (0.8.2). Bản thử thay bằng góc ghi từ log. */
     var layLai: () -> Float = { Link.steer() }
     private var chonDen = 0L          // hàng số chọn giới hạn mở tới lúc này
@@ -137,7 +138,8 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         dst.set(ox, oy, ox + bw * k, oy + bh * k)
         p.isFilterBitmap = true
         cv.save(); cv.clipRect(0f, 0f, W, imgH)
-        cv.drawBitmap(fr.bmp, null, dst, p)
+        val hinh = Engine.hinh?.takeIf { it.width == fr.bmp.width && it.height == fr.bmp.height } ?: fr.bmp          // hình mới nhất của camera, không chờ nhận diện
+        cv.drawBitmap(hinh, null, dst, p)
         fun X(x: Float) = ox + x * k
         fun Y(y: Float) = oy + y * k
         val col = Ui.levelColor(fr.level)
@@ -149,7 +151,9 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         // 0.8.0: có góc vô lăng thì uốn hành lang theo đường xe sẽ đi; làm mượt để không giật giữa hai lần nhận tín hiệu
         muot.toi(if (fr.rev) Float.NaN else layLai(), fr.speed, SystemClock.uptimeMillis())
         val cong = muot.cong; val ro = muot.ro
-        val lan = if (fr.level == 2 || fr.level == 3) 1f else 1f - ro          // đã có đường dẫn thì hành lang nhường chỗ, trừ khi đang cảnh báo gần
+        val ll = SystemClock.elapsedRealtime(); lanMuot.toi(if (fr.rev) null else LanMay.ket, ll)          // 0.9.0: vạch làn nhận bằng mô hình
+        val roL = lanMuot.ro(0); val roR = lanMuot.ro(1); val bao = fr.level == 2 || fr.level == 3
+        val lan = if (bao) 1f - min(roL, roR) else (1f - ro) * (1f - lanMuot.nhuong)          // đã có đường dẫn thì hành lang nhường chỗ, trừ khi đang cảnh báo gần
         if (lan < 0.03f) Unit
         else if (nearB > farB && cong != 0f) drawCong(cv, fr, cong, lan, col, nearB, farB, t, u, ox, oy, k)
         else if (nearB > farB) {
@@ -172,6 +176,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             p.style = Paint.Style.FILL
         }
 
+        drawLan(cv, fr, roL, roR, if (bao) col else 0, bw, bh, ox, oy, k, u)
         if (nearB > 8f) drawVach(cv, fr, cong, ro, t, u, ox, oy, k)
 
         // ---- các vật khác: khung mảnh
@@ -207,7 +212,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             p.style = Paint.Style.FILL
             // nhãn: tên vật + số mét
             p.textSize = 15f * u; p.textAlign = Paint.Align.CENTER
-            val tag = Kind.label(lead.name) + " · " + fr.dist.roundToInt() + " m"
+            val tag = Kind.label(lead.name) + " · " + (soMet(fr) ?: 0) + " m"
             val tw = p.measureText(tag) + 22f * u
             cv.drawRoundRect(cxm - tw / 2f, tp - 36f * u, cxm + tw / 2f, tp - 8f * u, 14f * u, 14f * u, p)
             p.color = 0xFF111111.toInt(); cv.drawText(tag, cxm, tp - 17f * u, p)
@@ -244,7 +249,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         if (!port) {
             val ch = 112f * u; val y0 = H - 20f * u - ch
             drawSpeedBox(cv, fr, 20f * u, y0, 236f * u, ch, u)
-            drawDistBox(cv, fr, col, W - 20f * u - 340f * u, y0, 340f * u, ch, u)
+            drawDistBox(cv, fr, col, W - 20f * u - 340f * u, y0 - 28f * u, 340f * u, ch + 28f * u, u)
             hit(16f * u, 16f * u, 28f * u + 2f * sr, 50f * u + 2f * sr, 4)
         } else {
             val need = 3f * 186f + 2f * 10f + 14f
@@ -299,6 +304,36 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         p.alpha = (255 * lan).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
         path.rewind(); mep(fr, cong, -m, d0, d1, ox, oy, k); mep(fr, cong, m, d0, d1, ox, oy, k); cv.drawPath(path, p)
         p.style = Paint.Style.FILL
+    }
+
+    private val q2 = FloatArray(2); private val lD = FloatArray(45); private val lX = FloatArray(45); private val lY = FloatArray(45); private val lXa = floatArrayOf(75f, 75f)
+    /**
+     * 0.9.0: hai dải xanh nằm trên vạch của làn đang đi, rộng 14 cm thật nên tự to ở gần, nhỏ ở xa; mép mềm, tan dần ở xa. [bao] khác 0: đang báo gần / quá gần, tô màu đó giữa hai vạch
+     * tới xe phía trước.
+     */
+    private fun drawLan(cv: Canvas, fr: Frame, roL: Float, roR: Float, bao: Int, bw: Float, bh: Float, ox: Float, oy: Float, k: Float, u: Float) {
+        if (roL <= 0f && roR <= 0f) return
+        val c = LanMay.cam; val gan = 2.5f; val xa = 75f; val N = 44; val to = c.f * bw * k          // điểm ảnh màn hình cho 1 mét ở cách 1 mét
+        p.shader = null; p.style = Paint.Style.FILL; p.color = Ui.WHITE; p.alpha = 255
+        fun ve(cot: Int, hang: Int) { var ni = 0
+            for (h in 1..hang) for (i in 1 until cot) { val n = h * cot + i; val a = (n - cot - 1).toShort(); val b = (n - cot).toShort(); val d = (n - 1).toShort(); vI[ni++] = a; vI[ni++] = b; vI[ni++] = d; vI[ni++] = b; vI[ni++] = n.toShort(); vI[ni++] = d }
+            cv.drawVertices(Canvas.VertexMode.TRIANGLES, 2 * (hang + 1) * cot, vD, 0, null, 0, vM, 0, vI, 0, ni, p) }
+        fun x(i: Int, d1: Float) = gan * Math.pow((d1 / gan).toDouble(), i / N.toDouble()).toFloat()
+        val m = min(roL, roR)
+        if (bao != 0 && m > 0.03f) {
+            val d1 = (fr.lead?.let { fr.dist + Engine.cfg.front } ?: 30f).coerceIn(gan + 1f, xa)
+            for (i in 0..N) for (s in 0..1) { val d = x(i, d1); c.chieu(lanMuot.ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); val n = 2 * i + s; vD[2 * n] = ox + q2[0] * k; vD[2 * n + 1] = oy + q2[1] * k; vM[n] = mo(bao, 0.34f * m) }
+            ve(2, N)
+        }
+        val xe = fr.boxes.filter { it.kind < 3 }.map { b -> val g = 0.06f * b.r.width(); floatArrayOf(b.r.left + g, b.r.top, b.r.right - g, b.r.bottom) }
+        for (s in 0..1) { val r = if (s == 0) roL else roR; if (r < 0.02f) { lXa[s] = xa; continue }
+            for (i in 0..N) { val d = x(i, xa); c.chieu(lanMuot.ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); lD[i] = d; lX[i] = q2[0]; lY[i] = q2[1] }
+            lXa[s] *= Math.pow((max(toiXe(lD, lX, lY, xe, xa), 5f) / lXa[s]).toDouble(), 0.12).toFloat(); val het = lXa[s]          // dừng trước xe, dời êm vì khung xe nhấp nháy
+            for (i in 0..N) { val d = x(i, xa); val tan = min((het - d) / (het * 0.45f), (d - gan) / 1.5f).coerceIn(0f, 1f); val y = lanMuot.ngang(s, d); val z = lanMuot.cao(s, d); c.chieu(y, z, d, bw, bh, q2)
+                val px = ox + q2[0] * k; val py = oy + q2[1] * k; val nua = max(0.07f * to / d, 1.3f * u); val mem = nua + max(0.05f * to / d, 1.2f * u)
+                for (j in 0..3) { val n = 4 * i + j; vD[2 * n] = px + (when (j) { 0 -> -mem; 1 -> -nua; 2 -> nua; else -> mem }); vD[2 * n + 1] = py; vM[n] = mo(0xFF28E146.toInt(), if (j == 0 || j == 3) 0f else 0.92f * r * tan) } }
+            ve(4, N)
+        }
     }
 
     private val SANG = floatArrayOf(0.46f, 0.28f, 0.17f, 0.13f, 0.17f, 0.28f, 0.46f)
@@ -405,12 +440,16 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         val nx = if (d == null) { cv.drawText("—", px, base, p); px + p.measureText("—") } else px + bigRoll.draw(cv, p, d, px, base)
         p.textSize = 20f * u; p.color = Ui.GRAY; cv.drawText("m", nx + 8f * u, base, p)
         p.textAlign = Paint.Align.RIGHT
-        val s = if (fr.rev) "Đang lùi" else if (d == null) "Đường trống" else when (fr.level) { 1 -> "An toàn"; 2 -> "Hơi gần"; 3 -> "Quá gần"; else -> Kind.label(fr.lead!!.name) }
+        val s = if (fr.rev) "Đang lùi" else if (d == null) "Đường trống" else if (fr.som) "Áp sát nhanh" else when (fr.level) { 1 -> "An toàn"; 2 -> "Hơi gần"; 3 -> "Quá gần"; else -> Kind.label(fr.lead!!.name) }
         p.textSize = 22f * u; p.color = if (d == null) Ui.GRAY else col; cv.drawText(s, right, y + 38f * u, p)
         p.textSize = 16f * u; p.color = Ui.MUTED
         cv.drawText(if (hasMin) "tối thiểu ${fr.minD.roundToInt()} m" else if (fr.speed < 0f) "chờ tốc độ" else "báo từ ${fr.startKmh} km/h", right, base, p)
         p.textAlign = Paint.Align.LEFT
         thuoc(cv, fr, d, col, px, y + 88f * u, right - px, u)
+        // 0.8.5: chênh lệch tốc độ và tốc độ xe trước
+        val (a, b) = chenh(fr); p.textSize = 17f * u
+        if (a != null) { p.color = mauChenh(); cv.drawText(a, px, y + 126f * u, p) }
+        if (b != null) { p.color = Ui.GRAY; p.textAlign = Paint.Align.RIGHT; cv.drawText(b, right, y + 126f * u, p); p.textAlign = Paint.Align.LEFT }
     }
 
     /** Hàng số chọn tay giới hạn, mở ra cạnh biển khi chạm biển, tự đóng sau 6 giây. */
@@ -432,6 +471,17 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         if (fr.lead == null) shownD = -1f else if (shownD < 0f || abs(fr.dist - shownD) >= max(1f, shownD * 0.04f)) shownD = fr.dist
         return if (fr.lead != null) shownD.roundToInt().coerceIn(0, 999) else null
     }
+
+    private var toiHien = Float.NaN; private var toiLuc = 0L; private var toiXe: Frame? = null
+    /** Chữ chênh lệch tốc độ và tốc độ xe trước, làm mượt để số không nhảy; mất số đo dưới 1 giây thì giữ số cũ. Người, động vật thì không ghi "xe trước". */
+    private fun chenh(fr: Frame): Pair<String?, String?> {
+        val now = SystemClock.uptimeMillis()
+        if (fr.lead == null) toiHien = Float.NaN
+        else if (fr !== toiXe) { if (!fr.toi.isNaN()) { toiHien = if (toiHien.isNaN()) fr.toi else toiHien + (fr.toi - toiHien) * 0.35f; toiLuc = now } else if (now - toiLuc > 1000) toiHien = Float.NaN }
+        toiXe = fr
+        return chuChenh(toiHien) to (if (fr.lead != null && fr.lead.kind < 3) kmhXeTruoc(fr.speed, toiHien)?.let { "xe trước $it km/h" } else null)
+    }
+    private fun mauChenh() = if (toiHien * 3.6f >= 10f) Ui.AMBER else Ui.WHITE
 
     /** Thước 0..2 lần mức tối thiểu, vạch trắng giữa = tối thiểu. */
     private fun thuoc(cv: Canvas, fr: Frame, d: Int?, col: Int, px: Float, by: Float, bwid: Float, cu: Float) {
@@ -490,7 +540,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         panel(cv, x, y, w, h, cu, if (fr.level == 2 || fr.level == 3) col else 0x33FFFFFF)
         val px = x + 18f * cu; val bwid = w - 36f * cu
         val hasMin = fr.minD > 0f
-        val lb = when (fr.level) {
+        val lb = if (fr.som) "ĐANG ÁP SÁT NHANH" else when (fr.level) {
             0 -> if (fr.rev) "ĐANG LÙI · TẠM DỪNG CẢNH BÁO" else "KHÔNG CÓ VẬT PHÍA TRƯỚC"; 1 -> "AN TOÀN"; 2 -> "GẦN MỨC TỐI THIỂU"; 3 -> "GẦN HƠN QUY ĐỊNH"
             else -> if (fr.speed < 0f) "CHƯA CÓ TỐC ĐỘ GPS" else "CHƯA ĐỦ TỐC ĐỘ CẢNH BÁO"
         }
@@ -505,6 +555,10 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         if (d != null) { val mw = p.measureText("m"); p.textSize = 17f * cu; p.color = Ui.MUTED; cv.drawText("±" + fr.err.roundToInt(), nx + 16f * cu + mw, base, p) }
         p.typeface = Typeface.DEFAULT_BOLD
         if (fr.lead != null) { p.textAlign = Paint.Align.RIGHT; p.textSize = 15f * cu; p.color = Ui.MUTED; cv.drawText(Kind.label(fr.lead.name), x + w - 18f * cu, y + 30f * cu, p); p.textAlign = Paint.Align.LEFT }
+        val (a, b) = chenh(fr); p.textAlign = Paint.Align.RIGHT; p.textSize = 17f * cu
+        if (a != null) { p.color = mauChenh(); cv.drawText(a, x + w - 18f * cu, base - 24f * cu, p) }
+        if (b != null) { p.color = Ui.GRAY; cv.drawText(b, x + w - 18f * cu, base, p) }
+        p.textAlign = Paint.Align.LEFT
         val scale = if (hasMin) fr.minD * 2f else 60f
         val by = y + 126f * cu
         thuoc(cv, fr, d, col, px, by, bwid, cu)
@@ -560,6 +614,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         if (toastA < 0.02f || !show) return
         val dm = fr.dist.roundToInt(); val mm = fr.minD.roundToInt()
         val (title, sub, c) = when {
+            fr.som -> Triple(if (lv == 3) (when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }) else "Chú ý xe phía trước", "Đang áp sát nhanh, còn $dm m", if (lv == 3) Ui.RED else Ui.AMBER)
             lv == 3 -> Triple(when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }, "Xe phía trước $dm m, dưới mức $mm m", Ui.RED)
             lv == 2 -> Triple("Chú ý xe phía trước", "Còn $dm m, tối thiểu $mm m", Ui.AMBER)
             else -> Triple("Quá tốc độ", "Đang chạy ${fr.speed.roundToInt()} km/h, giới hạn ${fr.limit}", Ui.AMBER)
@@ -595,7 +650,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private fun drawChips(cv: Canvas, fr: Frame, u: Float, W: Float, port: Boolean, imgH: Float) {
         val h = 30f * u; val right = W - (if (port) 14f else 24f) * u; val y = if (port) imgH - h - 10f * u else 22f * u + 56f * u + 10f * u
         val lk = if (!Link.enabled) 0 else if (!Link.installed) 1 else if (Link.sending) 2 else 3
-        val s = "SK Light " + arrayOf("đang tắt", "chưa cài", "đã nối", "đang chờ")[lk] + " · " + fr.fps.roundToInt() + " khung/s" + (if (fr.hot) " · máy nóng" else "")
+        val s = "SK Light " + arrayOf("đang tắt", "chưa cài", "đã nối", "đang chờ")[lk] + " · hình " + Engine.camFps.roundToInt() + "/s, nhận diện " + fr.fps.roundToInt() + "/s" + (if (LanMay.hien) ", làn " + LanMay.fps.roundToInt() + "/s" else "") + (if (fr.hot) " · máy nóng" else "")
         p.textSize = 13f * u; val l = right - p.measureText(s) - 40f * u
         p.style = Paint.Style.FILL; p.color = 0xB3141416.toInt(); cv.drawRoundRect(l, y, right, y + h, h / 2f, h / 2f, p)
         p.color = if (fr.hot) Ui.AMBER else Ui.WHITE; cv.drawText(s, l + 28f * u, y + h / 2f + 4.5f * u, p)
