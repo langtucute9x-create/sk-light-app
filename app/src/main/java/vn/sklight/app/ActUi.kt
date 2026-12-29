@@ -86,6 +86,15 @@ fun WarrantyCard() {
         Spacer(Modifier.height(10.dp))
         if (!S.connected.value) {
             T("Nối hộp đèn để xem bảo hành của hộp.", 13, color = SubTxt)
+        } else if (Act.master.value.isNotEmpty()) {
+            // 1.4.263: máy đang dùng mã đại lý thì không cho hiện mã (khách đọc lại được), và có lối vào trang gỡ mã
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("Đang dùng mã đại lý", 14, FontWeight.Bold); T(Act.master.value, 12, color = Grey)
+                    if (Act.masterLeft.longValue >= 0) T("Còn ${(Act.masterLeft.longValue + 59_999L) / 60_000L} phút", 13, FontWeight.Bold, AccentText)
+                }
+                OutlineBtn("Quản lý", Modifier.width(96.dp)) { S.subPage.intValue = 13 }
+            }
         } else if (Act.trial.value) {
             T("Bảo hành chưa bắt đầu. Điền thông tin để được bảo hành nhanh, không cần giấy tờ.", 13, color = SubTxt)
             Spacer(Modifier.height(10.dp))
@@ -105,11 +114,6 @@ fun WarrantyCard() {
             }
             // mã kích hoạt đang dùng: mặc định ẩn, bấm nút mới hiện
             Spacer(Modifier.height(10.dp))
-            // 1.4.263: máy đang dùng mã đại lý thì không cho hiện mã (khách đọc lại được), và có lối vào trang gỡ mã
-            if (Act.master.value.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { T("Đang dùng mã đại lý", 13, FontWeight.Bold); T(Act.master.value, 12, color = Grey) }
-                OutlineBtn("Quản lý", Modifier.width(96.dp)) { S.subPage.intValue = 13 }
-            } else {
             var showCode by remember { mutableStateOf(false) }
             val cd = Act.code.value
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,7 +123,6 @@ fun WarrantyCard() {
                     else androidx.compose.foundation.text.selection.SelectionContainer { T(if (showCode) cd else "•".repeat(cd.length.coerceIn(6, 16)), 15, FontWeight.ExtraBold, if (showCode) AccentText else SubTxt) }
                 }
                 if (cd.isNotEmpty()) OutlineBtn(if (showCode) "Ẩn mã" else "Hiện mã", Modifier.width(96.dp)) { showCode = !showCode }
-            }
             }
             if (Act.needCust.value) {
                 Spacer(Modifier.height(12.dp))
