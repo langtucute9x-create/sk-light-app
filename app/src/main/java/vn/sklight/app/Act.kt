@@ -69,7 +69,7 @@ object Act {
     val masterLeft = mutableLongStateOf(-1L)
     /** Câu báo ở trang nhập mã sau khi hết giờ mã đại lý. */
     val timeUp = mutableStateOf(false)
-    private var ver = 0                       // tăng mỗi lần đổi trạng thái trên máy: câu trả lời hỏi từ trước đó thì bỏ
+    private val ver = BoxVer()                // tăng mỗi lần đổi trạng thái của hộp trên máy: câu trả lời hỏi từ trước đó thì bỏ
     private var asked = false                 // đã hỏi SK Core từ lúc nối hộp chưa
     private var warned = false
     /** 0 chưa hỏi, 1 đang hỏi SK Core, 2 không có mạng (lần đầu nối hộp này), 3 đã có câu trả lời */
@@ -165,7 +165,12 @@ object Act {
      *  (nhãn chỉ quản trị SK Core đặt được, app hỏi lại mỗi lần mở). Khoá / đổi nhãn mã trên SK Core thì máy mất chế độ nghiên cứu. */
     fun owner() = masterCode.isNotEmpty() && master.value.trim().lowercase().startsWith("chủ dự án")
     /** Hộp [mac] dùng được trên máy này: máy có mã đại lý, hoặc đã từng thấy hộp được kích hoạt (dùng cho hộp kèm của nhóm đồng bộ). */
-    fun boxOk(mac: String) = masterOpen() || isOpen(ActRule.gate(saved(mac), System.currentTimeMillis(), netNow()))
+    fun boxOk(mac: String) = masterOpen() || isOpen(gateOf(saved(mac), netNow()))
+    private fun gateOf(b: BoxSaved?, net: Net) = ActRule.gate(b, System.currentTimeMillis(), net, SystemClock.elapsedRealtime(), bootCount())
+    /** Hộp đang nối chờ điền thông tin khách hoặc bấm Bỏ qua. */
+    fun asking() = S.connected.value && gate.value == Gate.ASK_INFO && !S.dev.value && !Demo.on.value
+    /** Người dùng được điều khiển đèn chưa (nút nổi, Android Auto, nút nguồn). Việc chạy nền thì theo [ok]. */
+    fun canControl() = Demo.on.value || ActRule.canControl(ok.value, gate.value, S.dev.value)
     private fun isOpen(g: Gate) = g == Gate.OPEN || g == Gate.OPEN_REMIND || g == Gate.ASK_INFO
 
     private fun devName() = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(100)
@@ -185,7 +190,7 @@ object Act {
     private fun req(action: String) = JSONObject().put("action", action).put("flow", 2).put("device_id", devId).put("device_name", devName())
     private fun str(r: JSONObject, k: String) = if (r.isNull(k)) "" else r.optString(k)
     private fun saved(mac: String) = ActRule.parse(sp(app).getString(key(mac), null))
-    private fun save(mac: String, b: BoxSaved) { ver++; sp(app).edit().putString(key(mac), ActRule.format(b)).apply() }
+    private fun save(mac: String, b: BoxSaved) { ver.bump(mac); sp(app).edit().putString(key(mac), ActRule.format(b)).apply() }
 
     /** Máy có mạng thật không (đã xác thực), để phân biệt mất mạng với SK Core hỏng. */
     private fun netNow(): Net = try {
@@ -202,8 +207,11 @@ object Act {
         val done = r.optString("state") == "done"
         val w = r.optLong("window_s") * 1000L
         return BoxSaved(if (done) "done" else "trial", str(r, "activated_at"), str(r, "warranty_until"), r.optBoolean("need_customer"), r.optBoolean("need_plate"),
-            r.optInt("skips_left"), if (w > 0) System.currentTimeMillis() + w else 0L, 0L, emptyList())
+            r.optInt("skips_left"), if (w > 0) System.currentTimeMillis() + w else 0L, 0L, emptyList(),
+            if (w > 0) SystemClock.elapsedRealtime() + w else 0L, if (w > 0) bootCount() else 0)
     }
+
+    private fun keep(n: BoxSaved, old: BoxSaved?) = ActRule.keepWindow(n, old, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount())
 
     private fun show(b: BoxSaved?, g: Gate) {
         gate.value = g; ok.value = isOpen(g)
@@ -216,14 +224,14 @@ object Act {
     private fun refresh(first: Boolean, net: Net) {
         var b = saved(box)
         val now = System.currentTimeMillis()
-        if (b != null && net == Net.SERVER_DOWN && b.state != "done" && b.skipsLeft == 0 && b.graceStartMs == 0L && !ActRule.inWindow(b, now)) { b = b.copy(graceStartMs = now); save(box, b) }
-        val g = ActRule.gate(b, now, net)
+        if (b != null && net == Net.SERVER_DOWN && b.state != "done" && b.skipsLeft == 0 && b.graceStartMs == 0L && !ActRule.inWindow(b, now, SystemClock.elapsedRealtime(), bootCount())) { b = b.copy(graceStartMs = now); save(box, b) }
+        val g = gateOf(b, net)
         val keep = !first && (gate.value == Gate.OPEN || gate.value == Gate.OPEN_REMIND) && (g == Gate.ASK_INFO || g == Gate.FORCE_INFO || g == Gate.NEED_NET)
         show(b, if (keep) gate.value else g)
     }
 
     private fun forget(mac: String) {
-        ver++
+        ver.bump(mac)
         sp(app).edit().remove(key(mac)).remove(codeKey(mac)).apply()
         if (mac.equals(box, true) && masterCode.isEmpty()) { code.value = ""; show(null, Gate.ASK_CODE) }
     }
@@ -253,7 +261,7 @@ object Act {
         val mac = box
         if (mac.isEmpty() || devId.isEmpty()) return
         asked = true; checking.intValue = 1
-        val v0 = ver
+        val v0 = ver.of(mac)
         val wait = saved(mac)?.pending ?: emptyList()
         Thread {
             var r: JSONObject? = null; var err: Exception? = null
@@ -263,20 +271,17 @@ object Act {
             } catch (e: Exception) { err = e; r = null }
             main.post {
                 val good = r != null && r.optString("status") == "ok"
-                if (good && ver == v0) {
+                if (good && ver.of(mac) == v0) {
                     if (r!!.optString("state") == "none") forget(mac)
                     else {
-                        val b = fromServer(r)
-                        // bấm Bỏ qua lúc mất mạng: SK Core không mở 30 phút cho lần đó, giữ 30 phút đang chạy trên máy
-                        val old = saved(mac)?.windowEndMs ?: 0L
-                        save(mac, if (b.state != "done" && b.windowEndMs < old) b.copy(windowEndMs = old) else b)
+                        save(mac, keep(fromServer(r), saved(mac)))
                     }
                 }
                 if (mac == box && masterCode.isEmpty()) {
                     val net = if (good) Net.OK else netOf(err, r)
                     // chưa hỏi được mà cũng không rõ do đâu (cổng trả lỗi lạ): coi như SK Core chưa trả lời
                     checking.intValue = if (good) 3 else 2
-                    if (good && ver == v0 + 1 || !good) refresh(first, if (!good && net == Net.OK) Net.SERVER_DOWN else net)
+                    if (good && ver.of(mac) == v0 + 1 || !good) refresh(first, if (!good && net == Net.OK) Net.SERVER_DOWN else net)
                 }
             }
         }.start()
@@ -288,17 +293,17 @@ object Act {
         val b = saved(mac) ?: return
         if (b.state == "done" || b.skipsLeft <= 0) return
         val id = UUID.randomUUID().toString()
-        save(mac, ActRule.skipLocal(b, System.currentTimeMillis(), id)); refresh(true, Net.OK)
-        val v0 = ver
+        save(mac, ActRule.skipLocal(b, System.currentTimeMillis(), id, SystemClock.elapsedRealtime(), bootCount())); refresh(true, Net.OK)
+        val v0 = ver.of(mac)
         Thread {
             try {
                 val r = post(req("skip").put("box_id", mac).put("skip_id", id))
                 if (r.optString("status") == "ok") main.post {
-                    if (ver != v0) return@post
+                    if (ver.of(mac) != v0) return@post
                     val st = r.optString("state")
                     if (st == "none") return@post                      // hộp vừa được xóa kích hoạt: để lần nối sau hỏi mã
                     val n = fromServer(r); val old = saved(mac)
-                    save(mac, if (st == "done") n else n.copy(pending = old?.pending?.minus(id) ?: emptyList(), windowEndMs = maxOf(n.windowEndMs, old?.windowEndMs ?: 0L)))
+                    save(mac, if (st == "done") n else keep(n, old).copy(pending = old?.pending?.minus(id) ?: emptyList()))
                     if (mac == box) refresh(false, Net.OK)
                 }
             } catch (_: Exception) {}

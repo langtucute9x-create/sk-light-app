@@ -11,8 +11,17 @@ enum class Net { OK, OFFLINE, SERVER_DOWN }
 /** Một hộp đã lưu trên máy. state: "done" (đã có thông tin khách, hoặc khách cũ) hoặc "trial" (đang trong 5 lần bỏ qua). */
 data class BoxSaved(
     val state: String, val at: String, val until: String, val needCust: Boolean, val needPlate: Boolean,
-    val skipsLeft: Int, val windowEndMs: Long, val graceStartMs: Long, val pending: List<String>
+    val skipsLeft: Int, val windowEndMs: Long, val graceStartMs: Long, val pending: List<String>,
+    /** Lúc hết 30 phút theo đồng hồ chạy liên tục, và lần bật máy lúc đó: vặn giờ máy không kéo dài được. */
+    val winEndEl: Long = 0L, val winBoot: Int = 0
 )
+
+/** Đếm số lần đổi trạng thái theo từng hộp: câu trả lời hỏi từ trước lần đổi thì bỏ, nhưng chỉ của đúng hộp đó. */
+class BoxVer {
+    private val m = HashMap<String, Int>()
+    fun of(mac: String) = m[mac.uppercase()] ?: 0
+    fun bump(mac: String) { m[mac.uppercase()] = of(mac) + 1 }
+}
 
 /** Phần quyết định của kích hoạt (Lệnh 724 SK Core), không dùng lớp nào của Android để kiểm thử được. */
 object ActRule {
@@ -40,18 +49,29 @@ object ActRule {
         val p = saved.split('|')
         fun s(i: Int) = p.getOrElse(i) { "" }
         return BoxSaved(s(3).ifEmpty { "done" }, s(0), s(1), s(2) == "1", s(4) == "1", s(5).toIntOrNull() ?: 0,
-            s(6).toLongOrNull() ?: 0L, s(7).toLongOrNull() ?: 0L, s(8).split(',').filter { it.isNotEmpty() })
+            s(6).toLongOrNull() ?: 0L, s(7).toLongOrNull() ?: 0L, s(8).split(',').filter { it.isNotEmpty() },
+            s(9).toLongOrNull() ?: 0L, s(10).toIntOrNull() ?: 0)
     }
 
     fun format(b: BoxSaved): String = listOf(b.at, b.until, if (b.needCust) 1 else 0, b.state, if (b.needPlate) 1 else 0,
-        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(",")).joinToString("|")
+        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(","), b.winEndEl, b.winBoot).joinToString("|")
 
-    fun inWindow(b: BoxSaved, nowMs: Long) = b.windowEndMs - nowMs in 1..WINDOW_MS
+    /** Cùng lần bật máy thì theo đồng hồ chạy liên tục [el]; máy đã khởi động lại (màn xe tắt bật theo khóa) thì theo giờ máy. */
+    fun inWindow(b: BoxSaved, nowMs: Long, el: Long = 0L, boot: Int = 0) =
+        if (b.winBoot != 0 && b.winBoot == boot) b.winEndEl - el in 1..WINDOW_MS else b.windowEndMs - nowMs in 1..WINDOW_MS
 
-    fun gate(b: BoxSaved?, nowMs: Long, net: Net): Gate = when {
+    /** Bấm Bỏ qua lúc mất mạng: SK Core không mở 30 phút cho lần đó, nên giữ 30 phút còn đang chạy thật trên máy. */
+    fun keepWindow(new: BoxSaved, old: BoxSaved?, nowMs: Long, el: Long, boot: Int): BoxSaved =
+        if (old == null || new.state == "done" || boot == 0 || old.winBoot != boot || !inWindow(old, nowMs, el, boot) || new.winEndEl >= old.winEndEl) new
+        else new.copy(windowEndMs = old.windowEndMs, winEndEl = old.winEndEl, winBoot = old.winBoot)
+
+    /** Người dùng được điều khiển đèn chưa. Đang chờ bấm Bỏ qua thì chưa; cảnh báo và lời chào chạy nền vẫn theo [ok]. */
+    fun canControl(ok: Boolean, g: Gate, dev: Boolean) = dev || (ok && g != Gate.ASK_INFO)
+
+    fun gate(b: BoxSaved?, nowMs: Long, net: Net, el: Long = 0L, boot: Int = 0): Gate = when {
         b == null -> if (net == Net.OK) Gate.ASK_CODE else Gate.NEED_NET
         b.state == "done" -> if (b.needCust || b.needPlate) Gate.OPEN_REMIND else Gate.OPEN
-        inWindow(b, nowMs) -> Gate.OPEN
+        inWindow(b, nowMs, el, boot) -> Gate.OPEN
         b.skipsLeft > 0 -> Gate.ASK_INFO
         net == Net.OFFLINE -> Gate.NEED_NET
         net == Net.SERVER_DOWN && (b.graceStartMs == 0L || nowMs - b.graceStartMs in 0 until GRACE_MS) -> Gate.OPEN
@@ -61,8 +81,8 @@ object ActRule {
     /** Có phải hỏi SK Core khi nối hộp không. Hộp đã đủ thông tin thì không gọi. */
     fun needAsk(b: BoxSaved?) = b == null || b.state != "done" || b.needCust || b.needPlate
 
-    fun skipLocal(b: BoxSaved, nowMs: Long, id: String) =
-        b.copy(skipsLeft = (b.skipsLeft - 1).coerceAtLeast(0), windowEndMs = nowMs + WINDOW_MS, pending = b.pending + id)
+    fun skipLocal(b: BoxSaved, nowMs: Long, id: String, el: Long = 0L, boot: Int = 0) =
+        b.copy(skipsLeft = (b.skipsLeft - 1).coerceAtLeast(0), windowEndMs = nowMs + WINDOW_MS, pending = b.pending + id, winEndEl = el + WINDOW_MS, winBoot = boot)
 
     /** Mã đại lý còn dùng được bao lâu, theo đồng hồ chạy liên tục của máy; máy đã khởi động lại thì 0 (phải hỏi SK Core). */
     fun masterLeftMs(grantElapsed: Long, grantBoot: Int, leftAtGrantMs: Long, nowElapsed: Long, nowBoot: Int): Long =

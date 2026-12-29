@@ -115,7 +115,7 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
 
     // ---------- trạng thái ----------
     private fun txt() = CarModes.txt()
-    private fun ready() = S.connected.value && (Act.ok.value || S.dev.value)
+    private fun ready() = S.connected.value && Act.canControl()
     private fun zone() = if (txt()) Tx.zone.intValue else S.czone.intValue
     private fun colOf(z: Int) = (if (txt()) Tx.col[z] else S.col[z]) and 0xFFFFFF
     private fun bri9() = if (txt()) Tx.bri[Tx.zone.intValue].coerceIn(0, 9) else Math.round(S.bri[S.zone.intValue] * 9 / 100f).coerceIn(0, 9)
@@ -124,7 +124,7 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
     private fun sig(): String {
         val now = System.currentTimeMillis()
         return listOf(S.connected.value, S.on.value, S.txt.value, bri9(), zone(), colOf(0), colOf(1), colOf(2), Tx.mode.value, S.mode.intValue,
-            S.sub.getOrNull(S.mode.intValue) ?: 0, Act.ok.value, S.devName.value, Group.active.intValue, Group.count, S.sceneSel.intValue, Scenes.list.size,
+            S.sub.getOrNull(S.mode.intValue) ?: 0, Act.ok.value, Act.gate.value, S.devName.value, Group.active.intValue, Group.count, S.sceneSel.intValue, Scenes.list.size,
             nightOn(), Tx.rgbSpeed.intValue, Tx.flowSpeed.intValue, Tx.flowDir.intValue, Tx.fx.intValue, sec, scroll, subScroll, toastAt, now - toastAt > 1600,
             S.voiceState.intValue, S.voiceTick.intValue, S.voiceHeard.value, S.voiceMsg.value, idle,
             if (idle) "${now / (if (over()) 500 else 1000)}|${S.carSpeed()}|${S.speedLimit.intValue}|${S.navOn.value}|${S.navDist.intValue}|${S.navDir.value}|${S.song.value}|$layout|$bg" else ""
@@ -343,7 +343,7 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
         val who = g?.name ?: Group.byMac(S.savedMac)?.let { Group.short(it) } ?: S.devName.value.ifBlank { "SK Light" }
         val st = when {
             !S.connected.value -> "Đang nối lại"
-            !ready() -> "Chưa kích hoạt"
+            !ready() -> if (Act.trial.value) "Chờ thông tin bảo hành" else "Chưa kích hoạt"
             g != null -> "${Group.count}/${g.macs.size} " + L.tr("hộp đang bật")
             txt() -> L.tr("Đã kết nối") + " · " + L.tr("Hộp") + " " + Group.typeOf(S.devName.value, true)
             else -> "Đã kết nối"
@@ -353,8 +353,8 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
         if (!ready()) {
             tx(cv, who, whoL, hc - 15f, 28f, WHITE, true, 0, right - whoL)
             tx(cv, st, whoL, hc + 20f, 18f, 0xFFFFB86B.toInt(), false, 0, right - whoL)
-            val m1 = if (!S.connected.value) "Điện thoại đang nối lại hộp đèn." else "Hộp này chưa kích hoạt."
-            val m2 = if (!S.connected.value) "Bấm \"Hộp và nhóm\" để chọn hộp khác." else "Mở SK Light trên điện thoại để nhập mã kích hoạt."
+            val m1 = if (!S.connected.value) "Điện thoại đang nối lại hộp đèn." else if (Act.trial.value) "Hộp này chờ điền thông tin bảo hành." else "Hộp này chưa kích hoạt."
+            val m2 = if (!S.connected.value) "Bấm \"Hộp và nhóm\" để chọn hộp khác." else if (Act.trial.value) "Mở SK Light trên điện thoại để điền." else "Mở SK Light trên điện thoại để nhập mã kích hoạt."
             glass(cv, pad, hB + 20f, LW - pad, hB + 170f, 24f)
             tx(cv, m1, LW / 2, hB + 72f, 26f, WHITE, true, 1, LW - 2 * pad - 40f)
             tx(cv, m2, LW / 2, hB + 118f, 22f, INK2, false, 1, LW - 2 * pad - 40f)

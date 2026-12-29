@@ -77,8 +77,45 @@ class ActRuleTest {
         assertEquals(0, ActRule.masterLeftMs(5000, 3, 30 * min, 1000, 3))
     }
 
+    // Vặn lùi giờ máy không mở lại được 30 phút đã hết: trong cùng một lần bật máy thì đếm bằng đồng hồ chạy liên tục
+    @Test fun vanLuiGioKhongMoLai30Phut() {
+        val b = ActRule.skipLocal(trial(1), now, "x1", 1000, 7)
+        assertEquals(Gate.OPEN, ActRule.gate(b, now + 29 * min, Net.OK, 1000 + 29 * min, 7))
+        assertEquals(Gate.FORCE_INFO, ActRule.gate(b, now + min, Net.OK, 1000 + 40 * min, 7))      // giờ máy bị vặn lùi
+        assertEquals(Gate.OPEN, ActRule.gate(b, now + 5 * min, Net.OK, 2 * min, 8))                // màn xe khởi động lại: theo giờ máy
+        assertEquals(Gate.FORCE_INFO, ActRule.gate(b, now + 31 * min, Net.OK, 2 * min, 8))
+    }
+
+    // SK Core nói đã hết 30 phút thì chỉ giữ 30 phút đang chạy thật trên máy (bấm Bỏ qua lúc mất mạng)
+    @Test fun gop30PhutVoiSkCore() {
+        val old = ActRule.skipLocal(trial(1), now, "x1", 1000, 7); val sv = trial(0)
+        val a = ActRule.keepWindow(sv, old, now + 5 * min, 1000 + 5 * min, 7)
+        assertEquals(old.windowEndMs, a.windowEndMs); assertEquals(old.winEndEl, a.winEndEl); assertEquals(7, a.winBoot)
+        assertEquals(sv, ActRule.keepWindow(sv, old, now + min, 1000 + 40 * min, 7))               // đã hết, giờ máy vặn lùi
+        assertEquals(sv, ActRule.keepWindow(sv, old, now + min, 2 * min, 8))                       // máy đã khởi động lại: tin SK Core
+        assertEquals(sv, ActRule.keepWindow(sv, null, now, 1000, 7))
+        val done = sv.copy(state = "done"); assertEquals(done, ActRule.keepWindow(done, old, now, 1000, 7))
+        val moi = trial(0, now + 30 * min).copy(winEndEl = 1000 + 35 * min, winBoot = 7)
+        assertEquals(moi, ActRule.keepWindow(moi, old, now + 5 * min, 1000 + 5 * min, 7))          // SK Core cho dài hơn thì lấy của SK Core
+    }
+
+    // Câu trả lời muộn của hộp này không được làm bỏ câu trả lời của hộp khác
+    @Test fun soLanDoiTheoTungHop() {
+        val v = BoxVer(); val b0 = v.of("BB")
+        v.bump("AA"); assertEquals(b0, v.of("bb"))
+        v.bump("bb"); assertEquals(b0 + 1, v.of("BB"))
+    }
+
+    // Đang chờ điền thông tin hoặc bấm Bỏ qua: nút nổi, Android Auto, nút nguồn không điều khiển được đèn
+    @Test fun choBoQuaThiChuaDieuKhien() {
+        for (g in listOf(Gate.OPEN, Gate.OPEN_REMIND)) assertTrue(ActRule.canControl(true, g, false))
+        assertFalse(ActRule.canControl(true, Gate.ASK_INFO, false))
+        assertFalse(ActRule.canControl(false, Gate.FORCE_INFO, false))
+        assertTrue(ActRule.canControl(false, Gate.ASK_INFO, true))      // chế độ nghiên cứu
+    }
+
     @Test fun luuRoiDocLai() {
-        for (b in listOf(trial(3, now, 5).copy(pending = listOf("a", "b")), trial(0),
+        for (b in listOf(trial(3, now, 5).copy(pending = listOf("a", "b"), winEndEl = 9, winBoot = 4), trial(0),
             BoxSaved("done", "2026-01-05", "2028-01-05", true, false, 0, 0, 0, emptyList()))) assertEquals(b, ActRule.parse(ActRule.format(b)))
         assertTrue(ActRule.format(BoxSaved("done", "2026-01-05", "2028-01-05", false, false, 0, 0, 0, emptyList())).startsWith("2026-01-05|2028-01-05|0"))
     }

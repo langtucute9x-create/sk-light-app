@@ -127,7 +127,7 @@ object FloatButton {
     private fun key(c: Context, kind: Int, tint: Int, bg: Drawable, onClick: () -> Unit) = ImageView(c).apply {
         setImageDrawable(Ico(kind, tint)); background = bg
         val pad = dp(c, 10); setPadding(pad, pad, pad, pad)
-        setOnClickListener { onClick() }
+        setOnClickListener { if (Act.asking()) openApp(c) else onClick() }
     }
     private fun appKey(c: Context, bg: Drawable, p: View) = ImageView(c).apply {
         setImageResource(R.drawable.sk_mark); background = bg
@@ -141,7 +141,7 @@ object FloatButton {
         if (sel) d.setStroke(dp(c, 3), Color.WHITE) else d.setStroke(dp(c, 1), 0x66FFFFFF)
         background = d
         contentDescription = sc.name
-        setOnClickListener { onClick() }
+        setOnClickListener { if (Act.asking()) openApp(c) else onClick() }
     }
     private fun openApp(c: Context) { try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     private fun brightBy(d: Int) = S.setBright((S.bri[S.zone.intValue] + d).coerceIn(0, 100))
@@ -348,7 +348,7 @@ object FloatButton {
         minHeight = dp(c, 46)
         val pad = dp(c, 6); setPadding(pad, 0, pad, 0)
         background = box(if (sel) 0xFFFFE9F6.toInt() else CHIP, if (sel) PINK else BD, dp(c, 8).toFloat())
-        setOnClickListener { onClick() }
+        setOnClickListener { if (Act.asking()) openApp(c) else onClick() }
     }
 
     /** Kiểu gốc: thẻ trắng có chữ (giữ nguyên như các bản trước). */

@@ -105,8 +105,8 @@ class CarHome(c: CarContext) : Screen(c) {
         val g = Group.groups.getOrNull(Group.active.intValue)
         val who = g?.name ?: Group.byMac(S.savedMac)?.let { Group.short(it) } ?: S.devName.value.ifBlank { "SK Light" }
         val strip = ActionStrip.Builder().addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build()).build()
-        if (!S.connected.value || (!Act.ok.value && !S.dev.value)) {
-            val msg = if (!S.connected.value) "Điện thoại đang nối lại hộp đèn. Bấm \"Hộp và nhóm\" ở trên để chọn hộp khác." else "Hộp này chưa kích hoạt. Mở SK Light trên điện thoại để nhập mã kích hoạt."
+        if (!S.connected.value || !Act.canControl()) {
+            val msg = if (!S.connected.value) "Điện thoại đang nối lại hộp đèn. Bấm \"Hộp và nhóm\" ở trên để chọn hộp khác." else if (Act.trial.value) "Hộp này chờ điền thông tin bảo hành. Mở SK Light trên điện thoại để điền." else "Hộp này chưa kích hoạt. Mở SK Light trên điện thoại để nhập mã kích hoạt."
             Handler(Looper.getMainLooper()).postDelayed({ try { invalidate() } catch (_: Exception) {} }, 3000)
             return androidx.car.app.model.MessageTemplate.Builder(L.tr(msg)).setTitle(who).setHeaderAction(Action.APP_ICON)
                 .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build())
