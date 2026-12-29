@@ -155,9 +155,11 @@ fun Root() {
     val pick: () -> Unit = { S.ble.scan(); pickDev = true }
     LaunchedEffect(S.pickNow.value) { if (S.pickNow.value) { S.pickNow.value = false; pick() } }
     // đã nối hộp đèn mà máy chưa kích hoạt: ba trang điều khiển nhường chỗ cho trang nhập mã, Cài đặt vẫn mở được
-    val lock = S.connected.value && !Act.ok.value && !S.dev.value
+    // Lệnh 724: mã đúng nhưng chưa điền thông tin khách thì bảng thông tin hiện thay trang điều khiển tới khi điền hoặc bấm Bỏ qua
+    val asking = S.connected.value && Act.gate.value == Gate.ASK_INFO && !Demo.on.value
+    val lock = S.connected.value && (!Act.ok.value || asking) && !S.dev.value
     // chưa nối hộp đèn: chỉ còn Cài đặt cơ bản, để người ngoài không xem được tính năng của app
-    val gated = (!S.connected.value || !Act.ok.value) && !S.dev.value          // chưa nối hộp hoặc chưa nhập mã kích hoạt
+    val gated = (!S.connected.value || !Act.ok.value || asking) && !S.dev.value          // chưa nối hộp hoặc chưa nhập mã kích hoạt
     val unplugged = !S.connected.value && !S.dev.value   // chế độ nghiên cứu mở hết, kể cả khi chưa nối hộp
     LaunchedEffect(S.subPage.intValue) { if (S.subPage.intValue == 13 && tab != 3) tab = 3 }
     // lệnh giọng nói "mở trang …": chuyển trang rồi xóa yêu cầu
@@ -1062,6 +1064,7 @@ fun SettingsFeatures() {
     // mọi trang thử nghiệm gom vào một chỗ, chỉ có ở chế độ nghiên cứu (chạm 7 lần vào dòng phiên bản)
     if (S.dev.value) Card {
         Feature(Icons.Filled.Science, "Khu kiểm tra", "Chẩn đoán, ghi khung, thử hộp") { S.subPage.intValue = 20 }
+        ResetBoxRow()
     }
     Card {
         if (BuildConfig.PLAY) Feature(Icons.Filled.SystemUpdate, "Phiên bản", "Đang dùng ${S.VER} · cập nhật qua CH Play") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }

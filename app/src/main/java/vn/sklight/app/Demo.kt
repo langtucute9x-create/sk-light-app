@@ -45,7 +45,7 @@ object Demo {
         on.value = false
         sp(c).edit().putBoolean("on", false).apply()
         S.connected.value = false
-        Act.ok.value = Act.master.value.isNotEmpty()
+        Act.ok.value = Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L
         S.blk = null; S.blkVer.intValue++
         S.devName.value = ""
         S.conn.value = "Chưa kết nối"
