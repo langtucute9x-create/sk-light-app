@@ -83,7 +83,9 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private var tintCol = Ui.AMBER
     private var pressed = 0
     private val muot = LaiMuot()
-    private val lanMuot = LanMuot()
+    private val lanMuot = LanMuot(); private val khop = KhopVach(); private var khopHinh = -1L
+    /** 1 = thảm và hành lang cũ có viền sáng; 0 = đang nhận làn thì bỏ viền, để trên đường chỉ còn vạch làn là nét rõ. */
+    private var vien = 1f; private var vienLuc = 0L
     /** Góc vô lăng lúc này: hỏi thẳng mỗi lần vẽ, không chờ khung hình camera (0.8.2). Bản thử thay bằng góc ghi từ log. */
     var layLai: () -> Float = { Link.steer() }
     private var chonDen = 0L          // hàng số chọn giới hạn mở tới lúc này
@@ -152,6 +154,8 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         muot.toi(if (fr.rev) Float.NaN else layLai(), fr.speed, SystemClock.uptimeMillis())
         val cong = muot.cong; val ro = muot.ro
         val ll = SystemClock.elapsedRealtime(); lanMuot.toi(if (fr.rev) null else LanMay.ket, ll)          // 0.9.0: vạch làn nhận bằng mô hình
+        soiVach(hinh, fr, bw, bh, ll)
+        vien += ((if (LanMay.hien) 0f else 1f) - vien) * (1f - kotlin.math.exp(-(ll - vienLuc).coerceIn(0L, 200L) / 700f)); vienLuc = ll
         val roL = lanMuot.ro(0); val roR = lanMuot.ro(1); val bao = fr.level == 2 || fr.level == 3
         val lan = if (bao) 1f - min(roL, roR) else (1f - ro) * (1f - lanMuot.nhuong)          // đã có đường dẫn thì hành lang nhường chỗ, trừ khi đang cảnh báo gần
         if (lan < 0.03f) Unit
@@ -170,7 +174,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             val dNear = fr.hf / nearB; val dFar = fr.hf / farB
             var d = dNear + (t * 9f) % 6f
             while (d < dFar) { quad(fr.hf / min(d + 2.5f, dFar), fr.hf / d); d += 6f }
-            p.alpha = (255 * lan).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND
+            p.alpha = (255 * lan * (if (bao) 1f else vien)).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND
             cv.drawLine(X(fr.vpx - fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx - fr.laneK * nearB), Y(fr.hy + nearB), p)
             cv.drawLine(X(fr.vpx + fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx + fr.laneK * nearB), Y(fr.hy + nearB), p)
             p.style = Paint.Style.FILL
@@ -301,7 +305,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         p.style = Paint.Style.FILL; p.color = col; p.alpha = (0x47 * lan).toInt(); dai(d0, d1)
         p.alpha = (0x55 * lan).toInt(); var d = d0 + (t * 9f) % 6f
         while (d < d1) { dai(d, min(d + 2.5f, d1)); d += 6f }
-        p.alpha = (255 * lan).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        p.alpha = (255 * lan * (if (fr.level >= 2) 1f else vien)).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
         path.rewind(); mep(fr, cong, -m, d0, d1, ox, oy, k); mep(fr, cong, m, d0, d1, ox, oy, k); cv.drawPath(path, p)
         p.style = Paint.Style.FILL
     }
@@ -318,18 +322,19 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         fun ve(cot: Int, hang: Int) { var ni = 0
             for (h in 1..hang) for (i in 1 until cot) { val n = h * cot + i; val a = (n - cot - 1).toShort(); val b = (n - cot).toShort(); val d = (n - 1).toShort(); vI[ni++] = a; vI[ni++] = b; vI[ni++] = d; vI[ni++] = b; vI[ni++] = n.toShort(); vI[ni++] = d }
             cv.drawVertices(Canvas.VertexMode.TRIANGLES, 2 * (hang + 1) * cot, vD, 0, null, 0, vM, 0, vI, 0, ni, p) }
+        fun ngang(s: Int, d: Float) = lanMuot.ngang(s, d) + khop.them(s, d)          // 0.9.2: đã kéo về nét sơn
         fun x(i: Int, d1: Float) = gan * Math.pow((d1 / gan).toDouble(), i / N.toDouble()).toFloat()
         val m = min(roL, roR)
         if (bao != 0 && m > 0.03f) {
             val d1 = (fr.lead?.let { fr.dist + Engine.cfg.front } ?: 30f).coerceIn(gan + 1f, xa)
-            for (i in 0..N) for (s in 0..1) { val d = x(i, d1); c.chieu(lanMuot.ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); val n = 2 * i + s; vD[2 * n] = ox + q2[0] * k; vD[2 * n + 1] = oy + q2[1] * k; vM[n] = mo(bao, 0.34f * m) }
+            for (i in 0..N) for (s in 0..1) { val d = x(i, d1); c.chieu(ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); val n = 2 * i + s; vD[2 * n] = ox + q2[0] * k; vD[2 * n + 1] = oy + q2[1] * k; vM[n] = mo(bao, 0.34f * m) }
             ve(2, N)
         }
         val xe = fr.boxes.filter { it.kind < 3 }.map { b -> val g = 0.06f * b.r.width(); floatArrayOf(b.r.left + g, b.r.top, b.r.right - g, b.r.bottom) }
         for (s in 0..1) { val r = if (s == 0) roL else roR; if (r < 0.02f) { lXa[s] = xa; continue }
-            for (i in 0..N) { val d = x(i, xa); c.chieu(lanMuot.ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); lD[i] = d; lX[i] = q2[0]; lY[i] = q2[1] }
+            for (i in 0..N) { val d = x(i, xa); c.chieu(ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); lD[i] = d; lX[i] = q2[0]; lY[i] = q2[1] }
             lXa[s] *= Math.pow((max(toiXe(lD, lX, lY, xe, xa), 5f) / lXa[s]).toDouble(), 0.12).toFloat(); val het = lXa[s]          // dừng trước xe, dời êm vì khung xe nhấp nháy
-            for (i in 0..N) { val d = x(i, xa); val tan = min((het - d) / (het * 0.45f), (d - gan) / 1.5f).coerceIn(0f, 1f); val y = lanMuot.ngang(s, d); val z = lanMuot.cao(s, d); c.chieu(y, z, d, bw, bh, q2)
+            for (i in 0..N) { val d = x(i, xa); val tan = min((het - d) / (het * 0.45f), (d - gan) / 1.5f).coerceIn(0f, 1f); val y = ngang(s, d); val z = lanMuot.cao(s, d); c.chieu(y, z, d, bw, bh, q2)
                 val px = ox + q2[0] * k; val py = oy + q2[1] * k; val nua = max(0.07f * to / d, 1.3f * u); val mem = nua + max(0.05f * to / d, 1.2f * u)
                 for (j in 0..3) { val n = 4 * i + j; vD[2 * n] = px + (when (j) { 0 -> -mem; 1 -> -nua; 2 -> nua; else -> mem }); vD[2 * n + 1] = py; vM[n] = mo(0xFF28E146.toInt(), if (j == 0 || j == 3) 0f else 0.92f * r * tan) } }
             ve(4, N)
@@ -370,6 +375,13 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             when (c) { 0, 6 -> mo(m, 0f); 1, 5 -> mo(m, 0.38f * r); 2, 4 -> mo(tron(m, -1, 0.25f), r); else -> mo(tron(m, -1, 0.6f), r) } }
     }
 
+    /** 0.9.2: mỗi hình mới của camera thì soi nét sơn một lần trên đúng hình đang vẽ. */
+    private fun soiVach(hinh: android.graphics.Bitmap, fr: Frame, bw: Float, bh: Float, ms: Long) {
+        if (khopHinh == Engine.frames) return; khopHinh = Engine.frames
+        if (hinh.isRecycled || hinh.config == android.graphics.Bitmap.Config.HARDWARE) return
+        khop.soi(bw.toInt(), bh.toInt(), LanMay.cam, ms, lanMuot::ro, lanMuot::ngang, lanMuot::cao, fr.boxes.map { floatArrayOf(it.r.left, it.r.top, it.r.right, it.r.bottom) }) { x0, y, n, ra -> hinh.getPixels(ra, 0, n, x0, y, n, 1) }
+    }
+
     /** Đường dẫn theo góc vô lăng (0.8.0): vùng thân xe sẽ quét qua, tính tới khoảng 11 mét trước camera. */
     private fun drawVach(cv: Canvas, fr: Frame, cong: Float, ro: Float, t: Float, u: Float, ox: Float, oy: Float, k: Float) {
         if (ro < 0.03f) return
@@ -381,8 +393,8 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         fun mau(s: Float) = tron(0xFF1FE3C2.toInt(), 0xFF3B9BFF.toInt(), (s - cs - 2f) / 7f)          // xanh ngọc ở gần, xanh dương ở xa
         val rong = floatArrayOf(-m, -m * 0.75f, -m * 0.4f, 0f, m * 0.4f, m * 0.75f, m)
         // thảm: sáng hơn ở hai mép, giữa trong để vẫn thấy đường
-        luoi(cv, fr, cong, rong, s0, s1, 30, ox, oy, k) { s, c -> mo(mau(s), SANG[c] * tan(s)) }
-        for (x in floatArrayOf(-m, m)) vet(cv, fr, cong, x, 0.045f, 0.30f, s0, s1, ox, oy, k, { tan(it) }, { mau(it) })
+        luoi(cv, fr, cong, rong, s0, s1, 30, ox, oy, k) { s, c -> mo(mau(s), (0.13f + (SANG[c] - 0.13f) * vien) * tan(s)) }
+        if (vien > 0.03f) for (x in floatArrayOf(-m, m)) vet(cv, fr, cong, x, 0.045f, 0.30f, s0, s1, ox, oy, k, { tan(it) * vien }, { mau(it) })
         val buoc = 1.9f; var s = s0 + (t * 1.6f) % buoc          // mũi tên chạy theo hướng xe sẽ đi
         while (s < s1 - 1f) {
             val r = tan(s) * ((s - s0) / 0.8f).coerceIn(0f, 1f)

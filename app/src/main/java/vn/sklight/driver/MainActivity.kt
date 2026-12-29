@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         shown = true
-        // điện thoại: dịch vụ đã tự dừng vì mất camera quá 1 phút, mở lại app thì chạy tiếp
+        // điện thoại: dịch vụ đã tự dừng vì rời màn hình quá 1 phút, mở lại app thì chạy tiếp
         if (began && !DriverService.running) DriverService.start(this)
         if (Engine.status.isNotEmpty()) drive.note = Engine.status
         Engine.noteCb = { s -> drive.note = s; drive.postInvalidate() }

@@ -17,6 +17,9 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 
+/** Dịch vụ nền có nên tự dừng không: chưa bật Luôn chạy nền và đã quá 1 phút không ai xem. Có hình camera hay không thì không xét. */
+fun nenTuDung(luonChay: Boolean, khongXemMs: Long) = !luonChay && khongXemMs > 60000L
+
 /**
  * Dịch vụ nền: giữ nguồn hình và bộ xử lý ([Engine]) chạy khi SK Driver không ở phía trước, để SK Light dẫn đường mà vẫn nhận tín hiệu cảnh báo.
  * Có thông báo cố định với nút Dừng. Mở lại SK Driver thì màn hình chỉ gắn vào để xem.
@@ -44,7 +47,7 @@ class DriverService : LifecycleService() {
         }
         goForeground()
         running = true
-        startedAt = SystemClock.elapsedRealtime()
+        xemLuc = SystemClock.elapsedRealtime()
         main.removeCallbacks(watch); main.postDelayed(watch, 5000)
         closeSrc()
         Engine.reset("")
@@ -65,19 +68,27 @@ class DriverService : LifecycleService() {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var startedAt = 0L
+    private var xemLuc = 0L      // lần cuối còn người xem
 
     /**
-     * Điện thoại (máy có pin, chưa bật Luôn chạy nền): không có hình camera quá 1 phút và không ai đang xem màn hình SK Driver thì tự dừng chạy nền,
-     * giống SK Light dừng khi mất hộp đèn quá 1 phút. Mở lại SK Driver thì chạy tiếp. Màn hình xe / Android box: luôn chạy nền, cứ dò lại camera.
+     * Điện thoại (máy có pin, chưa bật Luôn chạy nền): rời màn hình SK Driver quá 1 phút thì tự dừng, dù camera vẫn có hình. Trước 0.9.3 chỉ dừng khi mất hình,
+     * mà camera của chính điện thoại thì không bao giờ mất hình nên app chạy nền mãi. Đang chiếu sang SK Light cũng tính là đang xem.
+     * Mở lại SK Driver thì chạy tiếp. Màn hình xe / Android box: luôn chạy nền, cứ dò lại camera.
      */
     private val watch = object : Runnable {
         override fun run() {
             if (!running) return
-            val last = maxOf(Engine.lastFrameAt, startedAt)
-            if (!Engine.cfg.bgAlways() && !MainActivity.shown && SystemClock.elapsedRealtime() - last > 60000L) { quit(); return }
+            val now = SystemClock.elapsedRealtime()
+            if (MainActivity.shown || Engine.mirror != null) xemLuc = now
+            if (nenTuDung(Engine.cfg.bgAlways(), now - xemLuc)) { quit(); return }
             main.postDelayed(this, 5000)
         }
+    }
+
+    /** Vuốt tắt SK Driver trong danh sách app gần đây: chưa bật Luôn chạy nền thì dừng ngay. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (running && !Engine.cfg.bgAlways()) quit()
     }
 
     private fun hasAnkai() = try { packageManager.getPackageInfo("com.ankai.cardvr", 0); true } catch (_: Throwable) { false }

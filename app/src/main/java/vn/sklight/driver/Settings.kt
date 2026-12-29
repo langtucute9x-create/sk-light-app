@@ -284,7 +284,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         upBtn.layoutParams = LayoutParams(d(150f), d(46f)).apply { leftMargin = d(12f) }
         card(right, "Khác",
             (if (cfg.isCar) Ui.row(act, "Luôn chạy nền", "Máy này là màn hình xe / Android box nên app luôn chạy nền", null)
-            else Ui.row(act, "Luôn chạy nền", "Tắt: mất hình camera quá 1 phút thì tự dừng chạy nền, mở app là chạy lại. Bật: luôn chạy, cứ dò lại camera", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() })),
+            else Ui.row(act, "Luôn chạy nền", "Tắt: rời SK Driver quá 1 phút thì tự dừng, kể cả cảnh báo, mở app là chạy lại. Bật: vẫn chạy và cảnh báo khi mở app khác", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() })),
             Ui.row(act, "Nhìn xa", "Soi thêm một ô nhỏ ở cuối đường để thấy xe ở xa. Hình rõ hơn nên máy làm việc nhiều hơn", Ui.switch(act, cfg.tele) { cfg.tele = it; cfg.save(); act.restartSource() }),
             Ui.row(act, "Vạch làn xanh", "Hai dải xanh bám vạch của làn đang đi. Tự động: đo sức máy, máy yếu thì giảm nhịp hoặc tắt để dành sức cho nhận xe", Ui.seg(act, listOf("Tự động", "Bật", "Tắt"), cfg.lan) { cfg.lan = it; cfg.save(); LanMay.doiCheDo() }),
             lanTinh,

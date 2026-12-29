@@ -33,7 +33,7 @@ class ThuLaiActivity : Activity() {
     }
     /** Đưa hình 1920x1080, 30 hình mỗi giây, qua đúng đường của camera thật kèm nhận diện; in ra số hình hiện và số lần nhận diện mỗi giây. */
     private fun chayThat(v: DriveView) {
-        Engine.init(applicationContext); Engine.reset("thử"); var nd = 0; v.layLai = { Float.NaN }
+        Engine.init(applicationContext); Engine.reset("thử"); var nd = 0; val goc = intent.getFloatExtra("goc", Float.NaN); v.layLai = { goc }
         val vid = File(filesDir, "vid").listFiles()?.sorted()?.takeIf { intent.getBooleanExtra("vid", false) }
         if (vid != null) { Engine.cfg.horizon = intent.getFloatExtra("hz", 0.43f); Engine.cfg.vfov = intent.getFloatExtra("vfov", 50f); Engine.cfg.lan = intent.getIntExtra("lan", 1); if (intent.getBooleanExtra("moi", false)) { getSharedPreferences("skdriver", 0).edit().remove("lanCam${Engine.cfg.src}").commit(); Engine.cfg.luuHoc(-1f) }; LanMay.doiCheDo(); var nl = 0; Engine.soiLan = { o, ms -> if (nl++ % 2 == 0) LanMau.doc(o, 0)?.let { k -> val c = LanMay.cam; android.util.Log.i("THULAN", "%.2f %.2f chac %.2f %.2f v %.1f | %.0f ms cach ${LanMay.cach} toc ${Engine.epTocDo} yaw ${"%.3f".format(k.yaw)} | cam %.3f %.3f %.3f | %s".format(k.trai[16], k.phai[16], k.pTrai, k.pPhai, k.v, ms, c.cx, c.cy, c.f, LanMay.tinh)) } }; Engine.cfg.tele = true; Engine.cfg.autoH = intent.getBooleanExtra("tucan", false); Engine.cfg.vx = 0f }
         Engine.epTocDo = intent.getIntExtra("kmh", -1); if (vid != null) Engine.soi = { android.util.Log.i("THUSOI", it) }

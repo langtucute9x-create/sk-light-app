@@ -11,8 +11,8 @@ android {
         applicationId = "vn.sklight.driver"
         minSdk = 29
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.9.1-thu"
+        versionCode = 50
+        versionName = "0.9.3-thu"
         // Bản thường chỉ đóng gói cho chip ARM (điện thoại, màn hình xe). Máy ảo thử nghiệm trên GitHub là x86_64: đặt biến EMU=1 để thêm.
         ndk { abiFilters += if (System.getenv("ABI") != null) listOf(System.getenv("ABI")) else if (System.getenv("EMU") != null) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }

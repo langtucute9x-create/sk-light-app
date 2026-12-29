@@ -144,7 +144,7 @@ class Cfg(c: Context) {
     @Volatile var roi = sp.getBoolean("roi", true)           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
     @Volatile var tele = sp.getBoolean("tele", true)         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
     @Volatile var lan = sp.getInt("lan", 0).coerceIn(0, 2)      // 0.9.0: vạch làn xanh: 0 tự động theo sức máy, 1 luôn bật, 2 tắt
-    @Volatile var alwaysBg = sp.getBoolean("alwaysBg", false) // điện thoại: luôn chạy nền. Tắt (mặc định) thì mất hình camera quá 1 phút là tự dừng chạy nền
+    @Volatile var alwaysBg = sp.getBoolean("alwaysBg", false) // điện thoại: luôn chạy nền. Tắt (mặc định) thì rời màn hình SK Driver quá 1 phút là tự dừng
     /** Máy là màn hình xe / Android box (không có pin), nhận cùng cách với SK Light: luôn chạy nền, không cần công tắc. */
     val isCar: Boolean = try {
         val b = c.applicationContext.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
