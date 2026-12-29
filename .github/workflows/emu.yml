@@ -19,6 +19,10 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           curl -fL --retry 3 -o app/src/main/assets/det.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+      - name: Tai mo hinh nhan lan (openpilot, MIT; qua 100 MB nen de o Releases)
+        run: |
+          curl -fL --retry 3 -o app/src/main/assets/lan32.onnx https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-mo-hinh-lan-1/lan32.onnx
+          echo "dfa360b29d893257c09f5bd2658691d4fea20a362a22a89e6543f5cf5773a949  app/src/main/assets/lan32.onnx" | sha256sum -c
       - name: Khoa ky (de hai app cung chu ky, lien ket SK Light moi chay)
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}

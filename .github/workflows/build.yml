@@ -24,6 +24,10 @@ jobs:
           curl -fL --retry 3 -o app/src/main/assets/det.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
           ls -la app/src/main/assets/det.tflite
           test $(stat -c%s app/src/main/assets/det.tflite) -gt 1000000
+      - name: Tai mo hinh nhan lan (openpilot, MIT; qua 100 MB nen de o Releases)
+        run: |
+          curl -fL --retry 3 -o app/src/main/assets/lan32.onnx https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-mo-hinh-lan-1/lan32.onnx
+          echo "dfa360b29d893257c09f5bd2658691d4fea20a362a22a89e6543f5cf5773a949  app/src/main/assets/lan32.onnx" | sha256sum -c
       - name: Khoa ky (neu co)
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -31,6 +35,9 @@ jobs:
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
       - name: Build
         run: gradle --no-daemon testFullReleaseUnitTest assembleFullRelease
+      - name: Kiem APK co du mo hinh
+        run: |
+          for a in $(find app/build/outputs/apk -name '*release*.apk'); do for m in det.tflite lan32.onnx; do unzip -l "$a" "assets/$m" | grep -q "assets/$m" || { echo "$a thieu $m"; exit 1; }; done; echo "$a du mo hinh"; done
       - name: Dat ten APK va ghi file phien ban (app dung de kiem tra cap nhat)
         run: |
           cp app/build/outputs/apk/full/release/app-full-release.apk sk-driver.apk
