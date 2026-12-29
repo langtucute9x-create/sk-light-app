@@ -144,6 +144,7 @@ class Cfg(c: Context) {
     @Volatile var roi = sp.getBoolean("roi", true)           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
     @Volatile var tele = sp.getBoolean("tele", true)         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
     @Volatile var lan = sp.getInt("lan", 0).coerceIn(0, 2)      // 0.9.0: vạch làn xanh: 0 tự động theo sức máy, 1 luôn bật, 2 tắt
+    @Volatile var lech = sp.getInt("lech", 50)               // 0.9.5: cảnh báo lệch làn từ tốc độ này, 0 = tắt
     @Volatile var alwaysBg = sp.getBoolean("alwaysBg", false) // điện thoại: luôn chạy nền. Tắt (mặc định) thì rời màn hình SK Driver quá 1 phút là tự dừng
     /** Máy là màn hình xe / Android box (không có pin), nhận cùng cách với SK Light: luôn chạy nền, không cần công tắc. */
     val isCar: Boolean = try {
@@ -171,7 +172,7 @@ class Cfg(c: Context) {
             .putFloat(k("horizon"), horizon).putFloat(k("vx"), vx).putFloat(k("laneK"), laneK).putFloat(k("camH"), camH).putFloat(k("vfov"), vfov).putFloat(k("front"), front).putBoolean("autoH2", autoH)
             .putFloat("gap", gapSec).putInt("gapMode", gapMode).putInt("startKmh", startKmh).putBoolean("beep", beep).putBoolean("thermal", thermal)
             .putBoolean("voice", voice).putInt("sens", sens)
-            .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putBoolean("roi", roi).putBoolean("tele", tele).putInt("lan", lan).putInt("kinds", kinds or 1).apply()
+            .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putBoolean("roi", roi).putBoolean("tele", tele).putInt("lan", lan).putInt("lech", lech).putInt("kinds", kinds or 1).apply()
     }
 }
 
@@ -274,5 +275,5 @@ class Frame(
     val limit: Int = 0, val limSrc: Int = 0, val over: Boolean = false, // 0.7.0: giới hạn tốc độ (0 chưa biết), nguồn 1 SK Light / 2 chọn tay / 3 bản đồ mở, đang quá tốc độ
     val sens: Int = 1,
     val spdCar: Boolean = false, val rev: Boolean = false, val turn: Int = 0, // 0.7.4: tốc độ lấy từ xe (SK Light / hộp CAN), đang lùi, xi nhan bit0 trái bit1 phải
-    val toi: Float = Float.NaN, val som: Boolean = false, // 0.8.5: xe trước đang lại gần bao nhiêu m/s (NaN chưa biết); mức báo này là do áp sát nhanh, khoảng cách thì chưa tới mức đó
+    val toi: Float = Float.NaN, val som: Boolean = false, val lech: Int = 0, // lech: 1 đang lệch qua vạch trái, 2 phải (0.9.5); 0.8.5: xe trước đang lại gần bao nhiêu m/s (NaN chưa biết); mức báo này là do áp sát nhanh, khoảng cách thì chưa tới mức đó
 )

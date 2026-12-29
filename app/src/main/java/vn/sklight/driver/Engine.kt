@@ -88,12 +88,15 @@ object Engine {
     private val lock = Any()
 
     private class Raw(val r: RectF, val name: String, val kind: Int, val score: Float, val cut: Boolean, val moi: Boolean = false)
-    private var lastWide: List<Raw> = emptyList()
-    private var lastTele: List<Raw> = emptyList()
+    /** Kết quả gần nhất của từng kiểu nhìn; vật mờ của mấy lần nhìn gần đây. */
+    private class LanNhin(val kieu: Int, val luot: Int, val ds: List<Raw>)
+    private val nho = ArrayList<LanNhin>(); private val moGan = ArrayList<List<Raw>>()
     private var teleRect: RectF? = null
+    private val lechLan = LechLan()
     private var theo = TheoXe(); private var xeSat = false
     /** Bản thử: xem từng lần nhận diện, và ép tốc độ khi phát lại video. */
     @Volatile var soi: ((String) -> Unit)? = null
+    @Volatile var soiLech: ((String) -> Unit)? = null
     @Volatile var epTocDo = -1
     /** Số mét tới xe gần nhất trước mũi, 99 = trống. */
     @Volatile var xeGan = 99f; private set
@@ -142,8 +145,8 @@ object Engine {
     /** Bắt đầu một lần chạy nguồn mới: xóa số liệu làm mượt của nguồn cũ. */
     fun reset(name: String) {
         synchronized(lock) {
-            theo = TheoXe(); xeSat = false; smooth = -1f; lastT = 0L; fps = 0f; lastLevel = 0; calibN = 0; calibLog = 0f; calibHy = -1f; calibCh = -1f; hzs.clear(); autoN = 0; autoEst = -1f
-            lastWide = emptyList(); lastTele = emptyList(); teleRect = null; frames = 0L; srcW = 0; srcH = 0; lastFrameAt = 0L; khung.xoa(); camFps = 0f; kieu = ""; srcName = name; status = "Đang kết nối…"
+            lechLan.xoa(); theo = TheoXe(); xeSat = false; smooth = -1f; lastT = 0L; fps = 0f; lastLevel = 0; calibN = 0; calibLog = 0f; calibHy = -1f; calibCh = -1f; hzs.clear(); autoN = 0; autoEst = -1f
+            nho.clear(); moGan.clear(); teleRect = null; frames = 0L; srcW = 0; srcH = 0; lastFrameAt = 0L; khung.xoa(); camFps = 0f; kieu = ""; srcName = name; status = "Đang kết nối…"
         }
         LanMay.lamLai()
     }
@@ -175,7 +178,7 @@ object Engine {
             val base = BaseOptions.builder().setModelAssetPath("det.tflite")
             if (gpu) base.setDelegate(Delegate.GPU)
             val opt = ObjectDetector.ObjectDetectorOptions.builder().setBaseOptions(base.build())
-                .setRunningMode(RunningMode.IMAGE).setMaxResults(12).setScoreThreshold(0.35f)
+                .setRunningMode(RunningMode.IMAGE).setMaxResults(20).setScoreThreshold(DIEM_MO)
                 .setCategoryAllowlist(Kind.ALLOW).build()
             return ObjectDetector.createFromOptions(app, opt)
         }
@@ -242,13 +245,14 @@ object Engine {
         val sc = soCan(cfg.horizon, cfg.vx, cfg.laneK, cfg.camH, cfg.vfov, if (cfg.autoH && canLai.hz > 0f) canLai.hz * h else -1f, tu, w, h)
         val hy = sc.hy; val vpx = sc.vpx
         soDang?.let { if (abs(it.hf / sc.hf - 1f) > 0.03f || abs(it.hoc - sc.hoc) > 0.006f * h && it.hoc >= 0f || (it.fXa / sc.fXa - 1f).let { x -> abs(x) > 0.03f }) { theo = TheoXe(); soDang = sc } } ?: run { soDang = sc }          // thước vừa đổi: số mét nhảy một nấc, không được hiểu là xe trước đang lao lại
-        // Hai kiểu nhìn, chạy xen kẽ từng khung hình khi bật "Nhìn xa":
-        //  - toàn cảnh: dải ngang quanh chân trời (cao bằng nửa bề ngang hình: 40% trên, 60% dưới chân trời); vật gần hơn chừng 3 m bị cắt đáy.
-        //  - nhìn xa ("ống nhòm"): ô nhỏ quanh điểm cuối đường, giữ gần nguyên độ nét. Mô hình thu mọi hình về 320 x 320 nên ô càng nhỏ thì
-        //    vật ở xa càng to: ô rộng 1/3 hình (không dưới 320 điểm ảnh) cho vật xa to gấp 2 đến 3 lần so với toàn cảnh.
-        val tele = cfg.tele && frameNo % (if (xeSat) 4 else 2) == 1          // xe trước đã sát, ô nhìn xa không chứa hết: dành lượt cho toàn cảnh
+        // Ba kiểu nhìn, chạy xen kẽ từng khung hình (0.9.4: giữa, toàn cảnh, giữa, nhìn xa). Mô hình ép mọi hình về ô vuông 320 x 320, nên ô nhìn càng nhỏ và càng vuông thì xe càng rõ:
+        //  - giữa: ô vuông quanh tim đường, rộng nửa hình, xe không bị bóp méo. Trên video đêm nhận được 79% ô tô, trước đây (chỉ toàn cảnh và nhìn xa) 52%.
+        //  - toàn cảnh: dải ngang quanh chân trời (cao bằng nửa bề ngang hình: 40% trên, 60% dưới chân trời), lo hai bên và xe to ở sát.
+        //  - nhìn xa ("ống nhòm"): ô nhỏ quanh điểm cuối đường, giữ gần nguyên độ nét cho xe ở xa.
+        val kieuN = kieuNhin(frameNo, cfg.tele, xeSat); val tele = kieuN == NHIN_XA
         var left = 0; var top = 0
         var src = bmp
+        val bandH = (bmp.width / 2).coerceAtMost(bmp.height); val bandT = (hy - bandH * 0.4f).toInt().coerceIn(0, bmp.height - bandH)
         if (tele) {
             val cw = (bmp.width / 3).coerceAtLeast(320).coerceAtMost(bmp.width)
             val ch = (cw / 2).coerceAtMost(bmp.height)
@@ -256,12 +260,14 @@ object Engine {
             top = (hy - ch * 0.4f).toInt().coerceIn(0, bmp.height - ch)
             src = Bitmap.createBitmap(bmp, left, top, cw, ch)
             teleRect = RectF(left.toFloat(), top.toFloat(), (left + cw).toFloat(), (top + ch).toFloat())
+        } else if (kieuN == NHIN_GIUA) {
+            left = (vpx - bandH / 2f).toInt().coerceIn(0, bmp.width - bandH); top = bandT
+            src = Bitmap.createBitmap(bmp, left, top, bandH, bandH)
         } else if (cfg.roi) {
-            val bandH = (bmp.width / 2).coerceAtMost(bmp.height)
-            top = (hy - bandH * 0.4f).toInt().coerceIn(0, bmp.height - bandH)
+            top = bandT
             if (bandH < bmp.height) src = Bitmap.createBitmap(bmp, 0, top, bmp.width, bandH)
         }
-        if (!cfg.tele) { teleRect = null; lastTele = emptyList() }
+        if (!cfg.tele) teleRect = null
         val t0 = SystemClock.elapsedRealtime()
         val res = try { det.detect(BitmapImageBuilder(src).build()) } catch (e: Throwable) {
             // GPU chạy lỗi giữa chừng: chuyển về CPU
@@ -282,7 +288,7 @@ object Engine {
         LanMay.kiemCan()
         if (khoaCan != canKhoa) { if (canKhoa.isEmpty()) canLai.nho(cfg.hoc) else { canLai.xoa(); cfg.luuHoc(-1f) }; canKhoa = khoaCan }
         // 1) gom vật mô hình thấy ở lần nhìn này (toạ độ đưa về hình đầy đủ)
-        val found = ArrayList<Raw>()
+        val found = ArrayList<Raw>(); val mo = ArrayList<Raw>(); val vuaThay = moGan.flatten() + nho.flatMap { it.ds }
         for (d in res.detections()) {
             val c = d.categories().firstOrNull() ?: continue
             val kind = Kind.of(c.categoryName())
@@ -291,14 +297,22 @@ object Engine {
             val cutB = bb.bottom > src.height - 3f
             // ô nhìn xa: vật bị mép ô cắt ngang (vật to, ở gần) thì bỏ, đã có lần nhìn toàn cảnh lo
             if (tele && biCat(bb.left, bb.right, bb.bottom, src.width.toFloat(), src.height.toFloat())) continue
+            // ô giữa: vật bị mép trái / phải của ô cắt thì bỏ, lần nhìn toàn cảnh thấy trọn (mép ô trùng mép hình thì giữ)
+            if (kieuN == NHIN_GIUA && (left > 0 && bb.left < 0.02f * src.width || left + src.width < bmp.width && bb.right > 0.98f * src.width)) continue
             bb.offset(left.toFloat(), top.toFloat())
+            if (kind == 0 && khungMa(bb.left, bb.top, bb.right, bb.bottom, hy, w, h, tocDo, sc.camH)) continue
+            // vật mờ (hay gặp ban đêm): chỉ nhận khi mấy lần nhìn vừa rồi cũng thấy ở đúng chỗ đó
+            if (c.score() < DIEM_CHAC && vuaThay.none { (it.kind == 0) == (kind == 0) && iou(it.r, bb) > 0.3f }) { mo.add(Raw(bb, c.categoryName(), kind, c.score(), cutB)); continue }
             found.add(Raw(bb, c.categoryName(), kind, c.score(), cutB))
         }
-        if (tele) lastTele = found else lastWide = found
-        // ghép hai lần nhìn gần nhất: cùng một vật (khung chồng nhau nhiều) thì lấy khung của ô nhìn xa vì mép đáy chính xác hơn
+        moGan.add(mo); while (moGan.size > 3) moGan.removeAt(0)
+        // ghép với các lần nhìn vừa rồi của hai kiểu kia: cùng một vật thì lấy khung mới nhất, riêng toàn cảnh nhường ô giữa và ô nhìn xa vì hai ô đó rõ hơn
+        nho.removeAll { it.kieu == kieuN || frameNo - it.luot > 3 }
+        val nay = if (kieuN == NHIN_TOAN) found.filter { q -> nho.none { n -> n.ds.any { iou(it.r, q.r) > 0.3f } } } else found
+        val cu = nho.map { n -> LanNhin(n.kieu, n.luot, n.ds.filter { q -> nay.none { iou(it.r, q.r) > 0.3f } }) }
+        nho.clear(); nho.addAll(cu); nho.add(LanNhin(kieuN, frameNo, nay))
         val raws = ArrayList<Raw>()
-        for (t in lastTele) raws.add(Raw(RectF(t.r), t.name, t.kind, t.score, t.cut, tele))
-        for (q in lastWide) if (lastTele.none { iou(it.r, q.r) > 0.3f }) raws.add(Raw(RectF(q.r), q.name, q.kind, q.score, q.cut, !tele))
+        for (n in nho) for (q in n.ds) raws.add(Raw(RectF(q.r), q.name, q.kind, q.score, q.cut, n.luot == frameNo))
         // một xe bị nhận thành hai (ô tô và xe tải, cả xe và nửa trên): giữ một, ưu tiên khung có đáy thấp hơn (gần hơn) trừ khi quá mờ
         raws.sortByDescending { it.score }
         var a = 0
@@ -341,7 +355,7 @@ object Engine {
                 // 0.9.1: vạch làn chắc thì tính theo vạch thật, đường cong cũng đúng
                 val lt = (bb.centerX() - vpx) / (laneK * duoi) * 1.75f; val lv = if (lk == null) null else lechLan(lk, tu!!.cam, bb.centerX(), bb.bottom, w, h)
                 val lech = if (lv == null) lt else lt + (lv - lt) * ((minOf(lk!!.pTrai, lk.pPhai) - 0.5f) / 0.2f).coerceIn(0f, 1f)
-                val vt = Vat(bb.left, bb.top, bb.right, bb.bottom, q.kind, dist, lech, q.moi, tenDung, q.score, bb.left < 0.01f * w || bb.right > 0.99f * w, bb.width() * dist / fpx)
+                val vt = Vat(bb.left, bb.top, bb.right, bb.bottom, q.kind, dist, lech, q.moi, tenDung, q.score, bb.left < 0.01f * w || bb.right > 0.99f * w, bb.width() * dist / fpx, (bb.left < 0.03f * w) != (bb.right > 0.97f * w))
                 vats.add(vt); cua[vt] = bx
             }
             if (sau && q.moi) {
@@ -367,7 +381,7 @@ object Engine {
         lastT = now
         val carKmh = xeKmh(now)
         val spd = Rules.pickSpeed(carKmh, if (now - speedAt < 4000) speedKmh else -1f)   // 0.7.4: tốc độ xe từ SK Light (hộp CAN) trước, GPS sau
-        theo.nhin(vats, spd, now); val dau = theo.chon(vats); soi?.invoke("km $spd " + (if (tele) "XA" else "TOAN") + " chon ${dau?.ma} ${dau?.loc} | " + vats.joinToString(" ; ") { "${it.ma}${if (it.moi) "*" else ""}${if (it.du) "" else "?"}${if (it.nguoc) "N" else ""} ${it.ten}>${it.tenChac} ${"%.2f".format(it.diem)} d${"%.1f".format(it.dist)} x${"%.1f".format(it.x)} [${it.l.toInt()},${it.t.toInt()},${it.r.toInt()},${it.b.toInt()}]" })          // 0.8.2: theo từng xe qua nhiều hình, bỏ xe ngược chiều sắp lướt qua bên trái
+        theo.nhin(vats, spd, now); val dau = theo.chon(vats); soi?.invoke("km $spd " + arrayOf("GIUA", "TOAN", "XA")[kieuN] + " chon ${dau?.ma} ${dau?.loc} | " + vats.joinToString(" ; ") { "${it.ma}${if (it.moi) "*" else ""}${if (it.du) "" else "?"}${if (it.nguoc) "N" else ""} ${it.ten}>${it.tenChac} ${"%.2f".format(it.diem)} d${"%.1f".format(it.dist)} x${"%.1f".format(it.x)} [${it.l.toInt()},${it.t.toInt()},${it.r.toInt()},${it.b.toInt()}]" })          // 0.8.2: theo từng xe qua nhiều hình, bỏ xe ngược chiều sắp lướt qua bên trái
         val l = dau?.let { d -> val met = Rules.fromBumper(d.loc, cfg.front); val r = RectF(d.l, d.t, d.r, d.b)
             Box(r, d.tenChac, d.loai, cua[d]?.score ?: d.diem, met).also { n -> val i = boxes.indexOf(cua[d]); if (i >= 0) boxes[i] = n else boxes.add(n) } }
         smooth = l?.dist ?: -1f          // đã lọc trong TheoXe
@@ -383,6 +397,9 @@ object Engine {
         val level = gopMuc(mucCach, dau?.apSat ?: 0)          // 0.8.5: đang áp sát nhanh thì báo sớm hơn
         val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now), Link.limitSure) }
         val over = spd > 0f && baoQuaTocDo(spd, lim, limSrc)
+        // Lệch làn (0.9.5): cần camera đã tự căn xong thì số mét tới vạch mới đúng
+        val lech = lechLan.nhin(if (LanMay.tuCan == null || rev) null else LanMay.ket, spd, cfg.lech, Link.turn(now), now)
+        soiLech?.invoke("lech $lech vua ${lechLan.vua} trai ${lechLan.con[0]} phai ${lechLan.con[1]} can ${LanMay.tuCan != null} p ${LanMay.ket?.pTrai} ${LanMay.ket?.pPhai}")
         // Giọng đọc (0.7.0): đọc khi trạng thái xấu đi. Không đọc được (tắt, máy không có giọng Việt) thì giữ tiếng bíp như cũ khi quá gần.
         val said = if (cfg.voice) {
             Speak.phrase(lastLevel, level, l?.kind ?: 0, wasOver, over, lim)?.let { Voice.say(it, now) } ?: false
@@ -392,10 +409,15 @@ object Engine {
         // có giọng đọc: vẫn nhắc bằng tiếng bíp nếu xe phía trước quá gần kéo dài (mỗi 2 giây, sau câu đọc đầu)
         if (level == 3 && cfg.beep && voiceOn && !said && lastLevel == 3 && now - lastBeep > 2500) { lastBeep = now; try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 160) } catch (_: Throwable) {} }
         if (said) lastBeep = now
+        // xe phía trước quá gần quan trọng hơn: lúc đó không nói thêm về làn
+        if (lechLan.vua && level != 3 && !said) {
+            val doc = cfg.voice && Voice.say(if (lech == 1) "Lệch làn trái" else "Lệch làn phải", now)
+            if (!doc && cfg.beep && !voiceOn) try { tone?.startTone(ToneGenerator.TONE_PROP_ACK, 250) } catch (_: Throwable) {}
+        }
         lastLevel = level; wasOver = over
         Trip.feed(spd, level, if (l == null) -1f else smooth, if (limSrc == 3) 0 else lim)
         Link.send(app, cfg.link, level, smooth, camAt, minD)
-        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, if (sc.hoc >= 0f) sc.hoc else hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now), toi = if (rev) Float.NaN else dau?.toi ?: Float.NaN, som = level != mucCach)
+        val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, if (sc.hoc >= 0f) sc.hoc else hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now), toi = if (rev) Float.NaN else dau?.toi ?: Float.NaN, som = level != mucCach, lech = lech)
         ui?.invoke(fr)
         mirror?.invoke(fr)
     }

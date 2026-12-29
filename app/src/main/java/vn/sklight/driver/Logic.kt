@@ -187,11 +187,16 @@ class LaiMuot {
 }
 
 /** Một vật mô hình thấy trong hình, đủ số để theo dõi: khung, nhóm, [dist] mét, [x] mét lệch tim làn mình (dương = phải), [moi] = vừa thấy ở lần nhìn này. */
-class Vat(val l: Float, val t: Float, val r: Float, val b: Float, val kind: Int, val dist: Float, val x: Float, val moi: Boolean, val ten: String = "car", val diem: Float = 1f, val mep: Boolean = false, val be: Float = 1.8f) {          // be: bề ngang thật suy ra (mét)
+class Vat(val l: Float, val t: Float, val r: Float, val b: Float, val kind: Int, val dist: Float, val x: Float, val moi: Boolean, val ten: String = "car", val diem: Float = 1f, val mep: Boolean = false, val be: Float = 1.8f, val canh: Boolean = false) {          // be: bề ngang thật suy ra (mét)
              // mep: khung chạm mép trái / phải hình, bề ngang không đủ
+             // canh: khung bị đúng một mép bên của hình cắt (xe đi sát bên cạnh thường như vậy)
+    /** Khung trùm qua tim đường mình đi. */
+    val quaTim get() = kotlin.math.abs(x) < be / 2f - 0.1f
     /** Số mét đã lọc theo nhiều lần đo, và tên xe theo số đông các lần nhìn (0.8.3). */
     var loc = dist; var tenChac = ten
     var ma = -1; var du = false; var nguoc = false
+    /** Ô tô đi sát bên cạnh (0.9.5): bị mép hình cắt mất một phần và chưa lần nào thấy ở trước mũi. Tâm phần còn thấy lệch vào trong nên trông như ở làn mình; không tính là xe phía trước. */
+    var ben = false
     /** Nhóm vật chắc chắn hơn, xét qua nhiều lần nhìn: người ngồi trên xe máy thì là xe máy, một lần gọi nhầm không làm ô tô thành xe máy (0.8.4). */
     var loai = kind
     /** Đang lại gần mình bao nhiêu mét mỗi giây (âm = đang xa dần, NaN = chưa đo đủ chắc) và mức báo áp sát: 0 không, 2 chú ý, 3 phanh (0.8.5). */
@@ -296,6 +301,18 @@ fun metCham(met: Float, rong: Float, asp: Float, x: Float, kmh: Float, f: Float)
     return if (kmh in 0f..15f && asp < 3.2f && kotlin.math.abs(x) < 1f && n < 0.7f * met) n else met
 }
 
+const val NHIN_GIUA = 0; const val NHIN_TOAN = 1; const val NHIN_XA = 2
+/** Điểm tin của mô hình: từ DIEM_CHAC thì nhận ngay, từ DIEM_MO thì phải thấy lại ở lần nhìn khác mới nhận. */
+const val DIEM_CHAC = 0.35f; const val DIEM_MO = 0.22f
+/** Lần thứ [n] nhìn kiểu nào: cứ hai lần một lần nhìn ô giữa, xen giữa là toàn cảnh rồi nhìn xa. Không bật nhìn xa, hoặc xe trước đã sát ([sat]) thì dành cho toàn cảnh. */
+fun kieuNhin(n: Int, xa: Boolean, sat: Boolean) = if (n % 2 == 0) NHIN_GIUA else if (!xa || sat || n % 4 == 1) NHIN_TOAN else NHIN_XA
+/**
+ * Khung "ô tô" không thể có thật: nóc nằm hẳn dưới chân trời (nắp ca pô, bóng phản chiếu trên kính), hoặc trùm gần hết bề ngang hình trong lúc xe mình đang chạy.
+ * Camera gắn cao ([camH] mét, xe tải và xe khách) nhìn xuống nóc xe con thật, nên nóc được thấp hơn chân trời theo đúng tỉ lệ độ cao.
+ */
+fun khungMa(l: Float, t: Float, r: Float, b: Float, hy: Float, w: Float, h: Float, kmh: Float, camH: Float) =
+    t > hy + 0.1f * h && t - hy > (0.25f + ((camH - 1.2f) / camH).coerceAtLeast(0f)) * (b - hy) || r - l > 0.85f * w && kmh > 5f
+
 /** Hai khung là cùng một chiếc xe: mô hình hay cho cả "ô tô" lẫn "xe tải", hoặc khung cả xe lẫn khung nửa trên, cho một xe. Xe máy đứng cạnh thì hẹp hơn hẳn nên không gộp. */
 fun cungXe(al: Float, at: Float, ar: Float, ab: Float, bl: Float, bt: Float, br: Float, bb: Float): Boolean {
     val w = minOf(ar, br) - maxOf(al, bl); val h = minOf(ab, bb) - maxOf(at, bt); if (w <= 0f || h <= 0f) return false
@@ -326,7 +343,7 @@ class TheoXe {
     private class Vet(val ma: Int, var v: Vat, val tu: Long) { var luc = tu; var nguoc = false; val t = ArrayList<Long>(); val d = ArrayList<Float>(); val x = ArrayList<Float>()
         val t2 = ArrayList<Long>(); val d2 = ArrayList<Float>(); val w2 = ArrayList<Float>(); val k2 = ArrayList<Float>(); var loc = -1f; val phieu = HashMap<String, Float>(); var ten = v.ten
         val nhom = FloatArray(5); var loai = v.kind; var chayNhanh = 0
-        val tn = ArrayList<Long>(); val nw = ArrayList<Float>(); var toi = Float.NaN; var sai = 0f; var met = 0f; var chac = 0f; var apSat = 0; var lien = 0 }
+        val tn = ArrayList<Long>(); val nw = ArrayList<Float>(); var toi = Float.NaN; var sai = 0f; var met = 0f; var chac = 0f; var apSat = 0; var lien = 0; var truocMui = false }
     private var truoc = -1L; private var nhip = 100f; private var dan: Vat? = null; private var dungYen = false
     /** Quên một xe sau chừng này mili giây không thấy: máy nhận diện chậm thì chờ lâu hơn, không thì xe cứ mất rồi hiện lại. */
     private val quen get() = (nhip * 5f).coerceIn(600f, 2000f)
@@ -433,6 +450,7 @@ class TheoXe {
             val q = co[v] ?: Vet(so++, v, ms).also { vet.add(it) }
             if (v.moi || q.t.isEmpty()) {          // vật giữ lại từ lần nhìn trước không phải số đo mới
                 locMet(q, v, kmh, ms)
+                if (!v.canh && kotlin.math.abs(v.x) < 1.3f || v.quaTim) q.truocMui = true else if (!v.canh && kotlin.math.abs(v.x) > 2f) q.truocMui = false
                 q.v = v; q.luc = ms; q.t.add(ms); q.d.add(v.dist); q.x.add(v.x)
                 while (q.t.size > 3 && ms - q.t[0] > 1200) { q.t.removeAt(0); q.d.removeAt(0); q.x.removeAt(0) }
             }
@@ -451,6 +469,7 @@ class TheoXe {
                 if (laoToi && qua < -1.3f && q.t.size >= 4) q.nguoc = true
                 if (q.nguoc && ((qua > -0.6f && laoToi) || (v.dist < 12f && giua))) q.nguoc = false
             }
+            v.ben = v.canh && v.loai == 0 && !q.truocMui
             v.loc = q.loc; v.tenChac = tenTheoNhom(q); v.ma = q.ma; v.nguoc = q.nguoc
             v.du = q.t.size >= 2 && tuoi >= (if (v.loai >= 3) 200 else if (laoToi && !giua) 800 else 350)
             // xe ngược chiều (lại gần nhanh hơn tốc độ xe mình) để luật cũ lo; hai lần nhìn liền nhau cùng thấy mới báo
@@ -468,7 +487,7 @@ class TheoXe {
      * (1 m và 15%); lỡ một hai lần không thấy thì vẫn giữ.
      */
     fun chon(ds: List<Vat>): Vat? {
-        val co = ds.filter { it.du && !it.nguoc && kotlin.math.abs(it.x) < 1.75f * (if (it.loai >= 3) 1.5f else 1f) }
+        val co = ds.filter { it.du && !it.nguoc && !it.ben && kotlin.math.abs(it.x) < 1.75f * (if (it.loai >= 3) 1.5f else 1f) }
         val gan = co.minByOrNull { it.loc }; val cu = dan
         val giu = if (cu == null) null else co.firstOrNull { it.ma == cu.ma } ?: cu.takeIf { ds.none { v -> v.ma == cu.ma } && vet.any { it.ma == cu.ma } }
         dan = if (giu == null) gan else {

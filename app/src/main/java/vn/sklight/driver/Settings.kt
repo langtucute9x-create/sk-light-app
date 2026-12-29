@@ -290,7 +290,8 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
             lanTinh,
             Ui.row(act, "Nhận diện dải giữa hình", "Vật ở xa rõ hơn; vật sát đầu xe (dưới 3 m) bị cắt đáy", Ui.switch(act, cfg.roi) { cfg.roi = it; cfg.save() }),
             Ui.row(act, "Giảm xử lý khi máy nóng", "Tự bỏ bớt một nửa số khung hình", Ui.switch(act, cfg.thermal) { cfg.thermal = it; cfg.save() }),
-            Ui.row(act, "Cảnh báo lệch làn", "Đang phát triển, chưa dùng được", Ui.soon(act)),
+            Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h). Cần Vạch làn xanh đang chạy và camera đã tự căn xong. Xi nhan lấy từ SK Light; không nối SK Light thì chuyển làn cũng báo",
+                Ui.seg(act, listOf("Tắt", "40", "50", "60"), listOf(0, 40, 50, 60).indexOf(cfg.lech).coerceAtLeast(0)) { cfg.lech = listOf(0, 40, 50, 60)[it]; cfg.save() }),
             Ui.row(act, "Tự mở khi khởi động xe", "Cần quyền Hiện trên ứng dụng khác", Ui.soon(act)),
             // bản CH Play không tự cập nhật (Google không cho phép); cập nhật qua CH Play
             *(if (BuildConfig.PLAY) emptyArray<View>() else arrayOf<View>(upRow)))

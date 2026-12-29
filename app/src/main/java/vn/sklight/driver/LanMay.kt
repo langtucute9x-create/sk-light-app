@@ -81,7 +81,7 @@ object LanMay {
             val can = napCam(); val ls = LichSu(); val dac = FloatArray(128 * 512); val anh = Anh(); var cu = ByteArray(2 * LanMau.ANH); var cuLuc = 0L; var moi = ByteArray(2 * LanMau.ANH); var cuoi = 0L
             var thuoc = ThuocDuong(goc(can.cam)); var thuocGoc = goc(can.cam); if (thuocNho > 0f) thuoc.nho(thuocNho); var dich = can.xeDich; var doLuc = 0L; var tocCu = -1f; var tocLuc = 0L
             while (d == doi && nh.chay) {
-                if (Engine.ui == null && Engine.mirror == null) { ket = null; hien = false; Thread.sleep(300); continue }          // không ai xem: để dành máy
+                if (Engine.ui == null && Engine.mirror == null && !(cfg.lech > 0 && Engine.tocDoThat() >= cfg.lech - 10)) { ket = null; hien = false; Thread.sleep(300); continue }          // không ai xem: để dành máy
                 if (Engine.nong) { nghi("Máy đang nóng, tạm nghỉ"); Thread.sleep(1000); continue }
                 val now = SystemClock.elapsedRealtime(); val hen = cuoi + nh.ky; if (now < hen) { Thread.sleep(minOf(hen - now, 100)); continue }
                 if (now - Engine.lastFrameAt > 1500) { ket = null; hien = false; Thread.sleep(100); continue }

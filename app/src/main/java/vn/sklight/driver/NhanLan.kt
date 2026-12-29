@@ -216,6 +216,55 @@ fun toiXe(d: FloatArray, x: FloatArray, y: FloatArray, xe: List<FloatArray>, xa:
 }
 
 /**
+ * Cảnh báo lệch làn (0.9.5). Đo từ hông xe tới từng vạch ở khoảng 2 mét trước camera, theo dõi vài lần nhìn để biết đang trôi về phía vạch nhanh hay chậm.
+ * Mô hình hay thấy làn hẹp hơn thật (video thật: 2,3 đến 2,9 m) vì chưa biết đúng độ cao và tiêu cự camera, nên học bề ngang làn rồi kéo số mét về làn 3,3 m; làn đã rộng hơn thì giữ nguyên.
+ * Báo khi hông xe đã chạm vạch, hoặc sắp chạm trong chưa tới 0,7 giây. Bật xi nhan (cả 4 giây sau khi tắt), đi chậm, làn quá hẹp hoặc vạch mờ thì không báo.
+ */
+class LechLan {
+    private val t = ArrayList<Long>(); private val c = arrayOf(ArrayList<Float>(), ArrayList<Float>()); private val san = IntArray(2); private val luc = longArrayOf(-99_999, -99_999)
+    private var cuoi = 0L; private var xiNhan = -99_999L; private val rong = ArrayList<Float>()
+    /** Vừa bắt đầu báo ở lần gọi này: để phát tiếng một lần. */
+    var vua = false; private set
+    private val thay = floatArrayOf(Float.NaN, Float.NaN); private val thayLuc = LongArray(2)          // lần cuối thấy rõ từng vạch
+    /** Hông xe còn cách vạch trái, phải bao nhiêu mét (số đo gần nhất), để soi. */
+    val con = floatArrayOf(Float.NaN, Float.NaN)
+    fun xoa() { t.clear(); c[0].clear(); c[1].clear(); san.fill(0); con.fill(Float.NaN); thay.fill(Float.NaN) }
+
+    /** [k] hai vạch mới nhất, null = chưa dùng được. [tu] tốc độ bắt đầu báo, 0 = tắt. [xi] xi nhan khác 0 là đang bật. Trả về 0 không báo, 1 lệch trái, 2 lệch phải. */
+    fun nhin(k: KetLan?, kmh: Float, tu: Int, xi: Int, ms: Long): Int {
+        vua = false; if (xi != 0) xiNhan = ms
+        if (tu <= 0 || kmh < tu || ms - xiNhan < 4000) { xoa(); return 0 }          // đang chủ động chuyển làn, hoặc đi chậm: học lại từ đầu
+        if (k != null && k.luc > cuoi && ms - k.luc < 1500) { cuoi = k.luc; them(k); for (s in 0..1) if (sapLan(s, ms) && ms - maxOf(luc[0], luc[1]) > 4000) { luc[s] = ms; san[s] = 0; vua = true; break } }
+        return if (ms - luc[0] < 2000) 1 else if (ms - luc[1] < 2000) 2 else 0
+    }
+    private fun them(k: KetLan) {
+        if (t.isNotEmpty() && k.luc - t.last() > 2000) xoa()
+        val a = LanMau.tai(k.trai, TRUOC, 0); val b = LanMau.tai(k.phai, TRUOC, 0)
+        val haiVach = k.pTrai > 0.6f && k.pPhai > 0.6f; if (haiVach) { rong.add(b - a); if (rong.size > 60) rong.removeAt(0) }
+        if (rong.size < 8) return
+        val giua = rong.sorted()[rong.size / 2]; val tl = (LAN / giua).coerceIn(1f, 1.6f)
+        if (haiVach && (b - a) * tl < 2.6f || abs(k.yaw) > 0.15f) { xoa(); return }          // làn thắt hẹp hẳn lại hoặc đang rẽ
+        val m = floatArrayOf(if (k.pTrai < 0.6f) Float.NaN else -a * tl - NUA, if (k.pPhai < 0.6f) Float.NaN else b * tl - NUA)
+        // vạch nhảy hẳn sang chỗ khác (kể cả sau một lúc bị khuất): xe đã sang làn mới, đo lại từ đầu và chỉ báo tiếp khi đã vào giữa làn. Xe thật không trôi ngang quá 1 m/s
+        if ((0..1).any { !m[it].isNaN() && !thay[it].isNaN() && abs(m[it] - thay[it]) > 0.5f + (k.luc - thayLuc[it]) / 1000f }) xoa()
+        for (s in 0..1) if (!m[s].isNaN()) { if (k.luc - thayLuc[s] > 1500) san[s] = 0; thay[s] = m[s]; thayLuc[s] = k.luc }
+        t.add(k.luc); for (s in 0..1) { c[s].add(m[s]); con[s] = m[s]; san[s] = if (m[s].isNaN()) san[s] else if (m[s] > 0.2f) minOf(2, san[s] + 1) else if (san[s] < 2) 0 else 2 }
+        while (t.last() - t[0] > 2500) { t.removeAt(0); c[0].removeAt(0); c[1].removeAt(0) }
+    }
+    private fun sapLan(s: Int, ms: Long): Boolean {
+        if (san[s] < 2 || con[s].isNaN() || con[s] > 0.4f) return false
+        val co = t.indices.filter { !c[s][it].isNaN() }; val gan = co.filter { t.last() - t[it] <= 1300 }          // mới đây trôi nhanh dần thì phải thấy ngay
+        val i = if (gan.size >= 4) gan else co.takeLast(4); if (i.size < 3 || t[i.last()] - t[i[0]] < 400) return false
+        if (co.maxOf { c[s][it] } - con[s] < 0.25f) return false          // đi sát vạch đều đều, số đo chỉ rung: không phải trôi
+        val x = i.map { (t[it] - ms) / 1000f }; val y = i.map { c[s][it] }; val mx = x.average().toFloat(); val my = y.average().toFloat()
+        var xy = 0f; var xx = 0f; for (j in x.indices) { xy += (x[j] - mx) * (y[j] - my); xx += (x[j] - mx) * (x[j] - mx) }
+        val troi = -xy / xx; if (troi < 0.12f) return false          // mét mỗi giây đang trôi về phía vạch
+        return con[s] - troi * ((ms - t.last()) / 1000f + 0.7f) <= 0f
+    }
+    private companion object { const val NUA = 0.92f; const val LAN = 3.3f; const val TRUOC = 2f }          // nửa bề ngang ô tô con; đo ở ngang đầu xe
+}
+
+/**
  * Chia máy giữa nhận xe và nhận làn: nhận xe luôn được ưu tiên. Mới mở thì đo nhận xe chạy một mình, rồi mới bật nhận làn; nhận làn chậm hoặc làm nhận xe chậm đi thì giãn nhịp ra,
  * vẫn không được thì tắt. [che] 0 tự động, 1 luôn bật (thưa nhất cũng còn 600 ms một lần), 2 tắt. [nho] kết quả lần trước: -1 chưa đo, 0 máy yếu, số khác = nhịp (ms).
  */

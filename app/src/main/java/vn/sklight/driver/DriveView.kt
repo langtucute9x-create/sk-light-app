@@ -157,7 +157,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         soiVach(hinh, fr, bw, bh, ll)
         vien += ((if (LanMay.hien) 0f else 1f) - vien) * (1f - kotlin.math.exp(-(ll - vienLuc).coerceIn(0L, 200L) / 700f)); vienLuc = ll
         val roL = lanMuot.ro(0); val roR = lanMuot.ro(1); val bao = fr.level == 2 || fr.level == 3
-        val lan = if (bao) 1f - min(roL, roR) else (1f - ro) * (1f - lanMuot.nhuong)          // đã có đường dẫn thì hành lang nhường chỗ, trừ khi đang cảnh báo gần
+        val lan = if (bao) 1f - min(roL, roR) else 0f          // 0.9.4: hành lang này chỉ là đoán (hai vạch trắng đè sai lên đường thật), nên chỉ hiện khi đang báo gần / quá gần
         if (lan < 0.03f) Unit
         else if (nearB > farB && cong != 0f) drawCong(cv, fr, cong, lan, col, nearB, farB, t, u, ox, oy, k)
         else if (nearB > farB) {
@@ -174,10 +174,6 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             val dNear = fr.hf / nearB; val dFar = fr.hf / farB
             var d = dNear + (t * 9f) % 6f
             while (d < dFar) { quad(fr.hf / min(d + 2.5f, dFar), fr.hf / d); d += 6f }
-            p.alpha = (255 * lan * (if (bao) 1f else vien)).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND
-            cv.drawLine(X(fr.vpx - fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx - fr.laneK * nearB), Y(fr.hy + nearB), p)
-            cv.drawLine(X(fr.vpx + fr.laneK * farB), Y(fr.hy + farB), X(fr.vpx + fr.laneK * nearB), Y(fr.hy + nearB), p)
-            p.style = Paint.Style.FILL
         }
 
         drawLan(cv, fr, roL, roR, if (bao) col else 0, bw, bh, ox, oy, k, u)
@@ -279,14 +275,6 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         out[0] = ox + (fr.vpx + fr.laneK * b * x / 1.75f) * k; out[1] = oy + (fr.hy + b) * k; return true
     }
     private val q = FloatArray(2)
-    /** Nối các điểm của một mép từ [d0] tới [d1] mét vào [path]; trả về khoảng cách xa nhất còn vẽ được. */
-    private fun mep(fr: Frame, cong: Float, m: Float, d0: Float, d1: Float, ox: Float, oy: Float, k: Float) {
-        for (i in 0..36) {
-            val d = d0 * Math.pow((d1 / d0).toDouble(), i / 36.0).toFloat()          // dày ở gần, thưa ở xa
-            if (!diem(fr, cong, m, d, ox, oy, k, q)) return
-            if (i == 0) path.moveTo(q[0], q[1]) else path.lineTo(q[0], q[1])
-        }
-    }
     /** Chỗ xa nhất cả hai mép còn vẽ được: vào cua gắt thì đường quay ngang ra khỏi hình. */
     private fun xaNhat(cong: Float, m: Float, d1: Float): Float { var d = d1; while (d > 0.5f && (DuongLai.ngang(cong, m, d) == null || DuongLai.ngang(cong, -m, d) == null)) d *= 0.95f; return d }
 
@@ -305,9 +293,6 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         p.style = Paint.Style.FILL; p.color = col; p.alpha = (0x47 * lan).toInt(); dai(d0, d1)
         p.alpha = (0x55 * lan).toInt(); var d = d0 + (t * 9f) % 6f
         while (d < d1) { dai(d, min(d + 2.5f, d1)); d += 6f }
-        p.alpha = (255 * lan * (if (fr.level >= 2) 1f else vien)).toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f * u; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-        path.rewind(); mep(fr, cong, -m, d0, d1, ox, oy, k); mep(fr, cong, m, d0, d1, ox, oy, k); cv.drawPath(path, p)
-        p.style = Paint.Style.FILL
     }
 
     private val q2 = FloatArray(2); private val lD = FloatArray(45); private val lX = FloatArray(45); private val lY = FloatArray(45); private val lXa = floatArrayOf(75f, 75f)
@@ -331,12 +316,12 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             ve(2, N)
         }
         val xe = fr.boxes.filter { it.kind < 3 }.map { b -> val g = 0.06f * b.r.width(); floatArrayOf(b.r.left + g, b.r.top, b.r.right - g, b.r.bottom) }
-        for (s in 0..1) { val r = if (s == 0) roL else roR; if (r < 0.02f) { lXa[s] = xa; continue }
+        for (s in 0..1) { val r = if (s == 0) roL else roR; val mv = if (fr.lech == s + 1) tron(Ui.AMBER, Ui.RED, 0.5f + 0.5f * sin(SystemClock.uptimeMillis() % 100000L / 80f)) else 0xFF28E146.toInt(); if (r < 0.02f) { lXa[s] = xa; continue }
             for (i in 0..N) { val d = x(i, xa); c.chieu(ngang(s, d), lanMuot.cao(s, d), d, bw, bh, q2); lD[i] = d; lX[i] = q2[0]; lY[i] = q2[1] }
             lXa[s] *= Math.pow((max(toiXe(lD, lX, lY, xe, xa), 5f) / lXa[s]).toDouble(), 0.12).toFloat(); val het = lXa[s]          // dừng trước xe, dời êm vì khung xe nhấp nháy
             for (i in 0..N) { val d = x(i, xa); val tan = min((het - d) / (het * 0.45f), (d - gan) / 1.5f).coerceIn(0f, 1f); val y = ngang(s, d); val z = lanMuot.cao(s, d); c.chieu(y, z, d, bw, bh, q2)
                 val px = ox + q2[0] * k; val py = oy + q2[1] * k; val nua = max(0.07f * to / d, 1.3f * u); val mem = nua + max(0.05f * to / d, 1.2f * u)
-                for (j in 0..3) { val n = 4 * i + j; vD[2 * n] = px + (when (j) { 0 -> -mem; 1 -> -nua; 2 -> nua; else -> mem }); vD[2 * n + 1] = py; vM[n] = mo(0xFF28E146.toInt(), if (j == 0 || j == 3) 0f else 0.92f * r * tan) } }
+                for (j in 0..3) { val n = 4 * i + j; vD[2 * n] = px + (when (j) { 0 -> -mem; 1 -> -nua; 2 -> nua; else -> mem }); vD[2 * n + 1] = py; vM[n] = mo(mv, if (j == 0 || j == 3) 0f else 0.92f * r * tan) } }
             ve(4, N)
         }
     }
@@ -621,12 +606,13 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     /** Băng cảnh báo giữa trên (thay thông báo trượt cũ): tiêu đề lớn + một dòng giải thích. Quá gần > gần > quá tốc độ. */
     private fun drawBanner(cv: Canvas, fr: Frame, u: Float, W: Float, port: Boolean, sr: Float) {
         val lv = fr.level
-        val show = lv == 2 || lv == 3 || fr.over
+        val show = lv == 2 || lv == 3 || fr.over || fr.lech != 0
         toastA += ((if (show) 1f else 0f) - toastA) * 0.18f
         if (toastA < 0.02f || !show) return
         val dm = fr.dist.roundToInt(); val mm = fr.minD.roundToInt()
         val (title, sub, c) = when {
             fr.som -> Triple(if (lv == 3) (when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }) else "Chú ý xe phía trước", "Đang áp sát nhanh, còn $dm m", if (lv == 3) Ui.RED else Ui.AMBER)
+            lv != 3 && fr.lech != 0 -> Triple(if (fr.lech == 1) "Lệch làn trái" else "Lệch làn phải", "Xe đang lấn vạch bên ${if (fr.lech == 1) "trái" else "phải"} mà chưa bật xi nhan", Ui.AMBER)
             lv == 3 -> Triple(when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }, "Xe phía trước $dm m, dưới mức $mm m", Ui.RED)
             lv == 2 -> Triple("Chú ý xe phía trước", "Còn $dm m, tối thiểu $mm m", Ui.AMBER)
             else -> Triple("Quá tốc độ", "Đang chạy ${fr.speed.roundToInt()} km/h, giới hạn ${fr.limit}", Ui.AMBER)
