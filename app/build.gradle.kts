@@ -12,6 +12,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = providers.gradleProperty("skl.versionCode").get().toInt()          // số phiên bản chung cho Android và iPhone: gradle.properties
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = providers.gradleProperty("skl.versionName").get()
         // 1.4.263: mã băm SHA-256 của mật khẩu chế độ nghiên cứu, lấy từ khoá bí mật SK_DEV_HASH của máy dựng; không ghi mật khẩu trong kho
         buildConfigField("String", "DEV_HASH", "\"" + (System.getenv("SK_DEV_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
@@ -49,6 +50,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("androidTest").assets.srcDir("../shared/src/commonTest/resources")      // moc-lenh.txt
     buildFeatures { compose = true; buildConfig = true }
     lint {
         abortOnError = false
@@ -73,4 +75,6 @@ dependencies {
     implementation("com.google.android.filament:gltfio-android:1.56.0")
     implementation("com.google.android.filament:filament-utils-android:1.56.0")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

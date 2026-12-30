@@ -857,6 +857,9 @@ class BleLed(private val ctx: Context) {
         put(s.toByteArray(Charsets.US_ASCII), key)
     }
 
+    /** Bài kiểm thử MocLenhTest nghe các lệnh app định gửi. Bản phát hành luôn là null. */
+    @Volatile internal var ngheLenh: ((ByteArray) -> Unit)? = null
+
     private fun put(data: ByteArray, key: Int = -1, isSet: Boolean = false) {
         if (Demo.on.value) return                // chế độ demo: không có hộp thật, bỏ mọi lệnh
         // hộp giao thức chữ: khung 2E của Pocket Link không được đi xuống hộp
@@ -866,6 +869,7 @@ class BleLed(private val ctx: Context) {
         Group.mirror(data)                       // nhóm đồng bộ: chép lệnh sang các hộp kèm
         if (isSet) lastSetMs = System.currentTimeMillis()
         if (data.size > 3 && (data[1].toInt() and 0xFF) == Protocol.T_WRITE) { val sb = data[3].toInt() and 0xFF; if (sb == 0x01 || sb == 0x02 || sb == 0x07) ownFxMs = System.currentTimeMillis() }
+        ngheLenh?.let { it(data); return }        // chỉ bài kiểm thử gán: chép lệnh thay vì gửi xuống hộp
         if (key >= 0) q.removeIf { it.key == key }
         q.add(Item(key, data))
         if (!pumping) { pumping = true; main.post(pump) }
