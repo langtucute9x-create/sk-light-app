@@ -24,6 +24,7 @@ class ChupTrangTest {
         val ctx = ins.targetContext
         val ten = InstrumentationRegistry.getArguments().getString("ten") ?: "chup"
         val thu = File(ctx.getExternalFilesDir(null), ten).apply { deleteRecursively(); mkdirs() }
+        val lac = ArrayList<String>()
         val ghi = java.util.concurrent.Executors.newFixedThreadPool(4)
         ins.runOnMainSync {
             SA.init(ctx); Setup.markAsked(ctx); splashDone = true
@@ -37,19 +38,22 @@ class ChupTrangTest {
         ins.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(3000)
         for (t in 1..4) { ins.runOnMainSync { S.goTab.intValue = t % 4 }; Thread.sleep(1200) }      // mở qua một lượt cho máy nạp xong mã, tránh chụp trúng trang trước
+        ins.runOnMainSync { S.goTab.intValue = 3; S.subPage.intValue = 1 }; Thread.sleep(3500)      // trang Giao diện lần đầu phải nạp hình robot, khựng hơn 1 giây
         for (toi in listOf(false, true)) {
             ins.runOnMainSync { Theme.mode.intValue = if (toi) 1 else 0 }
             for ((t, tab, con) in trang) {
                 ins.runOnMainSync { S.subPage.intValue = 0; S.goTab.intValue = tab }
                 Thread.sleep(150)
                 ins.runOnMainSync { S.subPage.intValue = con }
-                Thread.sleep(900); ins.waitForIdleSync(); ins.runOnMainSync {}
+                Thread.sleep(1200)
                 val b = ins.uiAutomation.takeScreenshot()
+                if (S.subPage.intValue != con) lac.add("$t-$toi: đang ở ${S.subPage.intValue}")      // app tự rời trang là lỗi, không phải máy vẽ chậm
                 val f = File(thu, "$t-${if (toi) "toi" else "sang"}.png")
                 ghi.execute { f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             }
         }
         ghi.shutdown(); ghi.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS)
         ins.runOnMainSync { Demo.stop(false); S.savedMac = "" }
+        org.junit.Assert.assertTrue("Tự rời trang: $lac", lac.isEmpty())
     }
 }
