@@ -9,6 +9,6 @@ for f in glob.glob('**/build/test-results/**/*.xml', recursive=True):
 for k in range(0, min(len(ds), 24), 4): bao('\n\n'.join(ds[k:k + 4]))
 try: L = open('gradle.log', encoding='utf-8', errors='replace').read().split('\n')
 except OSError: L = []
-k = [i for i, x in enumerate(L) if re.search(r'^e: |FAILED|went wrong|Undefined symbols|^ld: |Exception|error:', x)]
-if k: bao('\n'.join(x[:300] for i in k[:20] for x in L[i:i + 3]))
+k = [i for i, x in enumerate(L) if re.search(r'^e: |FAILED|went wrong|Undefined symbols|^ld: |Exception|error:|BUILD FAILED|PhaseScript', x)]
+if k: bao('\n'.join(x[:300] for i in k[:16] for x in L[i:i + 4]))
 bao('\n'.join(x[:300] for x in L[-45:]))

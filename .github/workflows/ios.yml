@@ -44,13 +44,14 @@ jobs:
       - name: Dung khung giao dien
         shell: bash
         run: gradle --no-daemon :shared:linkDebugFrameworkIosSimulatorArm64 :shared:iosSimulatorArm64AggregateResources 2>&1 | tee gradle.log
-      - run: python3 .github/ios_loi.py
-        if: failure()
       - name: Dung app cho may ao
+        shell: bash
         run: |
           V=$(grep -E '^skl\.versionName=' gradle.properties | cut -d= -f2); C=$(grep -E '^skl\.versionCode=' gradle.properties | cut -d= -f2)
           xcodebuild -project iosApp/SKLight.xcodeproj -scheme SKLight -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
-            -derivedDataPath build/ios MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$C" CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build/ios MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$C" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee gradle.log
+      - run: python3 .github/ios_loi.py
+        if: failure()
       - run: tar czf app.tgz -C build/ios/Build/Products/Debug-iphonesimulator SKLight.app
       - uses: actions/upload-artifact@v4
         with: { name: app-may-ao, path: app.tgz, retention-days: 3 }
