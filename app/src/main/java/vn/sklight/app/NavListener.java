@@ -37,7 +37,7 @@ public class NavListener extends NotificationListenerService {
 
     @Override public void onListenerConnected() {
         connected = true;
-        try { KhoiDong.INSTANCE.vao(this, "quyền đọc thông báo", false, () -> kotlin.Unit.INSTANCE); } catch (Throwable t) { Log.w(TAG, "khoi dong", t); }
+        try { KhoiDong.INSTANCE.vao(this, "quyền đọc thông báo", false, false, () -> kotlin.Unit.INSTANCE); } catch (Throwable t) { Log.w(TAG, "khoi dong", t); }
         try { S.INSTANCE.autoConnect(); } catch (Throwable t) { Log.w(TAG, "auto", t); }
         try {
             StatusBarNotification[] a = getActiveNotifications();

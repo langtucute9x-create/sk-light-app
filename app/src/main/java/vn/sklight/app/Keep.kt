@@ -135,8 +135,8 @@ class BootReceiver : BroadcastReceiver() {
         try {
             when (val a = i?.action ?: "") {
                 Intent.ACTION_MY_PACKAGE_REPLACED -> { S.init(ctx); if (S.autoBoot.value) S.syncService(ctx, true); xong() }
-                in KhoiDong.BOOT -> KhoiDong.vao(ctx, "tín hiệu khởi động", true, xong)
-                else -> { S.init(ctx); if (S.isCar.value) KhoiDong.vao(ctx, if (a == Intent.ACTION_TIME_CHANGED) "máy chỉnh giờ" else "Bluetooth", false, xong) else xong() }
+                in KhoiDong.BOOT -> KhoiDong.vao(ctx, "tín hiệu khởi động", true, a != Intent.ACTION_BOOT_COMPLETED, xong)
+                else -> { S.init(ctx); if (S.isCar.value) KhoiDong.vao(ctx, if (a == Intent.ACTION_TIME_CHANGED) "máy chỉnh giờ" else "Bluetooth", false, xong = xong) else xong() }
             }
         } catch (_: Exception) { xong() }
     }

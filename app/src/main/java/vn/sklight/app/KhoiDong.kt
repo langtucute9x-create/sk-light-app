@@ -21,10 +21,12 @@ object KhoiDong {
     /**
      * Có phải máy vừa khởi động mà chưa chào không. [boot] = tới từ tín hiệu khởi động; [lan] số lần máy đã khởi động (-1 không biết), [lanDaChao] số đó ở lần chào trước,
      * [upMs] máy đã bật bao lâu, [tuLanChao] mili giây từ lần chào trước (âm hoặc rất lớn khi đồng hồ vừa chỉnh).
+     * [upLanChao] máy đã bật bao lâu ở lần chào trước, [nhanh] = tín hiệu khởi động nhanh riêng của hãng (tín hiệu thường có thể tới trễ vài phút nên phải cách xa hơn mới tính là lần mới).
      */
-    fun vuaKhoiDong(boot: Boolean, lan: Int, lanDaChao: Int, upMs: Long, tuLanChao: Long): Boolean =
+    fun vuaKhoiDong(boot: Boolean, lan: Int, lanDaChao: Int, upMs: Long, tuLanChao: Long, upLanChao: Long, nhanh: Boolean = false): Boolean =
         if (lan > 0 && lan != lanDaChao) boot || upMs < 600_000L
-        else boot && abs(tuLanChao) > 120_000L          // khởi động nhanh: máy không tăng số lần khởi động
+        else if (lan <= 0) boot && abs(tuLanChao) > 120_000L          // máy không cho biết số lần khởi động: chỉ còn cách nhìn đồng hồ
+        else boot && (upMs < upLanChao || upMs - upLanChao > if (nhanh) 120_000L else 600_000L)          // khởi động nhanh: số lần không tăng. Đo bằng thời gian máy đã bật vì màn xe hay chỉnh lại đồng hồ lúc khởi động
 
     /** Máy không có pin thật: khai không có pin, hoặc khai có pin nhưng điện áp bằng 0 (nhiều Android box khai pin giả). */
     fun khongCoPin(coPin: Boolean, dienAp: Int): Boolean = !coPin || dienAp == 0
@@ -33,18 +35,18 @@ object KhoiDong {
     private fun lanMo(c: Context) = try { Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, -1) } catch (_: Exception) { -1 }
 
     /** Một cửa vào vừa gọi app dậy. [ten] để hiện trong Cài đặt; [xong] gọi khi không cần giữ app nữa. */
-    fun vao(ctx: Context, ten: String, boot: Boolean, xong: () -> Unit = {}) {
+    fun vao(ctx: Context, ten: String, boot: Boolean, nhanh: Boolean = false, xong: () -> Unit = {}) {
         val c = ctx.applicationContext
         try {
             S.init(c)
             if (S.autoBoot.value && !KeepService.alive && (boot || S.bgAlways())) S.syncService(c, true)
             val p = sp(c); val lan = lanMo(c); val up = SystemClock.elapsedRealtime()
-            if (!vuaKhoiDong(boot, lan, p.getInt("kdLan", -1), up, System.currentTimeMillis() - p.getLong("kdLuc", 0L))) {
+            if (!vuaKhoiDong(boot, lan, p.getInt("kdLan", -1), up, System.currentTimeMillis() - p.getLong("kdLuc", 0L), p.getLong("kdUp", 0L), nhanh)) {
                 // người dùng mở app trước khi tín hiệu khởi động tới: máy vẫn cho tự chạy
                 if (boot && p.getString("kdCua", null) == "") p.edit().putString("kdCua", ten).putInt("kdGiay", (up / 1000).toInt()).apply()
                 xong(); return
             }
-            p.edit().putInt("kdLan", lan).putLong("kdLuc", System.currentTimeMillis()).putString("kdCua", ten).putInt("kdGiay", (up / 1000).toInt()).apply()
+            p.edit().putInt("kdLan", lan).putLong("kdLuc", System.currentTimeMillis()).putLong("kdUp", up).putString("kdCua", ten).putInt("kdGiay", (up / 1000).toInt()).apply()
             Greet.onBoot(c, xong)
             // tự mở giao diện nếu người dùng bật. Box khởi động xong còn tự bật launcher / app của hãng lên trước nên một lần mở hay bị đè: thử lại nhiều lần (app đã lên thì openUi tự dừng)
             if (S.autoOpen.value) { val h = Handler(Looper.getMainLooper()); for (t in longArrayOf(4000, 12000, 25000, 45000, 70000)) h.postDelayed({ S.openUi(c, true) }, t) }
@@ -57,7 +59,7 @@ object KhoiDong {
             val c = ctx.applicationContext; val p = sp(c); val lan = lanMo(c); val moi = lan > 0 && lan != p.getInt("kdLan", -1)
             val dau = !p.contains("kdLan")          // mới cài hoặc mới lên bản này: chưa biết máy có cho tự chạy không
             val e = p.edit(); if (moi) { e.putInt("kdLan", lan); if (!dau) e.putString("kdCua", "") }
-            if (moi) e.putLong("kdLuc", System.currentTimeMillis())
+            if (moi) e.putLong("kdLuc", System.currentTimeMillis()).putLong("kdUp", SystemClock.elapsedRealtime())
             e.apply()
         } catch (_: Exception) {}
     }
