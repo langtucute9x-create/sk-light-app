@@ -22,7 +22,7 @@ object Weather {
     fun setOn(c: Context, v: Boolean) { on.value = v; c.getSharedPreferences("wx", 0).edit().putBoolean("on", v).apply() }
 
     fun onConnected(c: Context) {
-        if (!on.value || L.cur.intValue != 0) return
+        if (!co(TinhNang.BAO_THOI_TIET) || !on.value || L.cur.intValue != 0) return
         if (System.currentTimeMillis() - lastSay < 3 * 3600_000L) return
         // 1.4.205: lấy số liệu song song với lời chào, nhưng chỉ đọc khi lời chào lên xe, lời chào mở máy và câu "Đã kết nối" đã đọc xong
         h.postDelayed({ if (S.connected.value) speak(c, false) }, 2500)

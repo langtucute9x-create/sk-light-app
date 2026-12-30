@@ -205,7 +205,7 @@ class BleLed(private val ctx: Context) : HopChung() {
         return true
     }
 
-    override fun disconnect() { if (Demo.on.value) { Demo.stop(false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); S.conn.value = "Chưa kết nối" }
+    override fun disconnect() { if (Demo.on.value) { Demo.stop(false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); if (was) BaoNoi.ngat(true); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
         hang.xoa(); wch = null
@@ -244,7 +244,8 @@ class BleLed(private val ctx: Context) : HopChung() {
                     if (wasConn) flashLost(g.device.address)
                     // 15/12/2026: màn hình xe không nối được Pocket Link (ATW / RCH vẫn được): hiện mã lỗi Android và số lần thử để chẩn đoán
                     S.conn.value = if (wasConn) "Mất kết nối" else "Không nối được (mã $status, lần ${retry + 1})"
-                    val bye = S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))
+                    if (wasConn) BaoNoi.ngat()
+                    val bye = !co(TinhNang.LOI_CHAO) || S.quiet() || (wasConn && wantMac != null && Greet.onLost(ctx))
                     if (!bye && wantMac != null && !lostSpoken && S.appVisible && !S.userOff) { lostSpoken = true; Speaker.err(ctx, "Mất kết nối với hộp đèn.", 60000L) }
                     wch = null
                     try { g.close() } catch (_: Exception) {}
@@ -551,7 +552,8 @@ class BleLed(private val ctx: Context) : HopChung() {
             val q = S.quiet(); S.quietUntil = 0L
             if (!q) Greet.onConnected(ctx)
             if (!q) Weather.onConnected(ctx)
-            if (!q && !S.isCar.value && L.cur.intValue == 0) Speaker.say(ctx, "Đã kết nối với hộp đèn", force = true)      // điện thoại: có giọng báo đã kết nối; màn hình ô tô đã có lời chào nên không đọc
+            BaoNoi.ketNoi(g.device.address, q)          // bản điện thoại
+            if (co(TinhNang.LOI_CHAO) && !q && !S.isCar.value && L.cur.intValue == 0) Speaker.say(ctx, "Đã kết nối với hộp đèn", force = true)      // điện thoại: có giọng báo đã kết nối; màn hình ô tô đã có lời chào nên không đọc
             Notice.show(ctx, L.tr("Đã kết nối với " + S.devName.value))
             S.isCzh.value = nm.contains("CZH2")
             S.txt.value = txt

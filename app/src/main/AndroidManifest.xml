@@ -23,8 +23,6 @@
 
     <!-- Để hỏi được máy có bộ nhận giọng nói hay không (Android 11 trở lên) -->
     <queries>
-        <!-- Để nối vào SK Driver và xem màn Lái xe của nó -->
-        <package android:name="vn.sklight.driver" />
         <!-- App mở rộng SK Light Plus (bản CH Play nhờ nó đọc màn hình app bản đồ, chia đôi màn hình) -->
         <package android:name="vn.sklight.plus" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>

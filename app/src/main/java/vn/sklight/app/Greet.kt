@@ -86,7 +86,7 @@ object Greet {
 
     /** Gọi khi mở app: phát "Lên xe" một lần mỗi lần mở app. */
     fun onAppOpen(c: Context) {
-        if (openDone || !enabled(c) || !openOn(c)) return
+        if (!co(TinhNang.LOI_CHAO) || openDone || !enabled(c) || !openOn(c)) return
         openDone = true
         h.postDelayed({ play(c, 1, false) }, 800)
     }
@@ -95,7 +95,7 @@ object Greet {
      *  mà lúc box khởi động app thường chỉ chạy nền (chưa bật "Tự mở app" hoặc thiếu quyền Hiện trên ứng dụng khác) nên không chào.
      *  Giờ máy khởi động xong là phát luôn, không cần mở giao diện. Chờ 8 giây cho loa/âm ly của box sẵn sàng. Mở app sau đó không chào lại. */
     fun onBoot(c: Context, done: () -> Unit) {
-        if (bootPending || !enabled(c) || !openOn(c) || !S.isCar.value) { done(); return }          // chào một lần mỗi lần khởi động: KhoiDong đã lo, kể cả khởi động nhanh mà app còn sống
+        if (!co(TinhNang.LOI_CHAO) || bootPending || !enabled(c) || !openOn(c) || !S.isCar.value) { done(); return }          // chào một lần mỗi lần khởi động: KhoiDong đã lo, kể cả khởi động nhanh mà app còn sống
         openDone = true; bootPending = true
         h.postDelayed({
             bootPending = false; play(c, 1, false)
@@ -107,7 +107,7 @@ object Greet {
 
     /** Ngắt kết nối hộp (bấm ngắt hoặc hộp mất điện) sau khi đã nối: phát "Xuống xe" nếu bật; lần nối lại sau đó chào "Mở máy" lại. Trả về true nếu đã phát. */
     fun onLost(c: Context): Boolean {
-        if (!doneThisSession) return false
+        if (!co(TinhNang.LOI_CHAO) || !doneThisSession) return false
         doneThisSession = false; pendingConnect = false
         val now = android.os.SystemClock.elapsedRealtime()
         if (!enabled(c) || !downOn(c) || now - lastDown < 10000) return false
@@ -119,7 +119,7 @@ object Greet {
 
     /** Gọi khi vừa nối xong hộp: một lần cho mỗi lần nối (ngắt rồi nối lại thì chào lại). */
     fun onConnected(c: Context) {
-        if (doneThisSession || !enabled(c)) return
+        if (!co(TinhNang.LOI_CHAO) || doneThisSession || !enabled(c)) return
         doneThisSession = true
         h.postDelayed({ if (!S.connected.value) return@postDelayed; if (mp?.isPlaying == true || bootPending) pendingConnect = true else play(c, 0, true) }, 1500)
     }

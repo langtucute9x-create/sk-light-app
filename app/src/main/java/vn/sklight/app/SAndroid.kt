@@ -151,10 +151,8 @@ object SA {
         Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
         ganDongRieng()
         Cong.nguonGioiHan = { Limit.source }
-        XeHinh.co3D = true; XeHinh.dat3D = { car3dSet(app, it) }; car3dLoad(app)
-        XeHinh.ve = { v, blink, m, hinh2D -> Car3DView(v, blink, m, hinh2D) }
-        // để thử từng cảnh của dữ liệu mẫu: adb shell settings put global sk3d_t 23 (phanh + rẽ phải), 28 (lùi); 17 (đèn pha + rẽ trái); đặt số này thì luôn vẽ số mẫu dù hộp không báo trạng thái xe
-        XeHinh.mauThu = { try { android.provider.Settings.Global.getFloat(app.contentResolver, "sk3d_t", -1f) } catch (_: Throwable) { -1f } }
+        ganPhanXe(app)
+        (may as? MayAndroid)?.doc = { Speaker.say(app, it, force = true) }
         phongHep = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
         khongDem = { it.copy(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)) }
         Cong.nhatKy = { android.util.Log.i("SKBT", it) }      // bàn thử: máy tính đọc qua adb logcat -s SKBT

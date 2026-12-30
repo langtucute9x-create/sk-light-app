@@ -1109,7 +1109,7 @@ fun VoicePage() {
         val ctx = LocalContext.current
         SwitchRow("Gọi “SK ơi” để hỏi trợ lý AI", "", Ai.on.value) { Ai.setOn(ctx, it) }
         Hint("Ví dụ: “SK ơi, tôi chán quá”. Không gọi “SK ơi” thì lệnh chạy ngay trên máy, không qua AI. Cần có mạng.", 12)
-        SwitchRow("Báo thời tiết khi lên xe", "", Weather.on.value) { Weather.setOn(ctx, it) }
+        if (co(TinhNang.BAO_THOI_TIET)) SwitchRow("Báo thời tiết khi lên xe", "", Weather.on.value) { Weather.setOn(ctx, it) }
         val st = Speaker.state.intValue
         LaunchedEffect(Unit) { Speaker.probe(ctx) }
         if (st != 2) T(when (st) { 2 -> ""; 3 -> "Máy chưa có giọng đọc tiếng Việt, nên app chưa trả lời bằng tiếng được."; else -> "Đang kiểm tra giọng đọc của máy…" }, 12, color = if (st == 3) Pink else Grey)

@@ -2,6 +2,10 @@
 <!-- Bản APK đầy đủ (1.4.272): nút "SK Light Mic" nằm sẵn trong app, không cần cài SK Light Plus.
      Mặc định TẮT để điện thoại không hiện thêm biểu tượng; bật ở Cài đặt > Ứng dụng (xem MicIcon). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <!-- Để nối vào SK Driver và xem màn Lái xe của nó -->
+        <package android:name="vn.sklight.driver" />
+    </queries>
     <application>
         <!-- Biểu tượng riêng: chọn làm Ứng dụng điều hướng / trợ lý trên màn hình xe, bấm là nghe ngay -->
         <activity android:name=".MicIconActivity" android:exported="true" android:enabled="false"
