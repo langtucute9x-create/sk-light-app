@@ -2,8 +2,8 @@ import SwiftUI
 import SKLightUi
 
 @main
-struct SKLightApp: App {
-    var body: some Scene { WindowGroup { ComposeView().ignoresSafeArea() } }
+struct SKLightApp: SwiftUI.App {
+    var body: some SwiftUI.Scene { WindowGroup { ComposeView().ignoresSafeArea() } }
 }
 
 struct ComposeView: UIViewControllerRepresentable {
