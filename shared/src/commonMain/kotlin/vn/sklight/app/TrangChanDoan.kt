@@ -66,6 +66,7 @@ fun DiagPage() {
         Kv("Thời gian kết nối", if (up < 0) "—" else if (up >= 3600) "${up / 3600} giờ ${hai((up / 60 % 60).toInt())} phút" else "${up / 60} phút ${hai((up % 60).toInt())} giây")
         val r = S.rssi.intValue
         Kv("Cường độ tín hiệu", if (r == 0) "Chưa đo" else "$r dBm · " + L.tr(when { r >= -50 -> "Tín hiệu rất mạnh"; r >= -60 -> "Tín hiệu mạnh"; r >= -70 -> "Tín hiệu tốt"; r >= -80 -> "Tín hiệu bình thường"; else -> "Tín hiệu yếu" }))
+        if (laIphone) Kv("Lần chạy nền gần nhất", ChayNen.ketQua().ifEmpty { "Chưa đo" })
         Spacer(Modifier.height(8.dp))
         OutlineBtn(L.tr("Đo sóng Bluetooth"), Modifier.fillMaxWidth()) {
             if (!S.connected.value) Notice.show(L.tr("Chưa kết nối hộp đèn.")) else if (!S.ble.doSong()) Notice.show(L.tr("Máy chưa đo được sóng, thử lại sau."))

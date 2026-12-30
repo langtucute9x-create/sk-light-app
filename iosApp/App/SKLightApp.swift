@@ -3,6 +3,7 @@ import SKLightUi
 
 @main
 struct SKLightApp: SwiftUI.App {
+    init() { MainViewControllerKt.khoiDong() }
     var body: some SwiftUI.Scene { WindowGroup { ComposeView().ignoresSafeArea() } }
 }
 

@@ -375,6 +375,7 @@ object X {
         if (diag.isEmpty() && diagRaw.isEmpty()) sb.append("(chưa đọc)\n") else { for (d in diag) sb.append(d).append("\n"); for (d in diagRaw) sb.append(d).append("\n") }
         sb.append("\n== Chụp trạng thái ==\n")
         if (snaps.isEmpty()) sb.append("(chưa chụp)\n") else sb.append(snapText())
+        if (laIphone && ChayNen.ketQua().isNotEmpty()) sb.append("\n== Lần chạy nền gần nhất ==\n").append(ChayNen.ketQua()).append("\n")
         sb.append(Cong.baoCaoThem())
         return sb.toString()
     }

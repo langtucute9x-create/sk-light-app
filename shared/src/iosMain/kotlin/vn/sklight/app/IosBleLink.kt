@@ -32,7 +32,11 @@ class IosBleLink : BleLink {
     override val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val events = Events()
-    private val central = CBCentralManager(events, null)
+    // mã khôi phục: iOS tắt app vì thiếu bộ nhớ thì tự bật lại app khi hộp có việc, xem willRestoreState
+    private val central = CBCentralManager(events, null, mapOf<Any?, Any?>(CBCentralManagerOptionRestoreIdentifierKey to "vn.sklight.hop"))
+    private var phucHoi: List<CBPeripheral> = emptyList()   // giữ các hộp iOS trả lại, nếu không iOS bỏ kết nối
+    /** iOS vừa bật lại app và trả lại hộp đang nối. */
+    var khiPhucHoi: () -> Unit = {}
     private val seen = HashMap<String, CBPeripheral>()
     private var cur: CBPeripheral? = null                   // hộp đang nối hoặc đang chờ nối
     private var wch: CBCharacteristic? = null
@@ -108,6 +112,12 @@ class IosBleLink : BleLink {
     private fun ready() { error.value = null; connected.value = true }
 
     private inner class Events : NSObject(), CBCentralManagerDelegateProtocol, CBPeripheralDelegateProtocol {
+        override fun centralManager(central: CBCentralManager, willRestoreState: Map<Any?, *>) {
+            phucHoi = (willRestoreState[CBCentralManagerRestoredStatePeripheralsKey] as? List<*>).orEmpty().filterIsInstance<CBPeripheral>()
+            for (p in phucHoi) { p.delegate = events; seen[p.identifier.UUIDString] = p }
+            if (phucHoi.isNotEmpty()) khiPhucHoi()
+        }
+
         override fun centralManagerDidUpdateState(central: CBCentralManager) {
             val s = when (central.state) {
                 CBManagerStatePoweredOn -> BtState.ON

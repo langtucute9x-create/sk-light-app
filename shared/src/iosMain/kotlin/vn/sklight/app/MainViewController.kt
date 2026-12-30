@@ -16,6 +16,10 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
+import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIInterfaceOrientationMaskLandscapeRight
 import platform.UIKit.UIViewController
@@ -24,17 +28,37 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
 import platform.UIKit.UIApplication
 import kotlin.experimental.ExperimentalNativeApi
 
-private val hop by lazy { BoxSession(IosBleLink(), MainScope()) }
+private val link by lazy { IosBleLink() }
+private val hop by lazy { BoxSession(link, MainScope()) }
+private var daMo = false
+
+/**
+ * Chạy ngay khi iOS bật app, trước khi có màn hình: iOS có thể tự bật app ở nền để trả lại kết nối hộp, lúc đó không có giao diện nào được dựng.
+ */
+fun khoiDong() {
+    if (daMo) return
+    daMo = true
+    may = MayIos(); S.nap()
+    link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) { ChayNen.khoiPhuc(); ChayNen.vao() } } }
+    ChayNen.xinThem = ::xinThemGio
+    nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
+    nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
+    nghe(UIApplicationDidEnterBackgroundNotification) { ChayNen.vao() }
+    nghe(UIApplicationWillEnterForegroundNotification) { ChayNen.ra(); traGio() }
+    S.chay(hop)
+}
+
+private var viecNen = UIBackgroundTaskInvalid
+private fun traGio() { if (viecNen != UIBackgroundTaskInvalid) { UIApplication.sharedApplication.endBackgroundTask(viecNen); viecNen = UIBackgroundTaskInvalid } }
+/** iOS cho thêm khoảng nửa phút lúc vừa ra nền. */
+private fun xinThemGio() { traGio(); viecNen = UIApplication.sharedApplication.beginBackgroundTaskWithExpirationHandler { traGio() } }
 
 /** Biến môi trường để chụp ảnh kiểm tra, chỉ đọc trong bản Debug: SKL_DEMO=1, SKL_TRANG=<trang>:<trang con>, SKL_TOI=1, SKL_CUON=<px>, SKL_NGANG=1. */
 @OptIn(ExperimentalNativeApi::class)
 private fun bien(ten: String): String? = if (Platform.isDebugBinary) NSProcessInfo.processInfo.environment[ten] as? String else null
 
 fun MainViewController(): UIViewController {
-    may = MayIos(); S.nap()
-    nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
-    nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
-    S.chay(hop)
+    khoiDong()
     val trang = bien("SKL_TRANG")?.split(":")?.map { it.toInt() }
     if (trang != null) {
         splashDone = true; cuonDau = bien("SKL_CUON")?.toIntOrNull() ?: 0
