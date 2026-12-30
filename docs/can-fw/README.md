@@ -3,7 +3,7 @@
 App SK Light (từ 1.4.254) đọc tệp `fw.json` ở GitHub Release thẻ **`can-fw`** của kho này:
 
 ```
-https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/fw.json
+https://github.com/sk-light/sk-light-app/releases/download/can-fw/fw.json
 ```
 
 Khi nối hộp, app so **Mã CAN hộp báo** với từng mục trong `fw.json`. Có bản hợp thì hiện thanh hồng

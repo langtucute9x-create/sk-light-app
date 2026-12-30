@@ -37,7 +37,7 @@ import java.security.MessageDigest
  * trong fw.json thì ghi lại số bản dựng. Hộp chưa rõ bản (nạp bằng máy tính, nạp ở xưởng) thì vẫn báo; bấm "Hộp đã có bản này" để tắt.
  */
 object FwUpdate {
-    private const val INFO_URL = "https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/fw.json"
+    private const val INFO_URL = "https://github.com/sk-light/sk-light-app/releases/download/can-fw/fw.json"
     private const val MAX = 4 * 1024 * 1024
     private val main = Handler(Looper.getMainLooper())
 

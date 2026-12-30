@@ -9,7 +9,7 @@
       "match": "exact",
       "sk": true,
       "notes": "BẢN THỬ cho MG5 STD 2022–2024. Đường CAN lỗi thì hộp không tự khởi động lại nữa, và hộp nhớ lý do dừng để Ghi lịch sử xe đọc ra. Nạp xong phải chọn lại xe GM · Regal 2022 và bật lại công tắc chào.",
-      "url": "https://github.com/langtucute9x-create/sk-light-app/releases/download/can-fw/mg5-v6b.upg",
+      "url": "https://github.com/sk-light/sk-light-app/releases/download/can-fw/mg5-v6b.upg",
       "sha256": "eb3d4fa7f93d7123d6f9c3ff2eb4e3b42bb4320f56074697a4ae655d0a100b6f",
       "size": 82392,
       "minApp": 351

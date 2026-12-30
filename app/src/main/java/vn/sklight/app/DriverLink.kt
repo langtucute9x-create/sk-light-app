@@ -89,7 +89,7 @@ object DriverLink {
         fun view(u: String) = c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             if (fromStore(c)) { try { view("market://details?id=$PKG") } catch (_: Throwable) { view("https://play.google.com/store/apps/details?id=$PKG") } }
-            else view("https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-latest/sk-driver.apk")
+            else view("https://github.com/sk-light/sk-light-app/releases/download/sk-driver-latest/sk-driver.apk")
         } catch (_: Throwable) {}
     }
     fun open(c: Context) { try { c.packageManager.getLaunchIntentForPackage(PKG)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Throwable) {} }

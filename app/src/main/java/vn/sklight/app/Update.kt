@@ -46,9 +46,7 @@ import java.security.MessageDigest
 /** Kiểm tra bản mới trên GitHub (file version.json cạnh file APK), tải về và mở trình cài của máy. */
 object Updater {
     // 1.4.216 (13/12/2026): tải thẳng từ kho công khai sk-light-app (nơi GitHub Actions dựng và phát hành bản mới), bỏ kho phụ tai_apk_sk.
-    // Kho cũ chỉ hỏi khi kho mới lỗi, còn dùng được tới khi anh Sơn xoá tai_apk_sk.
-    private const val BASE = "https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-light-latest/"
-    private const val OLD_BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-light-latest/"
+    private const val BASE = "https://github.com/sk-light/sk-light-app/releases/download/sk-light-latest/"
     private const val INFO_URL = BASE + "version.json"
     private val main = Handler(Looper.getMainLooper())
 
@@ -95,7 +93,7 @@ object Updater {
                     if (u.responseCode != 200) throw Exception("HTTP ${u.responseCode}")
                     return JSONObject(u.inputStream.bufferedReader().use { it.readText() })
                 }
-                val j = try { get(INFO_URL) } catch (_: Exception) { get(OLD_BASE + "version.json") }
+                val j = get(INFO_URL)
                 val i = Info(j.getInt("versionCode"), j.optString("versionName"), j.optString("notes"), j.optString("url", BASE + "sk-light.apk"), j.optString("sha256"), j.optLong("size"))
                 if (i.code > curCode(app) && (manual || sp(app).getInt("skip", 0) != i.code)) found = i
                 sp(app).edit().putLong("last", System.currentTimeMillis()).apply()
