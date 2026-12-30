@@ -192,10 +192,12 @@ object Voice {
 
     private fun results(c: Context, list: List<String>) {
         val ai = System.currentTimeMillis() < aiUntil; aiUntil = 0L
+        // câu hỏi / lệnh về tính năng bản này không có: trả lời thẳng, không để AI hướng dẫn mục không có. Câu ghép nhiều lệnh thì xét từng lệnh ở appCmd
+        for (s in list) { val q = wake(s) ?: s; if (!cauDungDuoc(q) && !NOI.containsMatchIn(q.lowercase())) { Ai.note(q, KHONG_CO); answer(c, s, KHONG_CO); return } }
         // 15/12/2026: hội thoại cảnh báo / giới thiệu tính năng chạy trên máy, không cần Chuyên sâu (Hoi.kt). Đi trước AI để câu trả lời "kiểu 2" không bị gửi lên AI.
         Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(c, list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
         // 1.4.272: câu hay hỏi về cách dùng app trả lời ngay trên máy, khỏi tốn lượt AI (HoiDap.kt)
-        for (s in list) { val q = wake(s) ?: s; HoiDap.traLoi(q, BuildConfig.PLAY)?.let { Ai.note(q, it); answer(c, s, it); return } }
+        for (s in list) { val q = wake(s) ?: s; HoiDap.traLoi(q, Cong.ban)?.let { Ai.note(q, it); answer(c, s, it); return } }
         for (s in list) { val q = wake(s); if (q != null) {
             // "SK ơi bật đèn": lệnh ngắn rõ ràng thì chạy trên máy trước; chưa nối hộp thì để AI trả lời như cũ
             if (S.connected.value && HoiDap.lenhNgan(q)) { val m = run(q); if (m != null) { answer(c, s, m); return } }
@@ -361,11 +363,13 @@ object Voice {
     private fun curSpeed() = if (S.txt.value) Tx.rgbSpeed.intValue else S.speed.intValue
 
     /** Thực hiện câu lệnh. Trả về câu trả lời (hiện trên thẻ và đọc thành tiếng), hoặc null nếu không có lệnh này. So trên chữ CÓ DẤU. */
+    private val NOI = Regex("\\s+(?:và|rồi|sau đó|đồng thời)\\s+")
+
     fun run(raw: String): String? {
         // câu có nhiều lệnh nối bằng "và / rồi / sau đó": làm lần lượt từng lệnh (trước đây chỉ làm lệnh khớp đầu tiên)
         carryZ = -1
         val low = raw.lowercase()
-        val join = Regex("\\s+(?:và|rồi|sau đó|đồng thời)\\s+")
+        val join = NOI
         // tên chế độ / bối cảnh tự đặt có sẵn chữ nối ("Xanh và đỏ") thì không tách, kẻo gọi tên lại thành hai lệnh đổi màu
         val named = (Seqs.list.map { it.name } + Scenes.all().map { it.name } + Effects.all.map { it.name })
             .any { n -> n.isNotBlank() && join.containsMatchIn(n.lowercase()) && low.contains(n.lowercase()) }
@@ -550,6 +554,7 @@ object Voice {
      * Trả về null nếu câu không thuộc nhóm này. Lệnh chào mừng ghi vào hộp bằng đúng các lệnh mà trang Chào mừng đang dùng.
      */
     private fun appCmd(t: String): String? {
+        if (!cauDungDuoc(t)) return KHONG_CO
         val f = " " + fold(t) + " "
         fun fc(vararg w: String) = w.any { f.contains(it) }
         val onW = has(t, "bật") || has(t, "mở") || has(t, "kích hoạt") || has(t, "cho phép")
@@ -623,7 +628,7 @@ object Voice {
         // ----- cảnh báo khi lái -----
         fun alert(name: String, set: (Boolean) -> Unit): String { set(sw); S.saveSettings(); SA.syncService(); return "Em đã ${st(sw)} $name rồi" }
         if (fc("canh bao") && fc("het", "tat ca", "toan bo", "moi canh bao")) return alert("tất cả cảnh báo") {
-            S.warnOn.value = it; S.speedWarn.value = it; S.camWarn.value = it; S.redCamWarn.value = it; S.banWarn.value = it; S.limitChgWarn.value = it
+            S.warnOn.value = it; S.speedWarn.value = it; S.camWarn.value = it; S.redCamWarn.value = it; S.banWarn.value = it; S.limitChgWarn.value = it; boPhanThieu()
         }
         if (fc("bao re", "bao queo", "canh bao re")) return alert("báo rẽ") { S.warnOn.value = it }
         if (fc("qua toc do", "vuot toc do")) return alert("báo quá tốc độ") { S.speedWarn.value = it }
@@ -1003,7 +1008,10 @@ fun MicBtn(size: Int = 46) {
     ) { Icon(Icons.Filled.Mic, "Ra lệnh bằng giọng nói", tint = if (on) Color.White else Pink, modifier = Modifier.size((size / 2).dp)) }
 }
 
-private class CmdGroup(val name: String, val cmds: List<String>, val run: Boolean = false, val note: String = "")
+private class CmdGroup(val name: String, private val tatCa: List<String>, val run: Boolean = false, val note: String = "") {
+    val cmds get() = tatCa.filter { cauDungDuoc(it) }
+}
+/** Câu mẫu: bỏ câu gọi tới tính năng bản này không có, nhóm hết câu thì ẩn. */
 private class CmdSec(val title: String, val sub: String, val groups: List<CmdGroup>, val open: Boolean)
 
 private val CMD_SECS = listOf(
@@ -1366,7 +1374,7 @@ private fun VMsg(user: Boolean, text: String, tag: String, fs: Int, still: Boole
 
 @Composable
 private fun VChips(ctx: Context) {
-    val picks = remember { VOICE_SAMPLES.shuffled().take(6) }
+    val picks = remember { VOICE_SAMPLES.filter { cauDungDuoc(it) }.shuffled().take(6) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VChip(L.tr("Xem các câu lệnh"), true) { S.voiceState.intValue = 4; S.voiceTick.intValue++ }
         for (t in picks) VChip("“" + L.tr(t) + "”", false) { Voice.tap(ctx, t) }

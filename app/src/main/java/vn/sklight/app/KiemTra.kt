@@ -58,7 +58,7 @@ private fun softChecks(ctx: Context): List<Chk> {
         Chk("Kích hoạt", if (Act.ok.value) "Đã kích hoạt" else "Chưa kích hoạt: nhập mã trên tem hộp", !Act.ok.value),
         Chk("Hộp trả lời lệnh", if (S.blk != null) "Đọc được cài đặt hộp" else "Chưa đọc được cài đặt hộp: nối lại rồi kiểm tra lại", S.blk == null),
         Chk("Hộp phụ đã gán cửa", if (unpaired == 0) "Cả $nb hộp phụ đã gán" else "$unpaired hộp phụ chưa gán cửa (bỏ qua nếu xe không dùng đủ $nb hộp)", unpaired > 0, "Ghép lại") { S.subPage.intValue = 5 },
-        Chk("Quyền dẫn đường", if (perms) "Đọc thông báo, Hỗ trợ tiếp cận: đã bật" else "Chưa bật đủ quyền: báo rẽ sẽ không chạy", !perms)
+        Chk("Quyền dẫn đường", if (perms && !Acc.available()) "Đọc thông báo: đã bật" else if (perms) "Đọc thông báo, Hỗ trợ tiếp cận: đã bật" else "Chưa bật đủ quyền: báo rẽ sẽ không chạy", !perms)
     )
 }
 

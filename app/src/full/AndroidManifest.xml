@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bản APK đầy đủ (1.4.272): nút "SK Light Mic" nằm sẵn trong app, không cần cài SK Light Plus.
+<!-- Bản APK đầy đủ (1.4.272): nút "SK Light Mic" nằm sẵn trong app.
      Mặc định TẮT để điện thoại không hiện thêm biểu tượng; bật ở Cài đặt > Ứng dụng (xem MicIcon). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>

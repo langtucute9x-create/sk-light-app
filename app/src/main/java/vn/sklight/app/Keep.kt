@@ -71,7 +71,7 @@ class KeepService : Service() {
         val pi = PendingIntent.getActivity(this, 77, Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(77, Notification.Builder(this, "perm")
             .setContentTitle(L.tr("SK Light mất quyền đọc chỉ đường"))
-            .setContentText(L.tr("Cảnh báo rẽ, quá tốc độ đang không chạy. Chạm để cấp lại quyền đọc thông báo."))
+            .setContentText(L.tr(if (co(TinhNang.QUA_TOC_DO_BIEN)) "Cảnh báo rẽ, quá tốc độ đang không chạy. Chạm để cấp lại quyền đọc thông báo." else "Cảnh báo rẽ đang không chạy. Chạm để cấp lại quyền đọc thông báo."))
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentIntent(pi).setAutoCancel(true).build())
     }
@@ -80,7 +80,6 @@ class KeepService : Service() {
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         SA.init(this)
-        PlusLink.start(this)          // bản CH Play: nối SK Light Plus để vẫn đọc được Gofa khi app chạy nền
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("keep", L.tr("SK Light chạy nền"), NotificationManager.IMPORTANCE_LOW))
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

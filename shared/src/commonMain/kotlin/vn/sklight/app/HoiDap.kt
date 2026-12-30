@@ -1,5 +1,24 @@
 package vn.sklight.app
 
+const val KHONG_CO = "Bản trên điện thoại không có tính năng này, tính năng này dùng trên màn hình xe."
+
+private val NHAC = listOf(
+    listOf("man hinh cho") to TinhNang.MAN_HINH_CHO, listOf("nut noi", "nut no", "nut loi") to TinhNang.NUT_NOI, listOf("chia doi", "chia man hinh") to TinhNang.CHIA_DOI,
+    listOf("sk driver") to TinhNang.SK_DRIVER, listOf("canh bao khoang cach", "bao khoang cach", "trang khoang cach") to TinhNang.KHOANG_CACH,
+    listOf("camera vuot den do", "camera den do", "bao vuot den do") to TinhNang.CAMERA_DEN_DO, listOf("bao camera", "phat nguoi") to TinhNang.CAMERA_PHAT_NGUOI,
+    listOf("bien cam", "cam vuot") to TinhNang.BIEN_CAM, listOf("bao gioi han toc do", "bao gioi han giam", "gioi han toc do giam") to TinhNang.GIOI_HAN_GIAM,
+    listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do", "qua toc do theo bien") to TinhNang.QUA_TOC_DO_BIEN,
+    listOf("tu mo app", "tu mo ung dung") to TinhNang.TU_MO_APP, listOf("luon chay nen") to TinhNang.CHAY_NEN_BAT_MAY)
+
+/** Câu nói nhắc tới tính năng nào trong số những tính năng không phải bản nào cũng có; null = không nhắc. Chào mừng của hộp thì bản nào cũng có, khác với lời chào. */
+fun tinhNangCuaCau(cau: String): TinhNang? {
+    val f = " " + HoiDap.boDau(cau) + " "
+    if (" loi chao " in f && " chao mung " !in f) return TinhNang.LOI_CHAO
+    return NHAC.firstOrNull { (tu, _) -> tu.any { " $it " in f } }?.second
+}
+/** Câu này chạy được ở [ban], tức là không nhắc tới tính năng bản đó thiếu. */
+fun cauDungDuoc(cau: String, ban: Ban = Cong.ban) = tinhNangCuaCau(cau)?.let { co(it, ban) } != false
+
 /**
  * 1.4.272: câu hay hỏi về cách dùng app thì trả lời ngay trên máy, không gửi lên trợ lý AI (nhanh hơn, không tốn tiền AI, không cần mạng).
  * Chỉ nhận câu có ý HỎI và nêu rõ chủ đề; không chắc thì trả null để đi tiếp như cũ. Câu trả lời theo Cẩm nang (Manual.kt): sửa Cẩm nang thì sửa cả đây.
@@ -41,11 +60,12 @@ object HoiDap {
     )
 
     /** Câu trả lời có sẵn, hoặc null nếu không phải câu hỏi quen. */
-    fun traLoi(raw: String, play: Boolean): String? {
+    fun traLoi(raw: String, ban: Ban): String? {
         val f = boDau(raw)
         if (f.isEmpty() || f.split(" ").size > 14) return null
         if (!has(f, HOI) && !has(f, HONG)) return null
-        return ds(play).firstOrNull { has(f, it.co) }?.a
+        if (!cauDungDuoc(raw, ban)) return KHONG_CO
+        return ds(ban == Ban.CH_PLAY).firstOrNull { has(f, it.co) }?.a
     }
 
     private val LENH = Regex("^(bật|tắt|màu|độ sáng|tăng độ sáng|giảm độ sáng|sáng hơn|sáng lên|tối hơn|tối đi|nhanh lên|nhanh hơn|chậm lại|chậm hơn|chế độ|đổi hiệu ứng|khu vực|khu|vùng)(\\s|$)", RegexOption.IGNORE_CASE)

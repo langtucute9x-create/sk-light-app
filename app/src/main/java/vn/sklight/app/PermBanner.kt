@@ -29,8 +29,7 @@ object PermWatch {
     val notif = mutableStateOf(true)
     val acc = mutableStateOf(true)
     val later = mutableStateOf(false)
-    // bản CH Play chưa cài SK Light Plus: không có tính năng đọc màn hình nên không nhắc quyền
-    private fun accDeclared(c: Context) = if (BuildConfig.PLAY) Acc.available(c) else try { c.packageManager.getServiceInfo(ComponentName(c, ScreenReader::class.java), 0); true } catch (_: Exception) { false }
+    private fun accDeclared(c: Context) = Acc.available() && try { c.packageManager.getServiceInfo(ComponentName(c, ScreenReader::class.java), 0); true } catch (_: Exception) { false }
     fun check(c: Context) {
         notif.value = (Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: "").contains(c.packageName)
         acc.value = !accDeclared(c) || Acc.on(c)
@@ -56,6 +55,7 @@ fun PermBanner(modifier: Modifier = Modifier) {
         Icon(Icons.Filled.Warning, null, tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
         T(
             L.tr(if (noNotif && noAcc) "Máy đã tắt quyền đọc thông báo và Hỗ trợ tiếp cận: cảnh báo rẽ, quá tốc độ đang không chạy."
+            else if (noNotif && !co(TinhNang.QUA_TOC_DO_BIEN)) "Máy đã tắt quyền đọc thông báo: cảnh báo rẽ đang không chạy."
             else if (noNotif) "Máy đã tắt quyền đọc thông báo: cảnh báo rẽ, quá tốc độ đang không chạy."
             else "Máy đã tắt quyền Hỗ trợ tiếp cận: không tự đọc được Gofa và app bản đồ."), 12, FontWeight.SemiBold, modifier = Modifier.weight(1f)
         )

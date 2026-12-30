@@ -20,6 +20,7 @@ object Hoi {
     class Feat(
         val name: String, val keys: List<String>, val group: Int /* 0 theo xe, 1 dẫn đường, 2 khoảng cách, 3 cho vui */, val safe: Boolean,
         val about: String, val avail: () -> Boolean, val on: () -> Boolean?, val set: (Boolean) -> String?, val opt: Opt? = null,
+        val can: TinhNang? = null /* tính năng bản này phải có thì mục mới hiện */,
         val kinds: IntArray = IntArray(0) /* loại cảnh báo app (AlertBridge) để chỉnh màu / khu nháy: 3..7 dẫn đường, 8 quá gần, 9 gần */,
     )
 
@@ -37,8 +38,8 @@ object Hoi {
         Opt(ask, names, { S.blk?.getOrNull(idx)?.let { (it and mask) shr shift } }, { v -> S.setBlk(idx, mask, v shl shift) })
     private fun two(word: String) = listOf("$word 1", "$word 2")
 
-    private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, opt: Opt? = null, kind: Int = -1) =
-        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); SA.syncService(); null }, opt, if (kind >= 0) intArrayOf(kind) else IntArray(0))
+    private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, can: TinhNang, opt: Opt? = null, kind: Int = -1) =
+        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); SA.syncService(); null }, opt, can, if (kind >= 0) intArrayOf(kind) else IntArray(0))
 
     val FEATS: List<Feat> by lazy {
         listOf(
@@ -68,20 +69,20 @@ object Hoi {
                 }),
             Feat("tự dịu đèn ban đêm", listOf("diu den ban dem", "diu ban dem", "ban dem"), 3, false, "tối thì đèn tự dịu xuống cho đỡ chói", { true }, { S.nightOn.value },
                 { v -> S.nightOn.value = v; S.saveSettings(); Night.tick(); null }),
-            nav("cảnh báo rẽ dẫn đường", listOf("bao re", "bao queo", "canh bao re"), "sắp tới chỗ rẽ trên bản đồ thì đèn chạy về phía rẽ", S.warnOn,
+            nav("cảnh báo rẽ dẫn đường", listOf("bao re", "bao queo", "canh bao re"), "sắp tới chỗ rẽ trên bản đồ thì đèn chạy về phía rẽ", S.warnOn, TinhNang.CANH_BAO_RE,
                 Opt("Anh muốn để báo rẽ kiểu mấy, có kiểu 1, kiểu 2 và kiểu 3", listOf("kiểu 1", "kiểu 2", "kiểu 3"),
                     { when (S.turnFx.intValue) { 1 -> 0; 2 -> 1; else -> 2 } }, { v -> S.turnFx.intValue = listOf(1, 2, 0)[v]; S.saveSettings(); true })),
-            nav("cảnh báo quá tốc độ dẫn đường", listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do"), "vượt tốc độ giới hạn của đường thì đèn báo, tốc độ lấy theo GPS", S.speedWarn, kind = 3),
-            nav("báo camera vượt đèn đỏ", listOf("camera vuot den do", "camera den do", "vuot den do"), "sắp tới camera vượt đèn đỏ thì đèn báo", S.redCamWarn, kind = 5),
-            nav("báo camera phạt nguội", listOf("camera phat nguoi", "phat nguoi", "camera", "ca me ra"), "sắp tới camera phạt nguội, camera đo tốc độ thì đèn báo", S.camWarn, kind = 4),
-            nav("báo biển cấm", listOf("bien cam", "cam vuot"), "sắp tới biển cấm vượt thì đèn báo", S.banWarn, kind = 6),
-            nav("báo giới hạn tốc độ giảm", listOf("gioi han giam", "gioi han toc do giam"), "đường phía trước giảm tốc độ giới hạn thì đèn báo", S.limitChgWarn, kind = 7),
+            nav("cảnh báo quá tốc độ dẫn đường", listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do"), "vượt tốc độ giới hạn của đường thì đèn báo, tốc độ lấy theo GPS", S.speedWarn, TinhNang.QUA_TOC_DO_BIEN, kind = 3),
+            nav("báo camera vượt đèn đỏ", listOf("camera vuot den do", "camera den do", "vuot den do"), "sắp tới camera vượt đèn đỏ thì đèn báo", S.redCamWarn, TinhNang.CAMERA_DEN_DO, kind = 5),
+            nav("báo camera phạt nguội", listOf("camera phat nguoi", "phat nguoi", "camera", "ca me ra"), "sắp tới camera phạt nguội, camera đo tốc độ thì đèn báo", S.camWarn, TinhNang.CAMERA_PHAT_NGUOI, kind = 4),
+            nav("báo biển cấm", listOf("bien cam", "cam vuot"), "sắp tới biển cấm vượt thì đèn báo", S.banWarn, TinhNang.BIEN_CAM, kind = 6),
+            nav("báo giới hạn tốc độ giảm", listOf("gioi han giam", "gioi han toc do giam"), "đường phía trước giảm tốc độ giới hạn thì đèn báo", S.limitChgWarn, TinhNang.GIOI_HAN_GIAM, kind = 7),
             Feat("cảnh báo khoảng cách", listOf("canh bao khoang cach", "bao khoang cach", "khoang cach", "sk driver"), 2, true,
                 "SK Driver đo khoảng cách xe phía trước bằng camera, gần quá thì đèn nháy", { true }, { S.drvOn.value },
                 { v -> S.drvOn.value = v; S.saveSettings(); DriverLink.changed(); null },
                 Opt("Anh muốn đèn cảnh báo khoảng cách nháy kiểu chớp hay kiểu thở", listOf("chớp", "thở"),
-                    { S.drvStyle[0] }, { v -> S.drvStyle[0] = v; S.drvStyle[1] = v; S.saveSettings(); true }), intArrayOf(8, 9)),
-        )
+                    { S.drvStyle[0] }, { v -> S.drvStyle[0] = v; S.drvStyle[1] = v; S.saveSettings(); true }), TinhNang.KHOANG_CACH, intArrayOf(8, 9)),
+        ).filter { it.can == null || co(it.can) }
     }
 
     private var pending: ((String, String) -> String?)? = null      // (câu gốc thường, câu bỏ dấu) -> trả lời, null = không phải câu trả lời
@@ -176,7 +177,7 @@ object Hoi {
 
     /** Hỏi lại khi "quá tốc độ" không rõ theo xe hay theo dẫn đường. */
     private fun whichSpeed(v: Boolean): String {
-        val car = FEATS.first { it.name == "cảnh báo quá tốc độ theo xe" }; val nv = FEATS.first { it.name == "cảnh báo quá tốc độ dẫn đường" }
+        val car = FEATS.first { it.name == "cảnh báo quá tốc độ theo xe" }; val nv = FEATS.firstOrNull { it.name == "cảnh báo quá tốc độ dẫn đường" } ?: return pickOne(car, v, "")          // bản điện thoại chỉ có cảnh báo theo xe
         if (!car.avail()) { setFeat(nv, v); return done("Em đã ${st(v)} cảnh báo quá tốc độ dẫn đường rồi") }
         return ask("Anh muốn ${st(v)} cảnh báo quá tốc độ theo xe, theo dẫn đường, hay cả hai?") { _, f ->
             val both = has(f, "ca hai", "hai", "ca")
@@ -379,7 +380,7 @@ object Hoi {
             if (has(f, "khoang cach")) return listOfGroup(FEATS.filter { it.group == 2 }, "cảnh báo khoảng cách")
             if (has(f, "theo xe", "thich ung")) return listOfGroup(FEATS.filter { it.group == 0 }, "các cảnh báo thích ứng theo xe")
             if (has(f, "an toan", "canh bao")) return listOfGroup(FEATS.filter { it.safe }, "các tính năng an toàn")
-            return ask("Đèn SK có bốn nhóm: cảnh báo thích ứng theo xe, cảnh báo dẫn đường, cảnh báo khoảng cách, và các tính năng cho vui như nháy theo nhạc, chào mừng, khí hậu. Anh muốn nghe nhóm nào?") { _, g ->
+            return ask("Đèn SK có ${if (co(TinhNang.KHOANG_CACH)) "bốn nhóm: cảnh báo thích ứng theo xe, cảnh báo dẫn đường, cảnh báo khoảng cách" else "ba nhóm: cảnh báo thích ứng theo xe, cảnh báo dẫn đường"}, và các tính năng cho vui như nháy theo nhạc, chào mừng, khí hậu. Anh muốn nghe nhóm nào?") { _, g ->
                 when {
                     has(g, "vui", "hay", "giai tri", "nhac") -> listOfGroup(FEATS.filter { !it.safe }, "các tính năng đèn cho vui")
                     has(g, "dan duong", "ban do") -> listOfGroup(FEATS.filter { it.group == 1 }, "các cảnh báo dẫn đường")
@@ -397,7 +398,7 @@ object Hoi {
         val target: Feat? = if (fs.size == 1) fs[0] else if (fs.isEmpty() && speedAmb) {
             // ngưỡng chỉ có ở quá tốc độ theo xe; màu / khu nháy chỉ có ở quá tốc độ dẫn đường
             if (Regex("\\d").containsMatchIn(f) && has(f, "nguong", "vuot", "tren", "km")) FEATS.first { it.name == "cảnh báo quá tốc độ theo xe" }
-            else if (colorIn(raw) != -1 || zoneIn(f) >= 0) FEATS.first { it.name == "cảnh báo quá tốc độ dẫn đường" } else null
+            else if (colorIn(raw) != -1 || zoneIn(f) >= 0) FEATS.firstOrNull { it.name == "cảnh báo quá tốc độ dẫn đường" } else null
         } else null
         if (target != null) {
             if (askW && has(f, "dang", "the nao", "ra sao", "mau gi", "cai dat")) return done(summary(target) + "ạ")
@@ -413,7 +414,7 @@ object Hoi {
         if (speedAmb && (onW || offW)) {
             val v = !offW
             if (has(f, "theo xe", "cua xe", "hop", "thich ung")) return pickOne(FEATS.first { it.name == "cảnh báo quá tốc độ theo xe" }, v, f)
-            if (has(f, "dan duong", "ban do", "gps")) return pickOne(FEATS.first { it.name == "cảnh báo quá tốc độ dẫn đường" }, v, f)
+            if (has(f, "dan duong", "ban do", "gps")) return pickOne(FEATS.firstOrNull { it.name == "cảnh báo quá tốc độ dẫn đường" } ?: return done(KHONG_CO), v, f)
             return whichSpeed(v)
         }
         if (fs.isEmpty()) return null

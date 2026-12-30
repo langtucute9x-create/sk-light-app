@@ -78,7 +78,7 @@ private fun QuickCard(i: Int, q: Quick, open: Boolean, toggle: () -> Unit) {
 @Composable
 fun ManualPage() {
     var open by S.manualOpen
-    val muc = remember { mucCamNang(laIphone, Cong.ban == Ban.CH_PLAY) }
+    val muc = remember { mucCamNang(Cong.ban) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BackRow(0, "Cài đặt")
         Card {

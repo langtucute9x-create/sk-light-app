@@ -8,9 +8,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Chữ đọc được trên màn hình, đã gom thành dữ liệu thường (không còn dính vào dịch vụ Hỗ trợ tiếp cận),
- * để cùng một cách hiểu màn hình ([ScreenLogic]) chạy được với hai nguồn:
- * - bản đầy đủ: dịch vụ Hỗ trợ tiếp cận của chính SK Light ([ScreenReader]);
- * - bản CH Play: app "SK Light Plus" gửi sang qua [PlusLink] (Plus gom đúng theo định dạng [SnapIO], xem module plus).
+ * để cách hiểu màn hình ([ScreenLogic]) không phụ thuộc dịch vụ ([ScreenReader], chỉ bản APK có).
  */
 class SNode(val win: Int, val id: String, val text: String, val desc: String, val image: Boolean, val rect: Rect)
 class SWin(val pkg: String, val rect: Rect, val isMap: Boolean)
@@ -29,8 +27,7 @@ interface ScreenSource {
 }
 
 /**
- * Gom cây giao diện thành [Bundle] và đọc lại. Định dạng này phải giữ GIỐNG HỆT bản trong module plus (vn.sklight.plus.SnapIO):
- * SK Light trên CH Play nhận Bundle do Plus gom.
+ * Gom cây giao diện thành [Bundle] và đọc lại.
  */
 object SnapIO {
     const val VER = 1

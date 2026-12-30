@@ -20,10 +20,7 @@
             </intent-filter>
         </service>
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="3" tools:node="replace" />
-        <!-- Bản CH Play do Google ký, khác khóa với app SK Light Mic (khóa sklink) nên quyền chữ ký không dùng được:
-             bỏ quyền. Cửa này chỉ đưa màn hình chính lên và bật mic (người dùng thấy ngay), không làm gì khác. -->
-        <activity android:name=".MicEntryActivity" android:exported="true" tools:node="replace"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:excludeFromRecents="true" android:taskAffinity="" />
+        <!-- cửa bật mic của biểu tượng SK Light Mic, chỉ màn hình xe dùng -->
+        <activity android:name=".MicEntryActivity" tools:node="remove" />
     </application>
 </manifest>

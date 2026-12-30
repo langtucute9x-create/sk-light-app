@@ -10,7 +10,6 @@ import android.view.accessibility.AccessibilityEvent
 /**
  * Dịch vụ Hỗ trợ tiếp cận của SK Light (chỉ có ở bản đầy đủ, bản CH Play gỡ khỏi manifest).
  * Chỉ làm "mắt": đọc chữ và chụp màn hình cho [ScreenLogic]; cách hiểu màn hình app bản đồ nằm ở [ScreenLogic].
- * Bản CH Play nhận đúng các việc này từ app SK Light Plus ([PlusLink]).
  */
 class ScreenReader : AccessibilityService(), ScreenSource {
     companion object { @Volatile var inst: ScreenReader? = null }
@@ -29,7 +28,7 @@ class ScreenReader : AccessibilityService(), ScreenSource {
         ScreenLogic.onEvent(pkg)
     }
 
-    private fun skip(p: String) = p == packageName || p == PlusLink.PKG || p == "com.android.systemui" || p == "com.android.settings" ||
+    private fun skip(p: String) = p == packageName || p == "com.android.systemui" || p == "com.android.settings" ||
         p.contains("inputmethod") || p.contains("launcher")
 
     override fun snap(all: Boolean, cb: (Snap?) -> Unit) {

@@ -10,6 +10,14 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
+/** Quyền Hỗ trợ tiếp cận, dùng để đọc app bản đồ và chia đôi màn hình. */
+object Acc {
+    /** Bản này có đọc màn hình không; không có thì ẩn hết các mục liên quan. */
+    fun available() = co(TinhNang.DOC_MAN_HINH)
+    fun on(c: Context) = available() &&
+        (android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName + "/")
+}
+
 /**
  * Đọc màn hình của app dẫn đường không có thông báo (Gofa...).
  * - Chữ: khoảng cách tới chỗ rẽ, tên đường, tốc độ xe đọc thẳng từ giao diện app.
@@ -18,11 +26,11 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
  * Chỉ chạy khi người dùng bật quyền Hỗ trợ tiếp cận VÀ bật "Tự đọc" (chỉ app bản đồ) hoặc bấm "Bắt đầu đọc" (thử 5 phút).
  * Mọi thứ nằm trong bộ nhớ máy, không lưu ảnh, không gửi đi đâu.
  *
- * 1.4.247: tách khỏi dịch vụ Hỗ trợ tiếp cận. Chữ và ảnh màn hình lấy qua [ScreenSource]: dịch vụ của chính SK Light ([ScreenReader], bản đầy đủ)
- * hoặc app SK Light Plus ([PlusLink], bản CH Play). Cách hiểu màn hình vẫn nguyên như trước và chỉ nằm ở đây.
+ * 1.4.247: tách khỏi dịch vụ Hỗ trợ tiếp cận. Chữ và ảnh màn hình lấy qua [ScreenSource]: dịch vụ [ScreenReader], chỉ bản APK có.
+ * Cách hiểu màn hình vẫn nguyên như trước và chỉ nằm ở đây.
  */
 object ScreenLogic {
-    /** Nguồn đang dùng; null = chưa bật Hỗ trợ tiếp cận (bản CH Play: chưa cài / chưa bật SK Light Plus). */
+    /** Nguồn đang dùng; null = chưa bật Hỗ trợ tiếp cận, hoặc bản này không đọc màn hình. */
     @Volatile var src: ScreenSource? = null
         private set
     private var app: Context? = null

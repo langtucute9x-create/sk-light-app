@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
         }
         super.onStop()
     }
-    override fun onResume() { super.onResume(); if (crashShown) return; PlusLink.start(this); Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
+    override fun onResume() { super.onResume(); if (crashShown) return; Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
         if (SA.pendingMic) { SA.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
     }
@@ -226,12 +226,12 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
     // ---- quyền còn thiếu: chỉ hiện khi chưa cấp đủ; cấp xong thì thẻ tự ẩn ----
     var accOn by remember { mutableStateOf(true) }
     val openAcc = { try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {} }
-    // bản CH Play chưa cài SK Light Plus: không có phần đọc màn hình, không nhắc bật Hỗ trợ tiếp cận
-    LaunchedEffect(Unit) { while (true) { accOn = !Acc.available(ctx) || Acc.on(ctx); delay(1000) } }
+    // bản không đọc màn hình thì không nhắc bật Hỗ trợ tiếp cận
+    LaunchedEffect(Unit) { while (true) { accOn = Setup.accOn(ctx); delay(1000) } }
     if (!granted || !accOn) Card {
         GroupTitle(Icons.Filled.Navigation, "Cần cấp quyền", 16)
         Spacer(Modifier.height(6.dp))
-        T("Quyền đọc thông báo dùng cho Google Maps, Vietmap. Quyền Hỗ trợ tiếp cận dùng cho app không có thông báo như Gofa.", 12, color = Grey)
+        T(if (!co(TinhNang.DOC_MAN_HINH)) "Quyền đọc thông báo dùng cho Google Maps, Vietmap." else "Quyền đọc thông báo dùng cho Google Maps, Vietmap. Quyền Hỗ trợ tiếp cận dùng cho app không có thông báo như Gofa.", 12, color = Grey)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!granted) OutlineBtn("Cấp quyền thông báo", Modifier.weight(1f), openAccess)

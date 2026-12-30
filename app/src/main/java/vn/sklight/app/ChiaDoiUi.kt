@@ -99,7 +99,7 @@ fun SplitPicker() {
                     }
                 }
             }
-            if (!allowed && !BuildConfig.PLAY) {          // bản CH Play không có quyền xem mức sử dụng
+            if (!allowed) {
                 Spacer(Modifier.height(10.dp))
                 Hint("Để chỉ hiện app đang mở, cho SK Light quyền xem mức sử dụng ứng dụng. Bật Hỗ trợ tiếp cận thì máy tự hiện danh sách app đang mở.", 12)
                 Spacer(Modifier.height(6.dp))

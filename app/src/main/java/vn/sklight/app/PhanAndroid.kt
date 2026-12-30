@@ -78,7 +78,7 @@ fun phanAndroid(ban: Ban = Cong.ban) = PhanRieng(
         else TwoCol(w, { SettingsDevice(pick); MyBoxesCard(); if (S.connected.value || S.dev.value) WarrantyCard(); if (!gated) DriveCard() }, { if (S.txt.value && S.connected.value && Act.ok.value) { TxCarCard(); TxBoxCard() }; SettingsFeatures() })
     }),
     nutMic = { MicBtn(it) }, nutChiaDoi = if (co(TinhNang.CHIA_DOI, ban)) { { SplitBtn(it) } } else null, manCho = if (co(TinhNang.MAN_HINH_CHO, ban)) { { IdleScreen(it) } } else null,
-    bangTren = { m -> UpdateBanner(m); FwBanner(m); PermBanner(m) },
+    bangTren = { m -> NhacBanXe(m); UpdateBanner(m); FwBanner(m); PermBanner(m) },
     hangNhom = { GroupStrip(it) }, nhomDangChay = { Group.active.intValue >= 0 }, bangGiong = { VoicePanel(it) },
     lopTren = { SplitPicker(); VoiceOverlay(Modifier.align(Alignment.BottomCenter)); AiChip(Modifier.align(Alignment.BottomEnd)) },
     canNhapMa = ::canNhapMa, trangNhapMa = { ActivationPage(true) }, giuTrang = { Upg.keepPage(it, Iap.active()) },
