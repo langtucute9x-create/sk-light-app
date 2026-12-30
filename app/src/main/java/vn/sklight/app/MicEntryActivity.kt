@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 
 /** 1.4.214: cửa vào của app "SK Light Mic". Đặt cờ nghe rồi đưa màn hình chính lên; MainActivity.onResume bật mic. */
-class MicEntryActivity : Activity() {
+open class MicEntryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         S.pendingMic = true

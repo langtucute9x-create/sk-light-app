@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bản APK đầy đủ (1.4.272): nút "SK Light Mic" nằm sẵn trong app, không cần cài SK Light Plus.
+     Mặc định TẮT để điện thoại không hiện thêm biểu tượng; bật ở Cài đặt > Ứng dụng (xem MicIcon). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Biểu tượng riêng: chọn làm Ứng dụng điều hướng / trợ lý trên màn hình xe, bấm là nghe ngay -->
+        <activity android:name=".MicIconActivity" android:exported="true" android:enabled="false"
+            android:label="SK Light Mic" android:icon="@mipmap/ic_mic" android:roundIcon="@mipmap/ic_mic"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- KHÔNG khai VoiceInteractionService: thiếu RecognitionService thì Android 11 trở xuống có thể khởi động lặp khi chọn làm trợ lý
+             (cảnh báo của chính Android, thấy khi thử 30/12/2026). Màn hình xe gọi qua biểu tượng hoặc lệnh ASSIST / VOICE_COMMAND ở trên là đủ. -->
+    </application>
+</manifest>

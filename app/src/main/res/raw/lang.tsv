@@ -1412,3 +1412,8 @@ Hộp này chờ điền thông tin bảo hành.	This box is waiting for warrant
 Hộp này chờ điền thông tin bảo hành. Mở SK Light trên điện thoại để điền.	This box is waiting for warranty details. Open SK Light on the phone to fill them in.					
 Đang xóa…	Removing…					
 Đã xóa kích hoạt. Hộp trở lại như mới.	Activation reset. The box is like new.					
+Máy có app ngân hàng thì không nên bật Hỗ trợ tiếp cận: ngân hàng có thể đòi gỡ app. Lỡ bật mà bị báo thì tắt quyền đó là hết.	Do not turn on Accessibility if the device has banking apps: the bank app may ask you to uninstall this app. If that happens, just turn Accessibility off.	銀行アプリが入っている端末ではユーザー補助をオンにしないでください。銀行アプリがこのアプリの削除を求めることがあります。その場合は、この権限をオフにすれば解消します。	은행 앱이 있는 기기에서는 접근성을 켜지 마세요. 은행 앱이 이 앱을 삭제하라고 할 수 있습니다. 그럴 때는 이 권한을 끄면 해결됩니다.			
+Nút SK Light Mic	SK Light Mic button	SK Light Micボタン	SK Light Mic 버튼	ปุ่ม SK Light Mic	ប៊ូតុង SK Light Mic	ປຸ່ມ SK Light Mic
+Thêm biểu tượng riêng, bấm là ra lệnh ngay. Dành cho màn hình xe, Android box.	Adds a separate icon; tap it to give a voice command right away. For car screens and Android boxes.	専用アイコンを追加し、タップするとすぐに音声で操作できます。車載画面・Androidボックス向け。	별도 아이콘을 추가합니다. 누르면 바로 음성 명령을 할 수 있습니다. 차량 화면, Android 박스용.			
+Đã thêm biểu tượng SK Light Mic vào danh sách ứng dụng.	SK Light Mic icon added to the app list.	アプリ一覧にSK Light Micアイコンを追加しました。	앱 목록에 SK Light Mic 아이콘을 추가했습니다.			
+Đã bỏ biểu tượng SK Light Mic.	SK Light Mic icon removed.	SK Light Micアイコンを削除しました。	SK Light Mic 아이콘을 제거했습니다.			

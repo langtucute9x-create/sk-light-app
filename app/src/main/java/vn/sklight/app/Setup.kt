@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -93,6 +94,11 @@ fun SetupSheet(show: Boolean, onClose: () -> Unit) {
             }
             if (accAvail) StepRow(2, Icons.Filled.Accessibility, "Hỗ trợ tiếp cận", if (BuildConfig.PLAY) "Bật \"SK Light Plus\" để đọc app dẫn đường không có thông báo (Gofa) và tự chia đôi màn hình." else "Đọc app dẫn đường không có thông báo (Gofa) và tự chia đôi màn hình.", a, "Mở trang Hỗ trợ tiếp cận") {
                 Setup.open(ctx, Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            }
+            // 30/12/2026: app ngân hàng báo app ngoài CH Play đang có quyền Hỗ trợ tiếp cận (chủ dự án đã thử: tắt quyền là hết). Màn hình xe không có app ngân hàng nên không nhắc.
+            if (accAvail && !S.isCar.value) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(androidx.compose.ui.graphics.Color(0x1AFFA000)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Warning, null, tint = androidx.compose.ui.graphics.Color(0xFFFFA000), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                T("Máy có app ngân hàng thì không nên bật Hỗ trợ tiếp cận: ngân hàng có thể đòi gỡ app. Lỡ bật mà bị báo thì tắt quyền đó là hết.", 12, modifier = Modifier.weight(1f))
             }
             // bản CH Play: SK Light từ CH Play không bị chặn; chỉ SK Light Plus (cài APK) bị "cài đặt bị hạn chế"
             if (if (BuildConfig.PLAY) !a else (!n || !a)) {

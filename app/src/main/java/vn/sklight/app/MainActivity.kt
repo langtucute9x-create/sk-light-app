@@ -1045,6 +1045,7 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.MenuBook, "Cẩm nang sử dụng", "") { S.subPage.intValue = 12 }
         Feature(Icons.Filled.RecordVoiceOver, "Lời chào", "") { S.subPage.intValue = 18 }
         RunModeRow()
+        MicIconRow()
     }
     // 14/12/2026: Kiểm tra lỗi cho người dùng thật, luôn hiện (cả khi chưa nối / chưa kích hoạt: bước 1 của trang chỉ cách sửa)
     val inst = (S.connected.value && Act.ok.value) || S.dev.value
