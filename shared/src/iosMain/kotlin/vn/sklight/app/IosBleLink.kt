@@ -37,7 +37,7 @@ class IosBleLink : BleLink {
     private var cur: CBPeripheral? = null                   // hộp đang nối hoặc đang chờ nối
     private var wch: CBCharacteristic? = null
     private var wType = CBCharacteristicWriteWithoutResponse
-    private val waiting = ArrayList<CBUUID>()               // dịch vụ chưa trả danh sách kênh
+    private val doKenh = DoKenh<CBUUID>()
 
     private var baoSong: ((Int) -> Unit)? = null
     override fun doSong(xong: (Int) -> Unit): Boolean {
@@ -77,7 +77,7 @@ class IosBleLink : BleLink {
     }
 
     private fun clear() { cur = null; lost() }
-    private fun lost() { wch = null; nch = null; baoLoi = 0; waiting.clear(); connected.value = false }
+    private fun lost() { wch = null; nch = null; baoLoi = 0; doKenh.xoa(); connected.value = false }
     private fun mine(p: CBPeripheral) = p.identifier.UUIDString == cur?.identifier?.UUIDString
 
     private fun short(u: CBUUID) = u.UUIDString.uppercase()
@@ -100,6 +100,10 @@ class IosBleLink : BleLink {
         wch = w; nch = n; textBox.value = text; name.value = p.name
         if (n != null) p.setNotifyValue(true, n) else ready()
     }
+
+    private fun noi(p: CBPeripheral) = p.state == CBPeripheralStateConnected
+    /** Rớt sóng lúc đang hỏi kênh: ngắt để BoxSession nối lại từ đầu, không báo sai loại hộp. */
+    private fun hoiHong(p: CBPeripheral) { lost(); central.cancelPeripheralConnection(p) }
 
     private fun ready() { error.value = null; connected.value = true }
 
@@ -136,21 +140,22 @@ class IosBleLink : BleLink {
         override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didDisconnectPeripheral)) lost() }
 
         override fun peripheral(peripheral: CBPeripheral, didReadRSSI: NSNumber, error: NSError?) {
-            if (error == null && peripheral === cur) baoSong?.invoke(didReadRSSI.intValue)
+            if (error == null && mine(peripheral)) baoSong?.invoke(didReadRSSI.intValue)
             baoSong = null
         }
 
         override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
             if (!mine(peripheral)) return
             val l = peripheral.services.orEmpty().filterIsInstance<CBService>()
-            waiting.clear(); waiting.addAll(l.map { it.UUID })
-            if (l.isEmpty()) choose(peripheral) else l.forEach { peripheral.discoverCharacteristics(null, it) }
+            when (doKenh.dichVu(l.map { it.UUID }, didDiscoverServices != null, noi(peripheral))) {
+                KetQuaDo.DU -> choose(peripheral); KetQuaDo.HONG -> hoiHong(peripheral)
+                KetQuaDo.CHO -> l.forEach { peripheral.discoverCharacteristics(null, it) }
+            }
         }
 
         override fun peripheral(peripheral: CBPeripheral, didDiscoverCharacteristicsForService: CBService, error: NSError?) {
-            if (!mine(peripheral) || waiting.isEmpty()) return
-            waiting.remove(didDiscoverCharacteristicsForService.UUID)
-            if (waiting.isEmpty()) choose(peripheral)
+            if (!mine(peripheral)) return
+            when (doKenh.kenh(didDiscoverCharacteristicsForService.UUID, error != null, noi(peripheral))) { KetQuaDo.DU -> choose(peripheral); KetQuaDo.HONG -> hoiHong(peripheral); KetQuaDo.CHO -> {} }
         }
 
         @ObjCSignatureOverride

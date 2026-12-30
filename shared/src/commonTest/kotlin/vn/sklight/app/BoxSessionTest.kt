@@ -98,6 +98,14 @@ class BoxSessionTest {
         advanceTimeBy(300_000); runCurrent(); assertEquals(n, l.connects.size, "nối được rồi thì thôi thử")
     }
 
+    @Test fun noiLaiThiQuenCaiDatCuCuaHop() = runTest {
+        val l = FakeLink(); val s = mo(l); noi(l, s)
+        S.blk = intArrayOf(1, 2, 3, 4, 5, 6, 7, 8); S.got06 = true; S.got08 = true
+        l.connected.value = false; advanceTimeBy(5_000); runCurrent()
+        l.connected.value = true; runCurrent()
+        assertEquals(null, S.blk, "máy khác có thể đã đổi cài đặt trong hộp: phải đọc lại rồi mới cho ghi"); assertFalse(S.got06); assertFalse(S.got08)
+    }
+
     @Test fun tuNgatThiKhongNoiLai() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s); l.connects.clear()
         s.disconnect(); advanceTimeBy(300_000); runCurrent()

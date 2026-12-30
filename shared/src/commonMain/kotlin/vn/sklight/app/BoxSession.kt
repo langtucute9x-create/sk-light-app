@@ -85,6 +85,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
     private fun noiXong() {
         val mac = want ?: return
         noiLai.huy(); lan = 0
+        quenHopTruoc(); X.clear()               // máy khác có thể đã đổi cài đặt của hộp trong lúc mất nối: đọc lại rồi mới ghi
         txt = link.textBox.value
         val ten = link.name.value ?: may.kho("hop").chuoi("ten_$mac")
         if (ten.isNotEmpty()) tenHop(mac, ten)

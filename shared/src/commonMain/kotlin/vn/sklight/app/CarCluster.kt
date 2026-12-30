@@ -96,7 +96,8 @@ private fun demoView(t: Float): CarView {
 
 @Composable
 fun CarStatusPage(trongCaiDat: Boolean) {
-    var demo by remember { mutableStateOf(!CarLive.fresh()) }
+    // tab riêng trên iPhone: nối hộp thật thì không tự chạy số liệu mẫu, kẻo tưởng xe đang báo lỗi
+    var demo by remember { mutableStateOf(if (trongCaiDat) !CarLive.fresh() else Demo.on.value) }
     var t by remember { mutableFloatStateOf(0f) }
     var blink by remember { mutableStateOf(false) }
     var roll by remember { mutableFloatStateOf(0f) }
