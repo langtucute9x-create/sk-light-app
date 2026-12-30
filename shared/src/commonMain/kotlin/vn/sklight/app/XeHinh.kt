@@ -7,8 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 
-/** Người dùng bật/tắt xe 3D; [car3dAuto] = app tự tắt vì máy vẽ không kịp. */
-val car3dOn = mutableStateOf(true)
+/** Đang vẽ xe 3D (chỉ bản có xe 3D bật lên, xem ganPhanXe); [car3dAuto] = app tự tắt vì máy vẽ không kịp. */
+val car3dOn = mutableStateOf(false)
 val car3dAuto = mutableStateOf(false)
 
 /** Chỗ đặt hình xe trong bảng đồng hồ. Android cắm xe 3D vào đây; iPhone vẽ hình xe 2D cho tới khi có xe 3D riêng. */

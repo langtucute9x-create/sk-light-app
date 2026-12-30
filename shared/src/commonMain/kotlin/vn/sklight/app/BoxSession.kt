@@ -40,7 +40,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
         val moiBat = b == BtState.ON && bt.value != BtState.ON; bt.value = b
         if (c && !daNoi) { daNoi = true; noiXong(); return }
         if (!c && daNoi) {
-            daNoi = false; hang.xoa(); S.lostAt = gio(); S.connected.value = false
+            daNoi = false; hang.xoa(); S.lostAt = gio(); S.connected.value = false; BaoNoi.ngat()
             S.conn.value = if (want != null) "Mất kết nối" else "Chưa kết nối"
         }
         if (c || Demo.on.value) return
@@ -72,7 +72,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
     override fun disconnect() {
         if (Demo.on.value) { Demo.stop(false); return }
         want = null; noiLai.huy(); link.disconnect(); hang.xoa()
-        daNoi = false; S.connected.value = false; S.conn.value = "Chưa kết nối"
+        daNoi = false; BaoNoi.ngat(true); S.connected.value = false; S.conn.value = "Chưa kết nối"
     }
 
     /** Thử lại sau 1,2 giây hai lần đầu, rồi thưa dần tới 60 giây; luôn đúng hộp đã chọn. */
@@ -91,9 +91,9 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
         if (ten.isNotEmpty()) tenHop(mac, ten)
         connAt = gio(); S.rssi.intValue = 0
         S.devName.value = ten; S.conn.value = "Đã kết nối"
-        S.lostAt = 0L; S.quietUntil = 0L
+        S.lostAt = 0L; val im = S.quiet(); S.quietUntil = 0L
         S.isCzh.value = ten.contains("CZH2"); S.txt.value = txt
-        S.connected.value = true
+        S.connected.value = true; BaoNoi.ketNoi(mac, im)
         Notice.show(L.tr("Đã kết nối với $ten"))
         if (txt) henGio.sau(800) { if (S.connected.value) Tx.onConnected() } else hoiHop(mac)
     }

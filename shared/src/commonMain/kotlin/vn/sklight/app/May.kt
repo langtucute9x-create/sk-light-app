@@ -18,6 +18,8 @@ interface May {
     fun saoChep(nhan: String, chu: String)
     /** Mở bảng chia sẻ của máy với đoạn chữ này. */
     fun chiaSe(chu: String)
+    /** Đọc to một câu tiếng Việt ngắn. */
+    fun noi(cau: String)
 }
 lateinit var may: May
 val laIphone: Boolean get() = may.laIphone

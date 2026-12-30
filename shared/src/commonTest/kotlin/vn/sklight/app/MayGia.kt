@@ -29,6 +29,8 @@ object MayGia : May {
     override fun giuManSang(giu: Boolean) {}
     override fun saoChep(nhan: String, chu: String) {}
     override fun chiaSe(chu: String) {}
+    val daNoi = ArrayList<String>()
+    override fun noi(cau: String) { daNoi.add(cau) }
 }
 
 /** Hộp giả: ghi lại lệnh, trả lời theo [traLoi]. */

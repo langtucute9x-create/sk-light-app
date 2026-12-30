@@ -6,6 +6,9 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.AVFAudio.AVSpeechSynthesisVoice
+import platform.AVFAudio.AVSpeechSynthesizer
+import platform.AVFAudio.AVSpeechUtterance
 import platform.CoreCrypto.CC_SHA256
 import platform.Foundation.*
 import platform.UIKit.popoverPresentationController
@@ -24,6 +27,14 @@ class MayIos : May {
     override fun moTrang(url: String) { NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) } }
     override fun giuManSang(giu: Boolean) { UIApplication.sharedApplication.idleTimerDisabled = giu }
     override fun saoChep(nhan: String, chu: String) { platform.UIKit.UIPasteboard.generalPasteboard.string = chu }
+    // để máy tự lo phần tiếng: nhạc đang phát chỉ nhỏ đi lúc đọc rồi to lại, không bị dừng
+    private val giong by lazy { AVSpeechSynthesizer().apply { usesApplicationAudioSession = false } }
+    /** Chỉ đọc khi app đang mở: Apple không cho app Bluetooth phát tiếng ở nền. Máy chưa có giọng tiếng Việt thì im. */
+    override fun noi(cau: String) {
+        if (UIApplication.sharedApplication.applicationState != platform.UIKit.UIApplicationState.UIApplicationStateActive) return
+        val v = AVSpeechSynthesisVoice.voiceWithLanguage("vi-VN") ?: return
+        giong.speakUtterance(AVSpeechUtterance(string = cau).apply { voice = v })
+    }
     override fun chiaSe(chu: String) {
         val goc = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
         val b = platform.UIKit.UIActivityViewController(listOf(chu), null)

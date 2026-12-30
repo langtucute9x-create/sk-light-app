@@ -64,6 +64,14 @@ class BoxSessionTest {
         assertTrue(S.connected.value); assertEquals("CZH2-A", S.devName.value); assertTrue(S.isCzh.value)
     }
 
+    @Test fun noiDaKetNoiVaDaNgat() = runTest {
+        val l = FakeLink(); val s = mo(l); BaoNoi.quen(); L.set(0); MayGia.daNoi.clear(); noi(l, s)
+        assertEquals(listOf(BaoNoi.DA_NOI), MayGia.daNoi)
+        l.connected.value = false; advanceTimeBy(5_000); l.connected.value = true; advanceTimeBy(20_000); runCurrent()
+        assertEquals(listOf(BaoNoi.DA_NOI), MayGia.daNoi, "chập chờn")
+        s.disconnect(); assertEquals(listOf(BaoNoi.DA_NOI, BaoNoi.DA_NGAT), MayGia.daNoi); BaoNoi.quen()
+    }
+
     @Test fun keoMauNhanhChiGiuMauCuoi() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s)
         for (i in 1..50) { S.setColor(i); advanceTimeBy(5) }
