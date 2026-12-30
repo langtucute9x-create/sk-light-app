@@ -26,13 +26,13 @@ class ChupTrangTest {
         val thu = File(ctx.getExternalFilesDir(null), ten).apply { deleteRecursively(); mkdirs() }
         val ghi = java.util.concurrent.Executors.newFixedThreadPool(4)
         ins.runOnMainSync {
-            S.init(ctx); Setup.markAsked(ctx); splashDone = true
+            SA.init(ctx); Setup.markAsked(ctx); splashDone = true
             S.savedMac = "00:00:00:00:00:01"                 // có hộp đã nhớ thì app không bật bảng Tìm hộp đèn che trang
             Theme.fx.value = InstrumentationRegistry.getArguments().getString("hieuung") == "1"                           // tắt nền chuyển động để hai lần chụp giống nhau
             S.on.value = true; S.mode.intValue = 0; S.speed.intValue = 5; S.sceneSel.intValue = -1; S.customs.clear(); S.pins.clear()
             for (i in 0..2) { S.bri[i] = 100; S.col[i] = 0xFF2A48 }
             Scenes.load(null)
-            if (!Demo.on.value) Demo.start(ctx)
+            if (!Demo.on.value) Demo.start()
         }
         ins.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(3000)
@@ -50,6 +50,6 @@ class ChupTrangTest {
             }
         }
         ghi.shutdown(); ghi.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS)
-        ins.runOnMainSync { Demo.stop(ctx, false); S.savedMac = "" }
+        ins.runOnMainSync { Demo.stop(false); S.savedMac = "" }
     }
 }

@@ -29,7 +29,7 @@ object ScreenLogic {
 
     fun attach(c: Context, s: ScreenSource) {
         app = c.applicationContext
-        try { S.init(c.applicationContext) } catch (_: Exception) {}
+        try { SA.init(c.applicationContext) } catch (_: Exception) {}
         src = s; snapAt = 0L; cfgKey = -1
         h.removeCallbacks(poll); h.post(poll)
     }
@@ -60,9 +60,9 @@ object ScreenLogic {
     fun onEvent(pkg: String) {
         try {
             val now = System.currentTimeMillis()
-            if (S.screenOn.value && now > S.screenUntil) S.screenOn.value = false
-            val test = S.screenOn.value
-            if (!test && !S.screenAuto.value) return
+            if (SA.screenOn.value && now > SA.screenUntil) SA.screenOn.value = false
+            val test = SA.screenOn.value
+            if (!test && !SA.screenAuto.value) return
             if (!test && !NavListener.isMapApp(pkg)) return
             evPkgAt = now
             readNow(now)
@@ -82,13 +82,13 @@ object ScreenLogic {
                 val now = System.currentTimeMillis()
                 val s = src
                 if (s != null) {
-                    if (S.screenOn.value && now > S.screenUntil) S.screenOn.value = false
-                    val k = (if (S.screenOn.value || S.screenAuto.value) 1 else 0) + (if (S.screenOn.value) 2 else 0)
+                    if (SA.screenOn.value && now > SA.screenUntil) SA.screenOn.value = false
+                    val k = (if (SA.screenOn.value || SA.screenAuto.value) 1 else 0) + (if (SA.screenOn.value) 2 else 0)
                     if (k != cfgKey) { cfgKey = k; s.config(k and 1 != 0, k and 2 != 0) }
                 }
-                if (s != null && (S.screenOn.value || S.screenAuto.value)) {
+                if (s != null && (SA.screenOn.value || SA.screenAuto.value)) {
                     // bản đồ đứng yên không gửi sự kiện nào: vẫn tự đọc lại mỗi 2 giây (đang thử thì đọc liên tục) để thấy biển và số mới
-                    if (now - evPkgAt < 15000 || S.screenOn.value || now - idleAt > 2000) { idleAt = now; readNow(now) }
+                    if (now - evPkgAt < 15000 || SA.screenOn.value || now - idleAt > 2000) { idleAt = now; readNow(now) }
                     if (spdAt > 0 && now - spdAt > 3000 && S.appSpeed.intValue >= 0) S.appSpeed.intValue = -1   // số cũ quá 3 giây: dùng tốc độ GPS
                 }
             } catch (_: Throwable) {}
@@ -102,7 +102,7 @@ object ScreenLogic {
         if (now - last < 400) return
         if (snapAt > 0 && now - snapAt < 3000) return
         last = now
-        val test = S.screenOn.value
+        val test = SA.screenOn.value
         snapAt = now
         s.snap(test) { snap -> snapAt = 0L; if (snap != null) handle(snap, test, now) }
     }
@@ -125,9 +125,9 @@ object ScreenLogic {
                 for (n in snap.nodes) if (n.win == wi) visit(n, out, if (isMap) f else null)
             }
             if (test && out.isNotEmpty()) {
-                S.screenPkg.value = shown
-                S.screenLines.clear()
-                S.screenLines.addAll(out.take(80))
+                SA.screenPkg.value = shown
+                SA.screenLines.clear()
+                SA.screenLines.addAll(out.take(80))
             }
             if (mapPkg.isNotEmpty()) {
                 if (Samples.on.value) lastDescs = f.descs.indices.joinToString(" ; ") { i -> val q = f.rcs[i]; "${f.descs[i]} @${q.left},${q.top} ${q.width()}x${q.height()}" }.take(1500)
@@ -213,9 +213,9 @@ object ScreenLogic {
 
     private var lastDist = -1
     @Volatile private var lastDescs = ""          // chữ mô tả + vị trí của app bản đồ ở lần đọc gần nhất (cho ghi chú mẫu)
-    private fun sampleNote() = "đọc được: ${S.screenInfo.value}\nquét biển: ${S.ocrNote.value}\nchữ: $lastDescs"
+    private fun sampleNote() = "đọc được: ${SA.screenInfo.value}\nquét biển: ${SA.ocrNote.value}\nchữ: $lastDescs"
     private fun info() {
-        S.screenInfo.value = "khoảng cách ${if (lastDist < 0) "chưa có" else "$lastDist m"}, đường \"${lastRoad}\", hướng ${dirNow}, giới hạn ${S.speedLimit.intValue}, tốc độ trên app bản đồ ${S.appSpeed.intValue} (không dùng), GPS ${S.carSpeed()}"
+        SA.screenInfo.value = "khoảng cách ${if (lastDist < 0) "chưa có" else "$lastDist m"}, đường \"${lastRoad}\", hướng ${dirNow}, giới hạn ${S.speedLimit.intValue}, tốc độ trên app bản đồ ${S.appSpeed.intValue} (không dùng), GPS ${S.carSpeed()}"
     }
 
     private fun pushNav(pkg: String, dist: Int, road: String) {
@@ -239,11 +239,11 @@ object ScreenLogic {
                     if (seek) Samples.offer(ctx, bmp, mapRects.firstOrNull(), "rẽ $road ${dist / 100}") { sampleNote() + "\nvùng tìm mũi tên: $arrow ; $arrow2" }
                     if (arrow != null) (if (seek) (whiteArrow(bmp, arrow) ?: arrow2?.let { whiteArrow(bmp, it) }) else crop(bmp, arrow))?.let { c ->
                         val d = NavParser.analyseIcon(Bitmap.createScaledBitmap(c, 64, 64, true), NavState())
-                        if (seek && S.dev.value) S.arrowThumb.value = c        // chế độ nghiên cứu: xem app đang cắt hình nào làm mũi tên
+                        if (seek && S.dev.value) SA.arrowThumb.value = c        // chế độ nghiên cứu: xem app đang cắt hình nào làm mũi tên
                         if (d != '?') { dirNow = d; dirRoad = road; pushNav(pkg, dist, road); info() }
                     }
                     if (sign != null) {
-                        S.ocrNote.value = "vùng biển ${sign.width()}x${sign.height()}, màn hình ${bmp.width}x${bmp.height}"
+                        SA.ocrNote.value = "vùng biển ${sign.width()}x${sign.height()}, màn hình ${bmp.width}x${bmp.height}"
                         readSign(bmp, sign)
                     }
                 } catch (t: Throwable) { /* bỏ qua */ }
@@ -319,11 +319,11 @@ object ScreenLogic {
             sign.right - sign.width() * 18 / 100, sign.bottom - sign.height() * 18 / 100)
         val tries = listOf(inner, sign)
         fun attempt(i: Int) {
-            if (i >= tries.size) { S.ocrNote.value += " · không đọc được số"; onMiss?.invoke(); return }
+            if (i >= tries.size) { SA.ocrNote.value += " · không đọc được số"; onMiss?.invoke(); return }
             val c = crop(bmp, tries[i]) ?: return attempt(i + 1)
             val k = (240f / c.height).coerceIn(1f, 4f)
             val big = Bitmap.createScaledBitmap(c, (c.width * k).toInt(), (c.height * k).toInt(), true)
-            if (i == 0) S.signThumb.value = big
+            if (i == 0) SA.signThumb.value = big
             recognizer.process(InputImage.fromBitmap(big, 0)).addOnSuccessListener { t ->
                 // chọn số có chữ CAO nhất: kiểu biển to của Vietmap có đồng hồ tốc độ nhỏ đè lên góc biển (số tốc độ nhỏ hơn số giới hạn)
                 // 1.4.213: giới hạn tốc độ ở Việt Nam luôn chia hết cho 5 (từ 10). Số lẻ như "6", "73" là đọc thiếu / nhầm chữ số nên bỏ, thử vùng khác.
@@ -333,17 +333,17 @@ object ScreenLogic {
                     ?: Regex("\\d{2,3}").findAll(t.text).mapNotNull { it.value.toIntOrNull() }.firstOrNull { it in 10..130 && it % 5 == 0 }
                 if (v != null) {
                     if (apply) {
-                        if (confirmLimit(v)) { Limit.setScreen(v); info(); S.ocrNote.value = "đọc được $v (lần ${i + 1})" }
-                        else S.ocrNote.value = "thấy $v, chờ đọc lại lần nữa cho chắc"
+                        if (confirmLimit(v)) { Limit.setScreen(v); info(); SA.ocrNote.value = "đọc được $v (lần ${i + 1})" }
+                        else SA.ocrNote.value = "thấy $v, chờ đọc lại lần nữa cho chắc"
                     }
                     onValue?.invoke(v)
                     onHit?.invoke()
                 } else {
-                    S.ocrNote.value += " · lần ${i + 1} thấy \"${t.text.replace('\n', ' ').take(20)}\""
+                    SA.ocrNote.value += " · lần ${i + 1} thấy \"${t.text.replace('\n', ' ').take(20)}\""
                     attempt(i + 1)
                 }
             }.addOnFailureListener { ex ->
-                S.ocrNote.value = "lỗi đọc chữ: ${ex.javaClass.simpleName} ${ex.message?.take(60) ?: ""}"
+                SA.ocrNote.value = "lỗi đọc chữ: ${ex.javaClass.simpleName} ${ex.message?.take(60) ?: ""}"
             }
         }
         attempt(0)
@@ -378,7 +378,7 @@ object ScreenLogic {
             }
             if (ok) hits++
         }
-        if (hits < 13) { S.ocrNote.value += " · viền đỏ không tròn"; return }
+        if (hits < 13) { SA.ocrNote.value += " · viền đỏ không tròn"; return }
         val ri = (rad * 0.62f).toInt(); var tot = 0; var green = 0; var redIn = 0; var blue = 0
         for (y in (cy - ri).toInt()..(cy + ri).toInt()) for (x in (cx - ri).toInt()..(cx + ri).toInt()) {
             if (x !in 0 until bmp.width || y !in 0 until bmp.height) continue
@@ -392,14 +392,14 @@ object ScreenLogic {
         if (tot == 0) return
         val gp = green * 1000 / tot; val rp = redIn * 1000 / tot          // phần nghìn diện tích ruột biển
         // ruột xanh dương: biển cấm dừng / cấm đỗ. Chủ dự án quyết định 26/11: loại này KHÔNG báo đèn.
-        if (blue * 1000 / tot >= 300) { S.ocrNote.value += " · cấm dừng đỗ (không báo đèn)"; return }
+        if (blue * 1000 / tot >= 300) { SA.ocrNote.value += " · cấm dừng đỗ (không báo đèn)"; return }
         val kind = if (rp >= 35) 6 else if (gp >= 2 || rp >= 2) 5 else 4
         // Biển nằm trên bản đồ (viên thuốc xám kèm số mét): chỉ báo camera có ruột tối và không có mảng đỏ. Biển cấm rẽ có gạch chéo đỏ, biển cấm vượt có xe đỏ
         // nên dễ nhầm; hai loại đó đã có thẻ chữ báo trước lo.
-        if (knownD >= 0 && !(kind == 4 && rp < 10)) { S.ocrNote.value += " · biển trên bản đồ $knownD m: bỏ qua (không chắc là camera)"; return }
+        if (knownD >= 0 && !(kind == 4 && rp < 10)) { SA.ocrNote.value += " · biển trên bản đồ $knownD m: bỏ qua (không chắc là camera)"; return }
         val name = when (kind) { 6 -> "cấm vượt"; 5 -> "camera đèn đỏ"; else -> "camera" }
         fun fire(d: Int) {
-            S.ocrNote.value += " · $name" + (if (d >= 0) " $d m" else " (không đọc được khoảng cách)")
+            SA.ocrNote.value += " · $name" + (if (d >= 0) " $d m" else " (không đọc được khoảng cách)")
             if (kind == 6) {
                 if (d > 200) return
                 val now = System.currentTimeMillis()
@@ -416,7 +416,7 @@ object ScreenLogic {
         val big = Bitmap.createScaledBitmap(c, (c.width * k).toInt(), (c.height * k).toInt(), true)
         recognizer.process(InputImage.fromBitmap(big, 0)).addOnSuccessListener { t ->
             val txt = t.text.lowercase().replace('\n', ' ')
-            if (txt.contains("km")) { S.ocrNote.value += " · $name còn xa"; return@addOnSuccessListener }
+            if (txt.contains("km")) { SA.ocrNote.value += " · $name còn xa"; return@addOnSuccessListener }
             val m = Regex("(\\d{2,4})\\s*m\\b").find(txt)
             fire(m?.groupValues?.get(1)?.toIntOrNull() ?: -1)
         }.addOnFailureListener { }
@@ -437,8 +437,8 @@ object ScreenLogic {
                     val rcs = findRedRings(bmp).filter { r -> (zone.isEmpty() || zone.any { it.contains(r.centerX(), r.centerY()) }) && own?.contains(r.centerX(), r.centerY()) != true }.take(4)
                     val byText = System.currentTimeMillis() - txtLimAt < 5000
                     val head = if (byText) "giới hạn $txtLim đọc từ chữ của app bản đồ · " else ""
-                    if (rcs.isEmpty()) { S.ocrNote.value = head + "quét màn hình ${bmp.width}x${bmp.height}: không thấy biển"; return@shot }
-                    S.ocrNote.value = head + "quét màn hình: thấy ${rcs.size} biển tròn viền đỏ"
+                    if (rcs.isEmpty()) { SA.ocrNote.value = head + "quét màn hình ${bmp.width}x${bmp.height}: không thấy biển"; return@shot }
+                    SA.ocrNote.value = head + "quét màn hình: thấy ${rcs.size} biển tròn viền đỏ"
                     Samples.offer(ctx, bmp, zone.firstOrNull(), "biển ${rcs.size} @" + rcs.joinToString(",") { "${it.left / 40}:${it.top / 40}" }) { sampleNote() }
                     // Xét lần lượt TỪNG biển: có số = biển giới hạn (chỉ lấy biển đầu tiên), không có số = camera / cấm vượt.
                     // Trước 1.4.64 đọc được biển giới hạn là dừng luôn, nên biển camera đứng cạnh không bao giờ được xét.
@@ -481,7 +481,7 @@ object ScreenLogic {
                             // dòng khoảng cách: dòng có "số + m/km" CAO nhất (chữ to nhất của dải)
                             val dl = lines.filter { NavParser.findDist(fixUnit(it.text)) >= 0 && it.text.length <= 12 }
                                 .maxByOrNull { it.boundingBox!!.height() }
-                            if (dl == null) { wazeDist = -1; S.ocrNote.value = "Waze: không thấy chữ khoảng cách ở dải chỉ đường"; return@addOnSuccessListener }
+                            if (dl == null) { wazeDist = -1; SA.ocrNote.value = "Waze: không thấy chữ khoảng cách ở dải chỉ đường"; return@addOnSuccessListener }
                             val db = dl.boundingBox!!
                             val d = NavParser.findDist(fixUnit(dl.text))
                             // tên đường: dòng ngay dưới dòng khoảng cách, cùng cột trái, không phải số mét
@@ -500,7 +500,7 @@ object ScreenLogic {
                                 val dir = NavParser.analyseIcon(Bitmap.createScaledBitmap(a, 64, 64, true), NavState())
                                 if (dir != '?') { dirNow = dir; dirRoad = road }
                             }
-                            S.ocrNote.value = "Waze: đọc được $d m, đường \"$road\", hướng $dirNow"
+                            SA.ocrNote.value = "Waze: đọc được $d m, đường \"$road\", hướng $dirNow"
                             lastRoad = road
                             pushNav("com.waze", d, road)
                             info()
@@ -578,7 +578,7 @@ object ScreenLogic {
             if (!((cur > 0 && lim < cur) || (cur == 0 && S.carSpeed() > lim))) return
         }
         cardFired[key] = now
-        S.ocrNote.value = "thẻ báo trước ($src): " + when (kind) { 7 -> "giới hạn tiếp theo $lim"; 6 -> "cấm vượt"; 5 -> "camera đèn đỏ"; else -> "camera phạt nguội" } + " $d m"
+        SA.ocrNote.value = "thẻ báo trước ($src): " + when (kind) { 7 -> "giới hạn tiếp theo $lim"; 6 -> "cấm vượt"; 5 -> "camera đèn đỏ"; else -> "camera phạt nguội" } + " $d m"
         AlertBridge.event(kind)
     }
 

@@ -46,7 +46,7 @@ fun PermBanner(modifier: Modifier = Modifier) {
     if (PermWatch.later.value || !PermWatch.navUsed()) return
     if (S.speedKmh.floatValue >= 10f) return
     val noNotif = !PermWatch.notif.value
-    val noAcc = !PermWatch.acc.value && S.screenAuto.value
+    val noAcc = !PermWatch.acc.value && SA.screenAuto.value
     if (!noNotif && !noAcc) return
     val sh = RoundedCornerShape(Theme.r(8))
     Row(

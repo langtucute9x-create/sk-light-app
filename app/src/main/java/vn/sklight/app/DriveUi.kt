@@ -193,7 +193,7 @@ fun photoFile(ctx: Context) = File(ctx.filesDir, "idle.jpg")
 /** Máy có cho SK Light tự chạy ở lần khởi động gần nhất không; không cho thì chỉ cách bật. */
 @Composable
 fun TuChayDong(ctx: Context) {
-    if (S.isCar.value && S.autoBoot.value) KhoiDong.ketQua(ctx)?.let { (cua, giay) ->
+    if (S.isCar.value && SA.autoBoot.value) KhoiDong.ketQua(ctx)?.let { (cua, giay) ->
         if (cua.isNotEmpty()) T(L.tr("Lần khởi động gần nhất: đã tự chạy") + " · " + giay + " s · " + L.tr(cua), 12, color = Grey)
         else {
             T("Lần khởi động gần nhất: máy KHÔNG cho SK Light tự chạy.", 13, FontWeight.Bold, color = Pink)
@@ -214,19 +214,19 @@ fun DriveCard() {
             T("Khi lái xe", 16, FontWeight.Bold)
         }
         Spacer(Modifier.height(4.dp))
-        SwitchRow("Tự kết nối khi khởi động máy", "", S.autoBoot.value) {
-            S.autoBoot.value = it; S.saveSettings(); S.syncService(ctx)
+        SwitchRow("Tự kết nối khi khởi động máy", "", SA.autoBoot.value) {
+            SA.autoBoot.value = it; S.saveSettings(); SA.syncService(ctx)
         }
         TuChayDong(ctx)
         Divider()
-        SwitchRow("Tự mở app khi khởi động xe", "Mở giao diện khi máy khởi động, hoặc khi nối lại hộp đèn sau lúc xe tắt máy", S.autoOpen.value) {
-            S.autoOpen.value = it; S.saveSettings()
+        SwitchRow("Tự mở app khi khởi động xe", "Mở giao diện khi máy khởi động, hoặc khi nối lại hộp đèn sau lúc xe tắt máy", SA.autoOpen.value) {
+            SA.autoOpen.value = it; S.saveSettings()
             if (it && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) {
                 Notice.show(ctx, L.tr("Cần bật quyền Hiện trên ứng dụng khác cho SK Light thì app mới tự mở được."))
                 try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
             }
         }
-        if (S.autoOpen.value && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) T("Chưa có quyền Hiện trên ứng dụng khác: app chưa tự mở được.", 11, color = Pink)
+        if (SA.autoOpen.value && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) T("Chưa có quyền Hiện trên ứng dụng khác: app chưa tự mở được.", 11, color = Pink)
         Divider()
         SwitchRow("Tự dịu đèn ban đêm", "", S.nightOn.value) {
             S.nightOn.value = it; S.saveSettings(); Night.tick()
@@ -279,8 +279,8 @@ fun DriveCard() {
             SkSwitch(S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
         }
         Divider()
-        SwitchRow("Nút nổi trên màn hình", "", S.floatOn.value) {
-            S.floatOn.value = it; S.saveSettings(); S.syncService(ctx)
+        SwitchRow("Nút nổi trên màn hình", "", SA.floatOn.value) {
+            SA.floatOn.value = it; S.saveSettings(); SA.syncService(ctx)
             if (it && !Settings.canDrawOverlays(ctx)) {
                 Notice.show(ctx, L.tr("Bật quyền \"Hiển thị trên ứng dụng khác\" cho SK Light rồi quay lại."), true)
                 try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}

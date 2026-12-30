@@ -10,7 +10,7 @@ import android.widget.Toast
 
 const val TAI_NGUYEN = "composeResources/vn.sklight.app.res/"
 
-class MayAndroid(c: Context) : May {
+class MayAndroid(c: Context, override val phienBan: String) : May {
     val ctx: Context = c.applicationContext ?: c
     override val laIphone = false
     override fun kho(ten: String): Kho = KhoAndroid(ctx.getSharedPreferences(ten, Context.MODE_PRIVATE))

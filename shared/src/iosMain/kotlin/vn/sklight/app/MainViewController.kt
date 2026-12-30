@@ -25,7 +25,7 @@ private val COLORS = listOf("Đỏ" to 0xFF0000, "Xanh lá" to 0x00FF00, "Xanh d
 
 private object Box1 { val link by lazy { IosBleLink() }; val session by lazy { BoxSession(link, MainScope()) } }
 
-fun MainViewController(): UIViewController { may = MayIos(); L.init(); return giaoDien() }
+fun MainViewController(): UIViewController { may = MayIos(); S.nap(); S.appVisible = true; Notice.winFocus = true; S.chay(Box1.session); return giaoDien() }
 
 private fun giaoDien(): UIViewController = ComposeUIViewController { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFF2DAA))) { Surface(Modifier.fillMaxSize()) { TryScreen() } } }
 
@@ -55,13 +55,13 @@ private fun TryScreen() {
             Button({ s.scan() }, enabled = bt == BtState.ON) { Text("Tìm hộp") }
             found.forEach { d -> OutlinedButton({ pick = d; s.connect(d.id) }, Modifier.fillMaxWidth()) { Text("${d.name}  (${d.rssi} dBm)") } }
         } else OutlinedButton({ pick = null; s.disconnect() }) { Text("Ngắt hộp") }
-        if (on && text) Text("Hộp ATW / RCH: đã nối được, lệnh điều khiển sẽ có ở bản sau.")
-        if (on && !text) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Button({ s.power(true) }) { Text("Bật đèn") }; OutlinedButton({ s.power(false) }) { Text("Tắt đèn") } }
+        if (on && text) Text("Hộp ATW / RCH")
+        if (on) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Button({ S.setPower(true) }) { Text("Bật đèn") }; OutlinedButton({ S.setPower(false) }) { Text("Tắt đèn") } }
             Text("Độ sáng ${bri.toInt()}%")
-            Slider(bri, { bri = it; s.brightness(it.toInt()) }, valueRange = 0f..100f)
+            Slider(bri, { bri = it; S.setBright(it.toInt()) }, valueRange = 0f..100f)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                COLORS.forEach { (n, c) -> Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF000000 or c.toLong())).semantics { contentDescription = n }.clickable { s.color(c) }) }
+                COLORS.forEach { (n, c) -> Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF000000 or c.toLong())).semantics { contentDescription = n }.clickable { S.setColor(c) }) }
             }
         }
     }

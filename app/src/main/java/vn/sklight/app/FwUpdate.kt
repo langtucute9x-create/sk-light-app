@@ -53,7 +53,7 @@ object FwUpdate {
     /** Bản đang nằm trong Iap (tải từ máy chủ), để ghi nhận khi nạp xong. */
     var loaded: Fw? = null; private set
 
-    private fun sp() = S.app.getSharedPreferences("sklight_fw", Context.MODE_PRIVATE)
+    private fun sp() = SA.app.getSharedPreferences("sklight_fw", Context.MODE_PRIVATE)
 
     /** Bản dựng đã biết của hộp (0 = chưa rõ). */
     fun known(mac: String) = if (mac.isEmpty()) 0 else sp().getInt("b_$mac", 0)
@@ -98,7 +98,7 @@ object FwUpdate {
             main.post {
                 checking.value = false
                 evaluate()
-                if (manual) Notice.show(S.app, L.tr(when {
+                if (manual) Notice.show(SA.app, L.tr(when {
                     err.isNotEmpty() -> err
                     offer.value != null -> "Có firmware CAN mới cho hộp này."
                     X.canModel.isEmpty() -> "Chưa đọc được Mã CAN của hộp. Nối hộp rồi thử lại."
@@ -118,7 +118,7 @@ object FwUpdate {
 
     @Suppress("DEPRECATION")
     private val appCode: Int by lazy {
-        try { val pi = S.app.packageManager.getPackageInfo(S.app.packageName, 0); if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode } catch (_: Exception) { 0 }
+        try { val pi = SA.app.packageManager.getPackageInfo(SA.app.packageName, 0); if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode } catch (_: Exception) { 0 }
     }
 
     /** Chọn bản mới nhất hợp hộp đang nối. Gọi khi nối hộp, khi biết Mã CAN / trả lời 9C, khi tải xong fw.json. */
@@ -173,7 +173,7 @@ object FwUpdate {
                 Iap.setFile(f.id + ".upg", d); loaded = f
                 showDialog.value = false
                 S.subPage.intValue = 17      // trang Nâng cấp phần mềm: người dùng tự bấm Bắt đầu
-                Notice.show(S.app, L.tr("Đã tải firmware. Đỗ xe, giữ máy, rồi bấm Bắt đầu nâng cấp."))
+                Notice.show(SA.app, L.tr("Đã tải firmware. Đỗ xe, giữ máy, rồi bấm Bắt đầu nâng cấp."))
             }
         }.start()
     }

@@ -42,7 +42,7 @@ class SkCarService : CarAppService() {
 
 class SkCarSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen {
-        S.init(carContext.applicationContext)
+        SA.init(carContext.applicationContext)
         try { S.autoConnect() } catch (_: Exception) {}
         // Bản CH Play (res/values car_templates = true ở flavor play): Google không duyệt app tự vẽ, dùng mẫu lưới / danh sách của Android Auto (loại IOT).
         if (carContext.resources.getBoolean(R.bool.car_templates)) return CarHome(carContext)
@@ -111,7 +111,7 @@ class CarHome(c: CarContext) : Screen(c) {
             return androidx.car.app.model.MessageTemplate.Builder(L.tr(msg)).setTitle(who).setHeaderAction(Action.APP_ICON)
                 .addAction(Action.Builder().setTitle(L.tr("Hộp và nhóm")).setOnClickListener { screenManager.push(CarBoxes(carContext)) }.build())
                 // 1.4.263: máy đã có hộp thì không hiện nút Demo lúc đang nối lại (bấm nhầm là lệnh thật bị bỏ)
-                .also { b -> if (S.savedMac.isEmpty()) b.addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(carContext.applicationContext); invalidate() }.build()) }.build()
+                .also { b -> if (S.savedMac.isEmpty()) b.addAction(Action.Builder().setTitle(L.tr("Dùng thử (Demo)")).setOnClickListener { Demo.start(); invalidate() }.build()) }.build()
         }
         val b = CarModes.bri9()
         val items = androidx.car.app.model.ItemList.Builder()

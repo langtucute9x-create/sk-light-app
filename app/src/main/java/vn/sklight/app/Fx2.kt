@@ -236,7 +236,7 @@ fun PlugCard() {
                 OutlineBtn("Chọn hộp đèn", Modifier.weight(1f)) { S.pickNow.value = true }
             }
             Spacer(Modifier.height(8.dp))
-            OutlineBtn("Dùng thử không cần hộp đèn (Demo)", Modifier.fillMaxWidth()) { Demo.start(S.app) }
+            OutlineBtn("Dùng thử không cần hộp đèn (Demo)", Modifier.fillMaxWidth()) { Demo.start() }
         }
     }
 }

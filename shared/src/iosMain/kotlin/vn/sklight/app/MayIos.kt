@@ -16,6 +16,7 @@ import platform.darwin.dispatch_time
 
 class MayIos : May {
     override val laIphone = true
+    override val phienBan = (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String) ?: "?"
     override fun kho(ten: String): Kho = KhoIos(NSUserDefaults(suiteName = "vn.sklight.$ten"))
     override fun docTep(duong: String): ByteArray = docTepIos(duong)
     override fun bao(chu: String, lau: Boolean) {}            // iPhone không có dòng thông báo nổi ngoài app
@@ -50,7 +51,7 @@ actual fun henGioMay(): HenGio = object : HenGio {
         return object : Hen { override fun huy() { bo = true } }
     }
 }
-actual fun gio(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+actual fun gioMay(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
 actual fun daBat(): Long = (platform.posix.clock_gettime_nsec_np(platform.posix.CLOCK_MONOTONIC.toUInt()) / 1_000_000u).toLong()
 actual fun lich(ms: Long): Lich {
     val d = NSDate.dateWithTimeIntervalSince1970(ms / 1000.0); val cal = NSCalendar(NSCalendarIdentifierGregorian)

@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         val report = Crash.take(this)
         if (report != null) { crashShown = true; Crash.show(this, report); return }
         crashShown = false
-        S.init(this)
+        SA.init(this)
         KhoiDong.moTay(this)
         Greet.onAppOpen(applicationContext)
         if (savedInstanceState == null) DriverLink.autoOpen(this)        // bật "Tự mở SK Driver": mỗi lần mở app gọi một lần
@@ -102,19 +102,19 @@ class MainActivity : ComponentActivity() {
     /** Đang hiện màn hình báo lỗi của lần mở trước: không chạy các phần khác của app. */
     private var crashShown = false
 
-    override fun onStart() { super.onStart(); if (crashShown) return; S.uiStarted = true; LimitSign.sync(); Gps.start(this); S.autoConnect(); S.syncService(this); rebindListener(this) }
+    override fun onStart() { super.onStart(); if (crashShown) return; S.uiStarted = true; LimitSign.sync(); Gps.start(this); S.autoConnect(); SA.syncService(this); rebindListener(this) }
     override fun onStop() {
         if (!crashShown) {
             S.uiStarted = false; LimitSign.sync()
             // Bật cảnh báo quá tốc độ và app còn chạy nền thì GPS chạy tiếp (tốc độ lấy từ GPS của máy, không đọc số trên app bản đồ)
             if (!(KeepService.alive && S.bgGps())) Gps.stop()
-            S.syncService(this)
+            SA.syncService(this)
         }
         super.onStop()
     }
     override fun onResume() { super.onResume(); if (crashShown) return; PlusLink.start(this); Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
-        if (S.pendingMic) { S.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
+        if (SA.pendingMic) { SA.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
     }
     override fun onPause() { if (!crashShown) { S.appVisible = false; Voice.close(); FloatButton.sync(this) }; super.onPause() }
 }
@@ -136,7 +136,7 @@ fun Root() {
         val needSetup = !Setup.asked(ctx0) && !(Setup.notifOn(ctx0) && Setup.accOn(ctx0))
         if (S.savedMac.isEmpty()) { if (needSetup) Setup.pickAfter = true else { S.ble.scan(); pickDev = true } } else S.autoConnect()
         if (needSetup) Setup.show.value = true
-        Gps.start(ctx0); S.syncService(ctx0)
+        Gps.start(ctx0); SA.syncService(ctx0)
     }
     LaunchedEffect(Unit) { launcher.launch(perms) }
     LaunchedEffect(Unit) { delay(4000); Updater.auto(ctx0) }
@@ -400,8 +400,8 @@ fun LedMain() {
                 Row(m.heightIn(min = 40.dp).clickable {
                     if (hw) {
                         Auto.clearZ2()
-                        if (!S.setZ2(i)) { S.refreshBlocks(); Notice.show(S.app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại.")) }
-                    } else if (!S.connected.value) Notice.show(S.app, L.tr("Chưa kết nối hộp đèn."))
+                        if (!S.setZ2(i)) { S.refreshBlocks(); Notice.show(SA.app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại.")) }
+                    } else if (!S.connected.value) Notice.show(SA.app, L.tr("Chưa kết nối hộp đèn."))
                     else Auto.startZ2(i - 2)
                 }, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(18.dp).border(2.dp, if (on) Pink else Grey, CircleShape), contentAlignment = Alignment.Center) {
@@ -934,12 +934,12 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
                 if (!accOn) OutlineBtn("Bật Hỗ trợ tiếp cận", Modifier.weight(1f)) { Setup.show.value = true }
             }
         }
-        SwitchRow("Tự đọc khi dùng Gofa và app bản đồ", "Cho app dẫn đường không có thông báo. Chỉ đọc màn hình của app bản đồ, cần quyền Hỗ trợ tiếp cận.", S.screenAuto.value) { S.screenAuto.value = it; S.saveSettings() }
+        SwitchRow("Tự đọc khi dùng Gofa và app bản đồ", "Cho app dẫn đường không có thông báo. Chỉ đọc màn hình của app bản đồ, cần quyền Hỗ trợ tiếp cận.", SA.screenAuto.value) { SA.screenAuto.value = it; S.saveSettings() }
     }
 
     // ---- tra giới hạn tốc độ theo vị trí (cách 2), luôn ở cuối màn hình dẫn đường ----
     Card {
-        SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); S.syncService(); if (!it) Limit.clearOsm() }
+        SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); SA.syncService(); if (!it) Limit.clearOsm() }
         if (S.limitOsm.value) {
             T(if (S.limitNote.value.isEmpty()) "Chưa tra lần nào (cần xe chạy trên 5 km/h và có GPS)." else S.limitNote.value, 11, color = Grey)
             if (S.uiStarted && Limit.source == 2) T("Biển nổi OSM đang bị ẩn vì SK Light đang hiện trên màn hình (kể cả khi chia đôi màn hình).", 11, color = Grey)
@@ -956,31 +956,31 @@ fun NavTestPage() {
         // thông báo của app dẫn đường
         T("Thông báo của app dẫn đường", 13, FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        Kv("Biển báo tốc độ thấy được", if (S.signSeen.value.isEmpty()) "Chưa thấy" else S.signSeen.value)
-        if (S.navLog.isEmpty()) T("Chưa ghi được thông báo nào.", 12, color = Grey)
-        for (line in S.navLog) {
+        Kv("Biển báo tốc độ thấy được", if (SA.signSeen.value.isEmpty()) "Chưa thấy" else SA.signSeen.value)
+        if (SA.navLog.isEmpty()) T("Chưa ghi được thông báo nào.", 12, color = Grey)
+        for (line in SA.navLog) {
             Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
         }
         T("Thông báo thô đủ trường", 12, FontWeight.Bold, color = SubTxt)
-        if (S.navDump.isEmpty()) T("Chưa có thông báo nào từ app bản đồ (nếu đã cấp quyền đọc thông báo thì app này không đẩy thông báo).", 12, color = Grey)
-        for (line in S.navDump) {
+        if (SA.navDump.isEmpty()) T("Chưa có thông báo nào từ app bản đồ (nếu đã cấp quyền đọc thông báo thì app này không đẩy thông báo).", 12, color = Grey)
+        for (line in SA.navDump) {
             Box(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 7.dp)) { T(line, 11, color = SubTxt) }
         }
         OutlineBtn("Sao chép thông báo để gửi", Modifier.fillMaxWidth()) {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, thông báo app dẫn đường:\n" + S.navLog.joinToString("\n") + "\n--- thô đủ trường ---\n" + S.navDump.joinToString("\n")))
-            Notice.show(ctx, L.tr("Đã sao chép ${S.navLog.size} dòng."))
+            cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, thông báo app dẫn đường:\n" + SA.navLog.joinToString("\n") + "\n--- thô đủ trường ---\n" + SA.navDump.joinToString("\n")))
+            Notice.show(ctx, L.tr("Đã sao chép ${SA.navLog.size} dòng."))
         }
         Divider(12.dp, 10.dp)
         // đọc chữ trên màn hình
         T("Đọc chữ trên màn hình", 13, FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Hint("Bấm Bắt đầu, mở app dẫn đường vài giây rồi quay lại đây. Chữ chỉ đọc trên máy, không gửi đi đâu, tự tắt sau 5 phút.", 12)
-        Kv("Đang đọc thử", if (S.screenOn.value) "Có" else "Không")
-        Kv("Đọc được", if (S.screenInfo.value.isEmpty()) "Chưa có" else S.screenInfo.value)
-        Kv("App đọc gần nhất", if (S.screenPkg.value.isEmpty()) "Chưa có" else S.screenPkg.value)
-        if (S.screenLines.isEmpty()) T("Chưa đọc được chữ nào.", 12, color = Grey)
-        for (line in S.screenLines.take(80)) {
+        Kv("Đang đọc thử", if (SA.screenOn.value) "Có" else "Không")
+        Kv("Đọc được", if (SA.screenInfo.value.isEmpty()) "Chưa có" else SA.screenInfo.value)
+        Kv("App đọc gần nhất", if (SA.screenPkg.value.isEmpty()) "Chưa có" else SA.screenPkg.value)
+        if (SA.screenLines.isEmpty()) T("Chưa đọc được chữ nào.", 12, color = Grey)
+        for (line in SA.screenLines.take(80)) {
             Box(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(6))).background(ChipBg).padding(horizontal = 9.dp, vertical = 5.dp)) { T(line, 11, color = SubTxt) }
         }
         Divider()
@@ -999,14 +999,14 @@ fun NavTestPage() {
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlineBtn(if (S.screenOn.value) "Dừng đọc" else "Bắt đầu đọc", Modifier.weight(1f)) {
-                if (S.screenOn.value) S.screenOn.value = false
-                else { S.screenUntil = System.currentTimeMillis() + 300_000; S.screenLines.clear(); S.screenOn.value = true }
+            OutlineBtn(if (SA.screenOn.value) "Dừng đọc" else "Bắt đầu đọc", Modifier.weight(1f)) {
+                if (SA.screenOn.value) SA.screenOn.value = false
+                else { SA.screenUntil = System.currentTimeMillis() + 300_000; SA.screenLines.clear(); SA.screenOn.value = true }
             }
             OutlineBtn("Sao chép để gửi", Modifier.weight(1f)) {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, chữ trên màn hình (${S.screenPkg.value}):\n" + S.screenLines.joinToString("\n")))
-                Notice.show(ctx, L.tr("Đã sao chép ${S.screenLines.size} dòng."))
+                cm.setPrimaryClip(ClipData.newPlainText("SK Light", "SK Light ${S.VER}, chữ trên màn hình (${SA.screenPkg.value}):\n" + SA.screenLines.joinToString("\n")))
+                Notice.show(ctx, L.tr("Đã sao chép ${SA.screenLines.size} dòng."))
             }
         }
     }

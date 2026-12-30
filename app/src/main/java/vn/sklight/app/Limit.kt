@@ -113,7 +113,7 @@ object Limit {
     private val sslf: javax.net.ssl.SSLSocketFactory? by lazy {
         try {
             val cf = java.security.cert.CertificateFactory.getInstance("X.509")
-            val roots = S.app.resources.openRawResource(R.raw.osm_cas).use { cf.generateCertificates(it) }.map { it as java.security.cert.X509Certificate }
+            val roots = SA.app.resources.openRawResource(R.raw.osm_cas).use { cf.generateCertificates(it) }.map { it as java.security.cert.X509Certificate }
             val tmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
             tmf.init(null as java.security.KeyStore?)
             val sys = tmf.trustManagers.first { it is javax.net.ssl.X509TrustManager } as javax.net.ssl.X509TrustManager

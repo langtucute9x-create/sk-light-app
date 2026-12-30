@@ -18,13 +18,19 @@ interface BleLink {
     val textBox: StateFlow<Boolean>
     /** Lý do không điều khiển được hộp vừa nối, null khi bình thường. */
     val error: StateFlow<String?>
+    /** true khi hộp vừa nối không phải hộp đèn SK; kết nối đã được ngắt, đừng thử lại. */
+    val saiLoai: StateFlow<Boolean>
+    /** Tên hộp đang nối, null khi máy không cho biết. */
+    val name: StateFlow<String?>
+    /** Số byte lớn nhất của một lần ghi. */
+    val mtu: Int
     val incoming: SharedFlow<ByteArray>
     fun scan()
     fun stopScan()
     fun connect(id: String)
     fun disconnect()
     /** false = máy đang bận, gửi lại sau. */
-    suspend fun write(frame: ByteArray): Boolean
+    fun write(frame: ByteArray): Boolean
 }
 
 /** Cùng bộ lọc tên với app Android (BleLed.scanCb). */

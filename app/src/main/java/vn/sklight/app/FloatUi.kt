@@ -62,10 +62,10 @@ private fun PvBubble(st: Int, led: Color) {
         else -> base.background(Color.White).border(2.dp, led, CircleShape)
     }
     // có chọn nhân vật: hình xem trước hiện đúng nhân vật đó thay cho vòng tròn SK
-    if (S.floatMascot.intValue > 0) {
+    if (SA.floatMascot.intValue > 0) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c -> android.widget.FrameLayout(c) },
-            update = { fl -> val k = S.floatMascot.intValue; if (fl.tag != k) { fl.tag = k; Mascot.free(fl.getChildAt(0) as? android.webkit.WebView); fl.removeAllViews(); Mascot.view(fl.context, k)?.let { fl.addView(it, android.widget.FrameLayout.LayoutParams(-1, -1)) } } },
+            update = { fl -> val k = SA.floatMascot.intValue; if (fl.tag != k) { fl.tag = k; Mascot.free(fl.getChildAt(0) as? android.webkit.WebView); fl.removeAllViews(); Mascot.view(fl.context, k)?.let { fl.addView(it, android.widget.FrameLayout.LayoutParams(-1, -1)) } } },
             modifier = Modifier.size(56.dp)
         )
         return

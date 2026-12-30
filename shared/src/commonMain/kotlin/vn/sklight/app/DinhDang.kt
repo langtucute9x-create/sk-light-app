@@ -39,3 +39,22 @@ private fun tangMot(s: String): String {
 /** Độ sang radian và ngược lại, cùng công thức với Math của Java. */
 fun rad(d: Double): Double = d * 0.017453292519943295
 fun doGoc(r: Double): Double = r * 57.29577951308232
+
+/** Giờ phút giây bây giờ, thêm mili giây khi [le]. */
+fun gioChu(le: Boolean = false): String {
+    val ms = gio(); val l = lich(ms)
+    return hai(l.gio) + ":" + hai(l.phut) + ":" + hai(l.giay) + if (le) "." + (ms % 1000).toString().padStart(3, '0') else ""
+}
+
+/** Màu 0xRRGGBB từ sắc độ [h] (0..360), độ đậm [s], độ sáng [v] (0..1); cùng phép làm tròn với Color.HSVToColor của Android. */
+fun hsvRgb(h: Float, s: Float, v: Float): Int {
+    val ss = s.coerceIn(0f, 1f); val vv = v.coerceIn(0f, 1f)
+    fun tron(x: Float) = kotlin.math.floor(x + 0.5f).toInt()
+    val b = tron(vv * 255)
+    if (kotlin.math.abs(ss) <= 1f / 4096) return (b shl 16) or (b shl 8) or b
+    val hx = if (h < 0 || h >= 360f) 0f else h / 60
+    val w = kotlin.math.floor(hx); val f = hx - w
+    val p = tron((1 - ss) * vv * 255); val q = tron((1 - ss * f) * vv * 255); val t = tron((1 - ss * (1 - f)) * vv * 255)
+    val (r, g, l) = when (w.toInt()) { 0 -> Triple(b, t, p); 1 -> Triple(q, b, p); 2 -> Triple(p, b, t); 3 -> Triple(p, q, b); 4 -> Triple(t, p, b); else -> Triple(b, p, q) }
+    return (r shl 16) or (g shl 8) or l
+}

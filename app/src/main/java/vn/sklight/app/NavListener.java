@@ -32,7 +32,7 @@ public class NavListener extends NotificationListenerService {
 
     @Override public void onCreate() {
         super.onCreate();
-        try { S.INSTANCE.init(this); } catch (Throwable t) { Log.w(TAG, "init", t); }
+        try { SA.INSTANCE.init(this); } catch (Throwable t) { Log.w(TAG, "init", t); }
     }
 
     @Override public void onListenerConnected() {

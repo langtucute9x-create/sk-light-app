@@ -1,9 +1,5 @@
 package vn.sklight.app
 
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -27,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.concurrent.Volatile
 
 // ===================== THÔNG BÁO XẾP CHỒNG, THANH TIẾN ĐỘ, HÌNH TRẠNG THÁI TRỐNG =====================
 // Ý tưởng hình thức tham khảo kho Lucian UX/UI (MIT, github.com/Seokwoooo/lucian-uxui-prompt): mẫu 070, 082, 088. Viết lại bằng Compose.
@@ -39,20 +36,16 @@ object Notice {
     class Item(val id: Long, val text: String)
     val items = mutableStateListOf<Item>()
     @Volatile var winFocus = false
-    private val main = Handler(Looper.getMainLooper())
     private var seq = 0L
 
-    fun show(c: Context, text: String, long: Boolean = false) {
-        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { show(c, text, long) }; return }
-        if (!(S.appVisible && winFocus)) {
-            try { Toast.makeText(c.applicationContext, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() } catch (e: Exception) {}
-            return
-        }
+    /** Gọi trên luồng giao diện. */
+    fun show(text: String, long: Boolean = false) {
+        if (!(S.appVisible && winFocus)) { may.bao(text, long); return }
         if (items.any { it.text == text }) return
         val item = Item(++seq, text)
         items.add(item)
         while (items.size > 3) items.removeAt(0)
-        main.postDelayed({ items.remove(item) }, if (long) 4500L else 2600L)
+        henGio.sau(if (long) 4500L else 2600L) { items.remove(item) }
     }
 }
 

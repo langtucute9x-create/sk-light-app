@@ -51,7 +51,7 @@ object LimitSign {
     /** Gọi trên luồng chính mỗi khi giới hạn, tốc độ hoặc trạng thái màn hình app đổi. */
     fun sync() {
         try {
-            val c = S.app.applicationContext
+            val c = SA.app.applicationContext
             val lim = S.speedLimit.intValue
             val want = S.limitOsm.value && ((Limit.source == 2 && lim > 0) || S.limitNoData.value) && !S.uiStarted && !DriverLink.showing() && Settings.canDrawOverlays(c)
             if (!want) { hide(); return }
@@ -86,7 +86,7 @@ object LimitSign {
 
     fun hide() {
         val v = view ?: return
-        try { (S.app.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
+        try { (SA.app.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
         view = null; lp = null; rect = null
     }
 }

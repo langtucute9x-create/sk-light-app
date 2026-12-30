@@ -1,6 +1,9 @@
 package vn.sklight.app
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.test.AfterTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,19 +24,30 @@ private class FakeLink(bt: BtState = BtState.ON) : BleLink {
     override val connected = MutableStateFlow(false)
     override val textBox = MutableStateFlow(false)
     override val error = MutableStateFlow<String?>(null)
+    override val saiLoai = MutableStateFlow(false)
+    override val name = MutableStateFlow<String?>("CZH2-A")
+    override val mtu = 180
     override val incoming = MutableSharedFlow<ByteArray>()
-    var scans = 0; var drops = 0; var busy = 0
+    var scans = 0; var dung = 0; var drops = 0; var busy = 0
     val connects = ArrayList<String>(); val sent = ArrayList<ByteArray>()
     override fun scan() { scans++ }
-    override fun stopScan() {}
+    override fun stopScan() { dung++ }
     override fun connect(id: String) { connects.add(id) }
     override fun disconnect() { drops++; connected.value = false }
-    override suspend fun write(frame: ByteArray): Boolean { if (busy > 0) { busy--; return false }; sent.add(frame); return true }
+    override fun write(frame: ByteArray): Boolean { if (busy > 0) { busy--; return false }; sent.add(frame); return true }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoxSessionTest {
-    private fun TestScope.mo(l: FakeLink): BoxSession = BoxSession(l, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+    /** Đồng hồ và hẹn giờ chạy theo giờ ảo của runTest. */
+    private fun TestScope.mo(l: FakeLink): BoxSession {
+        val sc = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        dungS(HopGia()); S.connected.value = false
+        henGio = object : HenGio { override fun sau(ms: Long, viec: () -> Unit): Hen { val j = sc.launch { delay(ms); viec() }; return object : Hen { override fun huy() { j.cancel() } } } }
+        gioThu = { 1_800_000_000_000L + testScheduler.currentTime }
+        return BoxSession(l, sc).also { S.ble = it }
+    }
+    @AfterTest fun tra() = traS()
     private fun TestScope.noi(l: FakeLink, s: BoxSession) { s.connect("A"); l.connected.value = true; advanceTimeBy(10_000); runCurrent(); l.sent.clear() }
 
     @Test fun tenHop() {
@@ -45,31 +59,32 @@ class BoxSessionTest {
         val l = FakeLink(); val s = mo(l); s.connect("A"); l.connected.value = true
         advanceTimeBy(700); runCurrent(); assertEquals(0, l.sent.size, "chờ hộp sẵn sàng 0,8 giây như Android")
         advanceTimeBy(5_000); runCurrent()
-        val e = Protocol.init(); assertEquals(e.size, l.sent.size)
-        e.indices.forEach { assertContentEquals(e[it], l.sent[it]) }
+        val e = Protocol.init().map { it.hexChu() }; val g = l.sent.map { it.hexChu() }
+        assertEquals(listOf(e[0], Protocol.bright(true, true, 100, 100).hexChu(), Protocol.query(1).hexChu()) + e.drop(1), g.take(e.size + 2))
+        assertTrue(S.connected.value); assertEquals("CZH2-A", S.devName.value); assertTrue(S.isCzh.value)
     }
 
     @Test fun keoMauNhanhChiGiuMauCuoi() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s)
-        for (i in 1..50) { s.color(i); advanceTimeBy(5) }
+        for (i in 1..50) { S.setColor(i); advanceTimeBy(5) }
         advanceTimeBy(2_000); runCurrent()
+        l.sent.removeAll { it[1] == 0x90.toByte() }                 // lệnh hỏi định kỳ, không phải lệnh màu
         assertTrue(l.sent.size in 2..20, "gửi ${l.sent.size} lệnh")
         assertContentEquals(Protocol.color(true, 50, 50, false), l.sent.last())
     }
 
     @Test fun mauKhongDeMatDoSang() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s)
-        s.brightness(30); s.color(0xFF0000); s.power(false)
+        S.setBright(30); S.setColor(0xFF0000); S.setPower(false)
         advanceTimeBy(1_000); runCurrent()
         assertTrue(l.sent.any { it.contentEquals(Protocol.color(true, 0xFF0000, 0xFF0000, false)) })
-        assertContentEquals(Protocol.bright(false, true, 100, 100), l.sent.last { it[3].toInt() == 0 })
-        s.power(true); advanceTimeBy(1_000); runCurrent()
-        assertContentEquals(Protocol.bright(true, true, 30, 30), l.sent.last())
+        S.setPower(true); advanceTimeBy(1_000); runCurrent()
+        assertContentEquals(Protocol.bright(true, true, 30, 30), l.sent.last { it[1] == 0x8D.toByte() && it[3].toInt() == 0 })
     }
 
     @Test fun mayBanThiGuiLai() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s)
-        l.busy = 3; s.color(7); advanceTimeBy(1_000); runCurrent()
+        l.busy = 3; s.send(Protocol.color(true, 7, 7, false), 2); advanceTimeBy(1_000); runCurrent()
         assertContentEquals(Protocol.color(true, 7, 7, false), l.sent.single())
     }
 
@@ -91,7 +106,7 @@ class BoxSessionTest {
 
     @Test fun matNoiThiBoLenhCu() = runTest {
         val l = FakeLink(); val s = mo(l); noi(l, s)
-        l.busy = 1; s.color(1); l.connected.value = false; runCurrent(); advanceTimeBy(500); runCurrent()
+        l.busy = 1; S.setColor(1); l.connected.value = false; runCurrent(); advanceTimeBy(500); runCurrent()
         assertEquals(0, l.sent.size)
     }
 
@@ -109,6 +124,30 @@ class BoxSessionTest {
 
     @Test fun hopLenhChuKhongNhanKhung2E() = runTest {
         val l = FakeLink(); l.textBox.value = true; val s = mo(l); s.connect("A"); l.connected.value = true
-        s.color(5); s.power(false); advanceTimeBy(5_000); runCurrent(); assertEquals(0, l.sent.size)
+        S.setColor(5); S.setPower(false); advanceTimeBy(5_000); runCurrent(); assertEquals(0, l.sent.count { it[0].toInt() == 0x2E })
+    }
+
+    @Test fun timHopTuDungSauBayGiay() = runTest {
+        val l = FakeLink(); val s = mo(l); s.scan(); assertTrue(S.scanning.value); advanceTimeBy(6_900); runCurrent(); assertEquals(0, l.dung)
+        l.found.value = listOf(BoxDev("A", "CZH2-A", -50)); runCurrent(); assertEquals("CZH2-A", S.devices.single().name)
+        advanceTimeBy(200); runCurrent(); assertEquals(1, l.dung); assertFalse(S.scanning.value)
+    }
+    @Test fun saiLoaiHopThiThoiThuLai() = runTest {
+        val l = FakeLink(); val s = mo(l); s.connect("A"); l.error.value = "Không đúng loại"; l.saiLoai.value = true; runCurrent(); l.connects.clear()
+        advanceTimeBy(300_000); runCurrent(); assertEquals(0, l.connects.size); assertEquals("Không đúng loại", S.scanErr.value); assertFalse(s.wants)
+    }
+    @Test fun moAppThiTuNoiHopLanTruoc() = runTest {
+        val l = FakeLink(BtState.UNKNOWN); mo(l); S.savedMac = "A"; S.autoConnect(); assertEquals(0, l.connects.size)
+        l.state.value = BtState.ON; runCurrent(); assertEquals(listOf("A"), l.connects.take(1))
+    }
+    @Test fun hopTraLoiThiAppDocDuoc() = runTest {
+        val l = FakeLink(); val s = mo(l); noi(l, s); l.incoming.emit(Protocol.frame(0x7C, 0x0D, 0x0D, 3)); runCurrent()
+        assertEquals(listOf(0x0D, 3), S.fac!!.toList())
+    }
+    @Test fun khongHoiCheDoKhiVuaDoiMau() = runTest {
+        val l = FakeLink(); val s = mo(l); noi(l, s); advanceTimeBy(9_000); runCurrent()
+        assertTrue(l.sent.any { it.contentEquals(Protocol.query(2)) }, "rảnh thì 4 giây hỏi lại chế độ đèn một lần")
+        l.sent.clear(); repeat(20) { S.setColor(it); advanceTimeBy(1_000) }
+        assertFalse(l.sent.any { it.contentEquals(Protocol.query(2)) })
     }
 }

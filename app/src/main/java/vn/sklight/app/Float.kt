@@ -29,7 +29,7 @@ import kotlin.math.sin
 
 /**
  * Nút nổi + màn hình nổi (bảng điều khiển nhỏ) hiện trên ứng dụng khác. Vẽ bằng View thường vì nằm ngoài cửa sổ của app.
- * Kiểu chọn ở Cài đặt giao diện ([S.floatStyle]): 0 kiểu gốc (có chữ), 1 kính mờ, 2 thanh viên thuốc, 3 quạt tròn, 4 khối nổi 3D, 5 cột neon.
+ * Kiểu chọn ở Cài đặt giao diện ([SA.floatStyle]): 0 kiểu gốc (có chữ), 1 kính mờ, 2 thanh viên thuốc, 3 quạt tròn, 4 khối nổi 3D, 5 cột neon.
  */
 @SuppressLint("StaticFieldLeak", "SetTextI18n")
 object FloatButton {
@@ -51,9 +51,9 @@ object FloatButton {
     /** Hiện khi công tắc bật, đã có quyền hiển thị trên ứng dụng khác, và app không đang mở trên màn hình. */
     fun sync(ctx: Context) {
         val c = ctx.applicationContext
-        val want = S.floatOn.value && !S.appVisible && try { Settings.canDrawOverlays(c) } catch (e: Exception) { false }
+        val want = SA.floatOn.value && !S.appVisible && try { Settings.canDrawOverlays(c) } catch (e: Exception) { false }
         if (!want) { hide(c); return }
-        if (root != null && (shownStyle != S.floatStyle.intValue || shownSize != S.floatSize.intValue || shownMascot != S.floatMascot.intValue)) hide(c)
+        if (root != null && (shownStyle != SA.floatStyle.intValue || shownSize != SA.floatSize.intValue || shownMascot != SA.floatMascot.intValue)) hide(c)
         try { show(c) } catch (e: Exception) { hide(c) }
     }
 
@@ -64,7 +64,7 @@ object FloatButton {
         root = null; bubble = null; shownStyle = -1; shifted = 0
     }
 
-    private fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density * S.floatSize.intValue / 100f).toInt()
+    private fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density * SA.floatSize.intValue / 100f).toInt()
     private var shownSize = 100
     private fun box(color: Int, stroke: Int, radius: Float, sw: Int = 2) = GradientDrawable().apply { setColor(color); setStroke(sw, stroke); cornerRadius = radius }
     private fun oval(color: Int, stroke: Int = 0, sw: Int = 0) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color); if (sw > 0) setStroke(sw, stroke) }
@@ -146,14 +146,14 @@ object FloatButton {
     private fun openApp(c: Context) { try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     private fun brightBy(d: Int) = S.setBright((S.bri[S.zone.intValue] + d).coerceIn(0, 100))
     private fun nextScene() { val n = Scenes.all().size; if (n > 0) Scenes.apply((S.sceneSel.intValue + 1).mod(n)) }
-    private fun askMic(c: Context, p: View) { S.pendingMic = true; openApp(c); p.visibility = View.GONE }
+    private fun askMic(c: Context, p: View) { SA.pendingMic = true; openApp(c); p.visibility = View.GONE }
     private fun lpw(w: Int, h: Int, l: Int = 0, t: Int = 0) = LinearLayout.LayoutParams(w, h).apply { leftMargin = l; topMargin = t }
     private fun hrow(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun show(c: Context) {
         if (root != null) return
-        val st = S.floatStyle.intValue.coerceIn(1, STYLES.size - 1)
+        val st = SA.floatStyle.intValue.coerceIn(1, STYLES.size - 1)
         val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val vertical = st == 5
         val all = LinearLayout(c).apply {
@@ -174,7 +174,7 @@ object FloatButton {
             else -> { p.background = box(Color.WHITE, BD, dp(c, 12).toFloat()); p.setPadding(pad, pad, pad, pad) }
         }
         p.visibility = View.GONE
-        val mw = if (S.floatMascot.intValue > 0) Mascot.view(c, S.floatMascot.intValue) else null
+        val mw = if (SA.floatMascot.intValue > 0) Mascot.view(c, SA.floatMascot.intValue) else null
         val bsz = if (mw != null) 72 else 56
         val b = ImageView(c).apply {
             if (mw == null) {
@@ -223,7 +223,7 @@ object FloatButton {
         fun binBg(hot: Boolean) = oval(if (hot) 0xFFF44336.toInt() else 0xCC15161C.toInt(), Color.WHITE, dp(c, 2))
         fun showBin() {
             if (bin != null) return
-            val v = TextView(c).apply { text = "\u2715"; gravity = Gravity.CENTER; textSize = 24f * S.floatSize.intValue / 100f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; background = binBg(false) }
+            val v = TextView(c).apply { text = "\u2715"; gravity = Gravity.CENTER; textSize = 24f * SA.floatSize.intValue / 100f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; background = binBg(false) }
             val bl = WindowManager.LayoutParams(binSize, binSize, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT
             ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = binGap }
@@ -253,7 +253,7 @@ object FloatButton {
                     val off = moved && bin != null && overBin(e)
                     hideBin()
                     if (off) {
-                        S.floatOn.value = false; S.saveSettings(); hide(c); S.syncService(c)
+                        SA.floatOn.value = false; S.saveSettings(); hide(c); SA.syncService(c)
                         Notice.show(c, L.tr("Đã tắt nút nổi. Bật lại ở thẻ Khi lái xe."), true)
                     } else if (!moved) toggle()
                 }
@@ -262,7 +262,7 @@ object FloatButton {
             true
         }
         try { wm.addView(all, l) } catch (e: Exception) { return }
-        root = all; bubble = b; mv = mw; shownMascot = S.floatMascot.intValue; shownStyle = st; shownSize = S.floatSize.intValue; shifted = 0
+        root = all; bubble = b; mv = mw; shownMascot = SA.floatMascot.intValue; shownStyle = st; shownSize = SA.floatSize.intValue; shifted = 0
     }
 
     /** Dựng lại nội dung bảng theo trạng thái hiện tại và kiểu đang chọn. */
@@ -281,7 +281,7 @@ object FloatButton {
                 val r1 = hrow(c)
                 r1.addView(key(c, 0, if (S.on.value) led() else 0xFF9AA0B0.toInt(), kb()) { S.setPower(!S.on.value); again() }, lpw(k, k))
                 r1.addView(key(c, 1, Color.WHITE, kb()) { brightBy(-10); again() }, lpw(k, k, gap))
-                r1.addView(TextView(c).apply { text = "${S.bri[S.zone.intValue]}%"; gravity = Gravity.CENTER; textSize = 17f * S.floatSize.intValue / 100f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, wrap, 1f))
+                r1.addView(TextView(c).apply { text = "${S.bri[S.zone.intValue]}%"; gravity = Gravity.CENTER; textSize = 17f * SA.floatSize.intValue / 100f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, wrap, 1f))
                 r1.addView(key(c, 2, Color.WHITE, kb()) { brightBy(10); again() }, lpw(k, k))
                 p.addView(r1)
                 if (scenes.isNotEmpty()) {
@@ -289,7 +289,7 @@ object FloatButton {
                     scenes.take(6).forEachIndexed { i, sc -> r2.addView(dot(c, sc, S.sceneSel.intValue == i) { Scenes.apply(i); again() }, lpw(dp(c, 30), dp(c, 30), if (i == 0) 0 else dp(c, 8))) }
                     p.addView(r2, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(c, 12) })
                     val name = scenes.getOrNull(S.sceneSel.intValue)?.name ?: ""
-                    if (name.isNotEmpty()) p.addView(TextView(c).apply { text = L.tr(name); textSize = 12f * S.floatSize.intValue / 100f; setTextColor(0xFFC3C9D6.toInt()) }, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(c, 6) })
+                    if (name.isNotEmpty()) p.addView(TextView(c).apply { text = L.tr(name); textSize = 12f * SA.floatSize.intValue / 100f; setTextColor(0xFFC3C9D6.toInt()) }, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(c, 6) })
                 }
                 val r3 = hrow(c)
                 if (vi) r3.addView(key(c, 3, PINK, kb()) { askMic(c, p) }, lpw(k, k))
@@ -342,7 +342,7 @@ object FloatButton {
     private fun btn(c: Context, text: String, sel: Boolean = false, onClick: () -> Unit) = TextView(c).apply {
         this.text = text
         gravity = Gravity.CENTER
-        textSize = 13f * S.floatSize.intValue / 100f
+        textSize = 13f * SA.floatSize.intValue / 100f
         setTextColor(TXT)
         typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         minHeight = dp(c, 46)
@@ -359,7 +359,7 @@ object FloatButton {
         val row = hrow(c)
         row.addView(btn(c, L.tr(if (S.on.value) "Tắt đèn" else "Bật đèn")) { S.setPower(!S.on.value); again() }, LinearLayout.LayoutParams(dp(c, 76), wrap))
         row.addView(btn(c, "−") { brightBy(-10); again() }, LinearLayout.LayoutParams(dp(c, 46), wrap).apply { leftMargin = gap })
-        row.addView(TextView(c).apply { text = "${S.bri[S.zone.intValue]}%"; gravity = Gravity.CENTER; textSize = 16f * S.floatSize.intValue / 100f; setTextColor(0xFFC4127F.toInt()); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, wrap, 1f))
+        row.addView(TextView(c).apply { text = "${S.bri[S.zone.intValue]}%"; gravity = Gravity.CENTER; textSize = 16f * SA.floatSize.intValue / 100f; setTextColor(0xFFC4127F.toInt()); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, wrap, 1f))
         row.addView(btn(c, "+") { brightBy(10); again() }, LinearLayout.LayoutParams(dp(c, 46), wrap))
         p.addView(row)
         Scenes.all().withIndex().chunked(2).forEach { pair ->
@@ -372,7 +372,7 @@ object FloatButton {
             p.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap).apply { topMargin = gap })
         }
         p.addView(TextView(c).apply {
-            text = L.tr("Mở SK Light"); gravity = Gravity.CENTER; textSize = 13f * S.floatSize.intValue / 100f; setTextColor(0xFFC4127F.toInt()); typeface = Typeface.DEFAULT_BOLD; minHeight = dp(c, 44)
+            text = L.tr("Mở SK Light"); gravity = Gravity.CENTER; textSize = 13f * SA.floatSize.intValue / 100f; setTextColor(0xFFC4127F.toInt()); typeface = Typeface.DEFAULT_BOLD; minHeight = dp(c, 44)
             setOnClickListener { openApp(c); p.visibility = View.GONE }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap).apply { topMargin = dp(c, 4) })
     }

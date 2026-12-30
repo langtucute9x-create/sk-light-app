@@ -110,7 +110,7 @@ fun DevDialog(onClose: () -> Unit) {
                 }
             } else if (list.isEmpty()) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(12))).background(ChipBg).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val bt = S.ble.btState
+                    val bt = SA.ble.btState
                     T(when { bt == 1 -> "Máy này không có Bluetooth"; bt == 2 -> "Bluetooth đang tắt"; S.scanning.value -> "Đang tìm hộp đèn…"; else -> "Chưa thấy hộp nào" }, 14, FontWeight.Bold, align = TextAlign.Center)
                     Spacer(Modifier.height(4.dp))
                     T(when (bt) {
@@ -119,7 +119,7 @@ fun DevDialog(onClose: () -> Unit) {
                         else -> "Kiểm tra hộp đã có điện, Bluetooth và vị trí của máy đang bật, và không có máy khác đang nối với hộp."
                     }, 12, color = Grey, align = TextAlign.Center)
                     // Chẩn đoán: phân biệt "máy không quét được Bluetooth LE" (màn hình xe dùng module Bluetooth riêng cho gọi điện) với "không có hộp ở gần"
-                    val err = S.ble.scanErr.value; val n = S.ble.seenAll.value
+                    val err = S.scanErr.value; val n = SA.ble.seenAll.value
                     if (bt == 0 && (err.isNotEmpty() || (!S.scanning.value && n >= 0))) {
                         Spacer(Modifier.height(8.dp))
                         T(when {

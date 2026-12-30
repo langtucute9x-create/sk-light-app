@@ -1,6 +1,6 @@
 package vn.sklight.app
 
-actual fun gio(): Long = System.currentTimeMillis()
+actual fun gioMay(): Long = System.currentTimeMillis()
 actual fun lich(ms: Long): Lich {
     val c = java.util.Calendar.getInstance().apply { timeInMillis = ms }
     fun g(f: Int) = c.get(f)

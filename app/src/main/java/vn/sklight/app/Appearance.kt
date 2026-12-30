@@ -239,18 +239,18 @@ fun AppearanceIdle() {
     Card {
         GroupTitle(Icons.Filled.Wallpaper, "Nút nổi và màn hình nổi", 16)
         Spacer(Modifier.height(12.dp))
-        FloatPreview(S.floatStyle.intValue)
+        FloatPreview(SA.floatStyle.intValue)
         Spacer(Modifier.height(8.dp))
-        Fold(open, "fIcon", "Biểu tượng nút nổi", Mascot.NAMES[S.floatMascot.intValue.coerceIn(0, Mascot.NAMES.size - 1)]) {
-            Grid(listOf(1, 4, 5), 3) { i, m -> Chip(Mascot.NAMES[i], S.floatMascot.intValue == i, m, 44.dp, 12) { S.floatMascot.intValue = i; S.saveSettings(); FloatButton.sync(ctx) } }
+        Fold(open, "fIcon", "Biểu tượng nút nổi", Mascot.NAMES[SA.floatMascot.intValue.coerceIn(0, Mascot.NAMES.size - 1)]) {
+            Grid(listOf(1, 4, 5), 3) { i, m -> Chip(Mascot.NAMES[i], SA.floatMascot.intValue == i, m, 44.dp, 12) { SA.floatMascot.intValue = i; S.saveSettings(); FloatButton.sync(ctx) } }
         }
         Divider()
-        Fold(open, "fSize", "Kích thước nút nổi", "${S.floatSize.intValue}%") {
-            Grid(listOf(60, 80, 100, 125, 150, 175, 200, 250), 4) { v, m -> Chip("$v%", S.floatSize.intValue == v, m, 44.dp, 12) { S.floatSize.intValue = v; S.saveSettings(); FloatButton.sync(ctx) } }
+        Fold(open, "fSize", "Kích thước nút nổi", "${SA.floatSize.intValue}%") {
+            Grid(listOf(60, 80, 100, 125, 150, 175, 200, 250), 4) { v, m -> Chip("$v%", SA.floatSize.intValue == v, m, 44.dp, 12) { SA.floatSize.intValue = v; S.saveSettings(); FloatButton.sync(ctx) } }
         }
         Divider()
-        Fold(open, "fStyle", "Kiểu màn hình nổi", FloatButton.STYLES[S.floatStyle.intValue.coerceIn(0, FloatButton.STYLES.size - 1)]) {
-            Grid(listOf(5, 1, 2, 3, 4), 2) { i, m -> Chip(FloatButton.STYLES[i], S.floatStyle.intValue == i, m, 44.dp, 12) { S.floatStyle.intValue = i; S.saveSettings(); FloatButton.sync(ctx) } }
+        Fold(open, "fStyle", "Kiểu màn hình nổi", FloatButton.STYLES[SA.floatStyle.intValue.coerceIn(0, FloatButton.STYLES.size - 1)]) {
+            Grid(listOf(5, 1, 2, 3, 4), 2) { i, m -> Chip(FloatButton.STYLES[i], SA.floatStyle.intValue == i, m, 44.dp, 12) { SA.floatStyle.intValue = i; S.saveSettings(); FloatButton.sync(ctx) } }
         }
     }
     Card {

@@ -1,92 +1,95 @@
 package vn.sklight.app
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
 /**
- * Điều khiển một hộp đèn: thứ tự lệnh lúc mới nối, hàng đợi gửi, tự nối lại. Nhịp thời gian lấy theo BleLed của app Android.
+ * Đường nối hộp đèn của iPhone: đưa trạng thái của [link] vào S, tự nối lại đúng hộp đã chọn. Luật gửi và đọc khung nằm ở [HopChung].
  * Mọi hàm gọi trên luồng giao diện; [scope] cũng phải chạy trên luồng giao diện.
  */
-class BoxSession(private val link: BleLink, private val scope: CoroutineScope) {
-    private class Item(val key: Int, val data: ByteArray)
-
-    private val q = ArrayDeque<Item>()
-    private var pump: Job? = null
-    private var hello: Job? = null
-    private var again: Job? = null
+class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() {
+    override val hang = HangDoi({ link.connected.value }, { if (txt) 80L else 40L }) { link.write(it) }
     private var want: String? = null
-    private var bri = 100
+    private var lan = 0                                  // số lần nối lại liền nhau chưa được: nối lại thưa dần để đỡ tốn pin
+    private var daNoi = false
+    private val noiLai: Viec = Viec { thuLai() }
+    private val hetQuet: Viec = Viec { stopScan() }
+
+    override val busy: Boolean get() = want != null
+    override val ready: Boolean get() = link.state.value == BtState.ON
+    override val wants: Boolean get() = want != null
+    override val mtu: Int get() = link.mtu
 
     init {
-        scope.launch {
-            combine(link.connected, link.state) { c, b -> c to b }.distinctUntilChanged().collect { (c, b) ->
-                again?.cancel()
-                if (c) { if (hello == null) hello = scope.launch { greet() } }
-                else {
-                    hello?.cancel(); hello = null; pump?.cancel(); pump = null; q.clear()
-                    if (want != null && b == BtState.ON) again = scope.launch { reconnect() }
-                }
-            }
-        }
-        scope.launch {
-            var off = false
-            link.state.collect { b ->
-                if (b == BtState.ON && off && !link.connected.value) want?.let { link.connect(it) }
-                off = b != BtState.ON
-            }
-        }
+        scope.launch { combine(link.connected, link.state) { c, b -> c to b }.distinctUntilChanged().collect { (c, b) -> doi(c, b) } }
+        scope.launch { link.found.collect { l -> S.devices.clear(); for (d in l) S.devices.add(Dev(d.name, d.id, d.rssi)) } }
+        scope.launch { link.incoming.collect { if (link.textBox.value) Tx.rx(it) else nhan(it) } }
+        scope.launch { link.error.collect { e -> S.scanErr.value = e ?: "" } }
+        // nối được nhưng không phải hộp đèn SK: thôi thử lại, để người dùng chọn hộp khác
+        scope.launch { link.saiLoai.collect { if (it) { want = null; noiLai.huy(); S.conn.value = "Không điều khiển được hộp này" } } }
     }
 
-    fun scan() { if (link.state.value == BtState.ON) link.scan() }
-
-    fun connect(id: String) {
-        want = id; link.stopScan(); again?.cancel()
-        if (link.state.value == BtState.ON) { link.connect(id); again = scope.launch { reconnect() } }
+    private var btCu = BtState.UNKNOWN
+    private fun doi(c: Boolean, b: BtState) {
+        val moiBat = b == BtState.ON && btCu != BtState.ON; btCu = b
+        if (c && !daNoi) { daNoi = true; noiXong(); return }
+        if (!c && daNoi) {
+            daNoi = false; hang.xoa(); S.lostAt = gio(); S.connected.value = false
+            S.conn.value = if (want != null) "Mất kết nối" else "Chưa kết nối"
+        }
+        if (c || Demo.on.value) return
+        if (b != BtState.ON) {
+            noiLai.huy(); stopScan()
+            if (b == BtState.OFF) S.conn.value = "Bluetooth đang tắt"
+        } else if (moiBat) { lan = 0; val m = want; S.conn.value = "Chưa kết nối"; if (m != null) connect(m) else S.autoConnect() }
+        else if (want != null) henThu()
     }
 
-    fun disconnect() { want = null; again?.cancel(); link.disconnect() }
+    override fun scan() {
+        if (!ready || S.scanning.value) return
+        S.devices.clear(); S.scanErr.value = ""; S.scanning.value = true
+        link.scan(); hetQuet.sau(7000)
+    }
+    override fun stopScan() { hetQuet.huy(); if (S.scanning.value) { S.scanning.value = false; link.stopScan() } }
 
-    fun power(on: Boolean) = put(1, if (on) Protocol.bright(true, true, bri, bri) else Protocol.bright(false, true, 100, 100))
-    fun brightness(v: Int) { bri = v.coerceIn(0, 100); put(1, Protocol.bright(true, true, bri, bri)) }
-    fun color(rgb: Int) = put(2, Protocol.color(true, rgb, rgb, false))
+    override fun connect(mac: String) {
+        if (Demo.on.value) Demo.stop(false)          // chọn hộp thật thì thoát chế độ demo
+        stopScan(); S.userOff = false
+        want = mac; S.savedMac = mac; S.loadBoxPos(mac)
+        quenHopTruoc(); X.clear()
+        lan = 0; S.conn.value = "Đang kết nối…"
+        S.devices.firstOrNull { it.mac == mac }?.let { S.devName.value = it.name; tenHop(mac, it.name) }
+        if (ready) { link.connect(mac); henThu() }
+    }
 
-    /** Hộp vừa nối cần 0,8 giây mới sẵn sàng; các lệnh hỏi gửi sau gói mở app 0,7 giây. */
-    private suspend fun greet() {
-        delay(800)
-        val f = Protocol.init()
-        put(-1, f[0]); delay(700)
-        for (x in f.drop(1)) put(-1, x)
+    override fun disconnect() {
+        if (Demo.on.value) { Demo.stop(false); return }
+        want = null; noiLai.huy(); link.disconnect(); hang.xoa()
+        daNoi = false; S.connected.value = false; S.conn.value = "Chưa kết nối"
     }
 
     /** Thử lại sau 1,2 giây hai lần đầu, rồi thưa dần tới 60 giây; luôn đúng hộp đã chọn. */
-    private suspend fun reconnect() {
-        var n = 0
-        while (true) {
-            delay(if (n < 2) 1_200L else min(3_000L shl min(n - 2, 5), 60_000L)); n++
-            if (link.connected.value) return
-            link.connect(want ?: return)
-        }
-    }
+    private fun henThu() = noiLai.sau(if (lan < 2) 1_200L else min(3_000L shl min(lan - 2, 5), 60_000L))
+    private fun thuLai() { lan++; if (link.connected.value) return; link.connect(want ?: return); henThu() }
 
-    /** [key] >= 0: lệnh mới cùng loại thay lệnh cũ còn chờ, để kéo thanh màu không dồn lệnh. */
-    private fun put(key: Int, data: ByteArray) {
-        if (!link.connected.value || link.textBox.value) return
-        if (key >= 0) q.removeAll { it.key == key }
-        q.addLast(Item(key, data))
-        if (pump?.isActive != true) pump = scope.launch { run() }
-    }
+    // iPhone không cho biết tên hộp khi nối thẳng hộp đã chọn từ trước: nhớ tên theo mã hộp
+    private fun tenHop(mac: String, ten: String) = may.kho("hop").ghi { dat("ten_$mac", ten) }
 
-    private suspend fun run() {
-        while (true) {
-            val x = q.removeFirstOrNull() ?: return
-            var tries = 0
-            while (!link.write(x.data) && tries++ < 8) delay(120)          // máy báo bận: giữ gói, thử lại
-            delay(40)
-        }
+    private fun noiXong() {
+        val mac = want ?: return
+        noiLai.huy(); lan = 0
+        txt = link.textBox.value
+        val ten = link.name.value ?: may.kho("hop").chuoi("ten_$mac")
+        if (ten.isNotEmpty()) tenHop(mac, ten)
+        connAt = gio(); S.rssi.intValue = 0
+        S.devName.value = ten; S.conn.value = "Đã kết nối"
+        S.lostAt = 0L; S.quietUntil = 0L
+        S.isCzh.value = ten.contains("CZH2"); S.txt.value = txt
+        S.connected.value = true
+        Notice.show(L.tr("Đã kết nối với $ten"))
+        if (txt) henGio.sau(800) { if (S.connected.value) Tx.onConnected() } else hoiHop(mac)
     }
 }

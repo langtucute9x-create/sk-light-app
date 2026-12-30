@@ -48,20 +48,20 @@ object AlertBridge {
         val m = SPEED.matcher(body)
         val kmh = if (m.find()) m.group(1)?.toIntOrNull() ?: 0 else 0
         h.post {
-            if (S.navLog.firstOrNull() != line) {
-                S.navLog.add(0, line)
-                while (S.navLog.size > 15) S.navLog.removeAt(S.navLog.size - 1)
+            if (SA.navLog.firstOrNull() != line) {
+                SA.navLog.add(0, line)
+                while (SA.navLog.size > 15) SA.navLog.removeAt(SA.navLog.size - 1)
             }
-            if (kmh > 0) S.signSeen.value = "$kmh km/h (${s.pkg})"
+            if (kmh > 0) SA.signSeen.value = "$kmh km/h (${s.pkg})"
         }
     }
 
     /** Ghi thông báo thô đủ trường (kể cả khi không có chữ tiêu đề/nội dung) để dò app dẫn đường như Vietmap S2OBU. */
     @JvmStatic fun onDump(line: String) {
         h.post {
-            if (S.navDump.firstOrNull() != line) {
-                S.navDump.add(0, line)
-                while (S.navDump.size > 8) S.navDump.removeAt(S.navDump.size - 1)
+            if (SA.navDump.firstOrNull() != line) {
+                SA.navDump.add(0, line)
+                while (SA.navDump.size > 8) SA.navDump.removeAt(SA.navDump.size - 1)
             }
         }
     }
@@ -343,5 +343,5 @@ object AlertBridge {
         else { tsend("<06${hex6(Tx.col[0])}>"); tsend("<02000${Tx.bri[0].coerceIn(1, 9)}>") }
     }
 
-    private fun toast(t: String) = Notice.show(S.app, L.tr(t), true)
+    private fun toast(t: String) = Notice.show(SA.app, L.tr(t), true)
 }

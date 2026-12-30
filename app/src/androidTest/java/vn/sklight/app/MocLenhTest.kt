@@ -20,14 +20,14 @@ class MocLenhTest {
     private val khung = java.util.Collections.synchronizedList(ArrayList<String>())
 
     @Before fun mo() = ins.runOnMainSync {
-        S.init(ins.targetContext)
+        SA.init(ins.targetContext)
         // 2E90029C.. = CarLive tự hỏi trạng thái xe theo đồng hồ riêng, không do thao tác nào nên không vào mốc
-        S.ble.ngheLenh = { d -> d.joinToString("") { "%02X".format(it) }.let { if (!it.startsWith("2E90029C")) khung.add(it) } }
+        SA.ble.ngheLenh = { d -> d.joinToString("") { "%02X".format(it) }.let { if (!it.startsWith("2E90029C")) khung.add(it) } }
     }
 
-    @After fun dong() = ins.runOnMainSync { S.ble.ngheLenh = null; Auto.leave(); S.connected.value = false; Act.ok.value = false }
+    @After fun dong() = ins.runOnMainSync { SA.ble.ngheLenh = null; Auto.leave(); S.connected.value = false; Act.ok.value = false }
 
-    private fun hopChu(v: Boolean) { val f = BleLed::class.java.getDeclaredField("txt"); f.isAccessible = true; f.setBoolean(S.ble, v) }
+    private fun hopChu(v: Boolean) { val f = HopChung::class.java.getDeclaredField("txt"); f.isAccessible = true; f.setBoolean(S.ble, v) }
 
     private fun datLai() {
         S.txt.value = false; hopChu(false); S.connected.value = true; Act.ok.value = true; S.syncUntil = 0L

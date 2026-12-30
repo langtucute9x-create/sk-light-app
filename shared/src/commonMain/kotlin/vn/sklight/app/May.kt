@@ -6,11 +6,13 @@ import androidx.compose.ui.text.font.FontWeight
 /** Những thứ mỗi máy làm một kiểu. Phần chung chỉ gọi qua đây, không gọi thẳng Android hay iOS. */
 interface May {
     val laIphone: Boolean
+    /** Số phiên bản app, ví dụ "1.4.273". */
+    val phienBan: String
     fun kho(ten: String): Kho
     /** Đọc một tệp trong composeResources, ví dụ "files/lang.tsv". */
     fun docTep(duong: String): ByteArray
     /** Dòng thông báo của hệ thống khi app không ở trước mặt. */
-    fun bao(chu: String, lau: Boolean)
+    fun bao(chu: String, lau: Boolean = false)
     fun moTrang(url: String)
     fun giuManSang(giu: Boolean)
 }
@@ -42,7 +44,10 @@ class Viec(private val chay: () -> Unit) {
 }
 
 /** Giờ hiện tại, ms từ 1970. Người dùng chỉnh đồng hồ thì số này nhảy theo. */
-expect fun gio(): Long
+fun gio(): Long = gioThu?.invoke() ?: gioMay()
+/** Chỉ bài kiểm thử gán, để đồng hồ chạy cùng nhịp với [henGio] giả. */
+var gioThu: (() -> Long)? = null
+expect fun gioMay(): Long
 /** Số ms từ lúc máy bật, tính cả lúc ngủ; không nhảy khi chỉnh đồng hồ. */
 expect fun daBat(): Long
 

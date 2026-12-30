@@ -38,7 +38,7 @@ object Hoi {
     private fun two(word: String) = listOf("$word 1", "$word 2")
 
     private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, opt: Opt? = null, kind: Int = -1) =
-        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); S.syncService(); null }, opt, if (kind >= 0) intArrayOf(kind) else IntArray(0))
+        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); SA.syncService(); null }, opt, if (kind >= 0) intArrayOf(kind) else IntArray(0))
 
     val FEATS: List<Feat> by lazy {
         listOf(

@@ -24,6 +24,11 @@ class IosBleLink : BleLink {
     override val connected = MutableStateFlow(false)
     override val textBox = MutableStateFlow(false)
     override val error = MutableStateFlow<String?>(null)
+    override val saiLoai = MutableStateFlow(false)
+    override val name = MutableStateFlow<String?>(null)
+    override val mtu: Int get() = cur?.maximumWriteValueLengthForType(wType)?.toInt() ?: 20
+    private var nch: CBCharacteristic? = null
+    private var baoLoi = 0                                  // số lần bật báo không được cho lần nối này
     override val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val events = Events()
@@ -43,6 +48,7 @@ class IosBleLink : BleLink {
 
     /** iPhone giữ yêu cầu nối cho tới khi hộp có điện lại, nên gọi lại nhiều lần cũng không sao. */
     override fun connect(id: String) {
+        error.value = null; saiLoai.value = false
         val old = cur
         if (old != null && old.identifier.UUIDString != id) { clear(); central.cancelPeripheralConnection(old) }
         val p = seen[id] ?: (central.retrievePeripheralsWithIdentifiers(listOf(NSUUID(uUIDString = id))).firstOrNull() as? CBPeripheral)
@@ -54,7 +60,7 @@ class IosBleLink : BleLink {
 
     override fun disconnect() { val p = cur; clear(); if (p != null) central.cancelPeripheralConnection(p) }
 
-    override suspend fun write(frame: ByteArray): Boolean {
+    override fun write(frame: ByteArray): Boolean {
         val p = cur ?: return false; val c = wch ?: return false
         if (wType == CBCharacteristicWriteWithoutResponse && !p.canSendWriteWithoutResponse) return false
         val max = p.maximumWriteValueLengthForType(wType).toInt().coerceAtLeast(20)
@@ -64,7 +70,7 @@ class IosBleLink : BleLink {
     }
 
     private fun clear() { cur = null; lost() }
-    private fun lost() { wch = null; waiting.clear(); connected.value = false }
+    private fun lost() { wch = null; nch = null; baoLoi = 0; waiting.clear(); connected.value = false }
     private fun mine(p: CBPeripheral) = p.identifier.UUIDString == cur?.identifier?.UUIDString
 
     private fun short(u: CBUUID) = u.UUIDString.uppercase()
@@ -83,8 +89,8 @@ class IosBleLink : BleLink {
             val ww = chs(s).firstOrNull { it.has(CBCharacteristicPropertyWrite) || it.has(CBCharacteristicPropertyWriteWithoutResponse) }
             if (nn != null && ww != null) { n = nn; w = ww; text = true; if (ww.has(CBCharacteristicPropertyWrite)) wType = CBCharacteristicWriteWithResponse; break }
         }
-        if (w == null) { error.value = "Không điều khiển được hộp này. Hộp không đúng loại hoặc đang bận."; return }
-        wch = w; textBox.value = text
+        if (w == null) { clear(); central.cancelPeripheralConnection(p); error.value = "Không điều khiển được hộp này. Hộp không đúng loại hoặc đang bận."; saiLoai.value = true; return }
+        wch = w; nch = n; textBox.value = text; name.value = p.name
         if (n != null) p.setNotifyValue(true, n) else ready()
     }
 
@@ -136,7 +142,14 @@ class IosBleLink : BleLink {
         }
 
         @ObjCSignatureOverride
-        override fun peripheral(peripheral: CBPeripheral, didUpdateNotificationStateForCharacteristic: CBCharacteristic, error: NSError?) { if (mine(peripheral) && wch != null) ready() }
+        override fun peripheral(peripheral: CBPeripheral, didUpdateNotificationStateForCharacteristic: CBCharacteristic, error: NSError?) {
+            if (!mine(peripheral) || wch == null) return
+            val n = nch
+            if (error == null || n == null) { ready(); return }
+            // không bật được báo thì app không đọc được gì từ hộp: thử lại một lần, vẫn hỏng thì ngắt để lần nối sau làm lại từ đầu
+            if (baoLoi++ == 0) { peripheral.setNotifyValue(true, n); return }
+            lost(); this@IosBleLink.error.value = "Hộp không trả lời app. Đang thử nối lại."; central.cancelPeripheralConnection(peripheral)
+        }
 
         @ObjCSignatureOverride
         override fun peripheral(peripheral: CBPeripheral, didUpdateValueForCharacteristic: CBCharacteristic, error: NSError?) {

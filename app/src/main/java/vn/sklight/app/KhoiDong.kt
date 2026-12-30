@@ -38,8 +38,8 @@ object KhoiDong {
     fun vao(ctx: Context, ten: String, boot: Boolean, nhanh: Boolean = false, xong: () -> Unit = {}) {
         val c = ctx.applicationContext
         try {
-            S.init(c)
-            if (S.autoBoot.value && !KeepService.alive && (boot || S.bgAlways())) S.syncService(c, true)
+            SA.init(c)
+            if (SA.autoBoot.value && !KeepService.alive && (boot || SA.bgAlways())) SA.syncService(c, true)
             val p = sp(c); val lan = lanMo(c); val up = SystemClock.elapsedRealtime()
             if (!vuaKhoiDong(boot, lan, p.getInt("kdLan", -1), up, System.currentTimeMillis() - p.getLong("kdLuc", 0L), p.getLong("kdUp", 0L), nhanh)) {
                 // người dùng mở app trước khi tín hiệu khởi động tới: máy vẫn cho tự chạy
@@ -49,7 +49,7 @@ object KhoiDong {
             p.edit().putInt("kdLan", lan).putLong("kdLuc", System.currentTimeMillis()).putLong("kdUp", up).putString("kdCua", ten).putInt("kdGiay", (up / 1000).toInt()).apply()
             Greet.onBoot(c, xong)
             // tự mở giao diện nếu người dùng bật. Box khởi động xong còn tự bật launcher / app của hãng lên trước nên một lần mở hay bị đè: thử lại nhiều lần (app đã lên thì openUi tự dừng)
-            if (S.autoOpen.value) { val h = Handler(Looper.getMainLooper()); for (t in longArrayOf(4000, 12000, 25000, 45000, 70000)) h.postDelayed({ S.openUi(c, true) }, t) }
+            if (SA.autoOpen.value) { val h = Handler(Looper.getMainLooper()); for (t in longArrayOf(4000, 12000, 25000, 45000, 70000)) h.postDelayed({ SA.openUi(c, true) }, t) }
         } catch (_: Exception) { xong() }
     }
 

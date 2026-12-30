@@ -1,9 +1,10 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.mutableIntStateOf
+import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.random.Random
 
 /**
@@ -17,9 +18,8 @@ object Auto {
     /** id chế độ = SEQ_BASE + vị trí trong Seqs.list (chuỗi màu người dùng tự đặt). */
     const val SEQ_BASE = 200
     val Z2_NAMES = listOf("Màu thở", "Màu chớp", "Màu cầu vồng", "Ngược màu khu 1")
-    private val h = Handler(Looper.getMainLooper())
     private var t0 = 0L
-    private val tick = object : Runnable { override fun run() { step() } }
+    private val tick: Viec = Viec { step() }
 
     fun running() = main.intValue != 0 || z2.intValue != 0
     private var wasConn = false
@@ -52,19 +52,19 @@ object Auto {
         z2.intValue = 0
         S.saveSettings()
         if (main.intValue != 0) return
-        h.removeCallbacks(tick)
+        tick.huy()
         try { if (send && S.connected.value) S.ble.send(S.colorFrame(), 2, true) } catch (_: Exception) {}
     }
 
     /** Gọi lúc mở app: kiểu vùng 2 đã nhớ thì chạy lại (tự chờ tới khi kết nối xong). */
     fun resume() { if (running()) kick() }
 
-    private fun kick() { t0 = System.currentTimeMillis(); wasConn = S.connected.value; h.removeCallbacks(tick); h.post(tick) }
+    private fun kick() { t0 = gio(); wasConn = S.connected.value; tick.sau(0) }
 
     /** Rời chế độ tự tạo cả xe vì sắp gửi lệnh khác (không gửi lại màu). Kiểu vùng 2 đã chọn vẫn chạy tiếp. */
     fun leave() {
         main.intValue = 0
-        if (z2.intValue == 0) h.removeCallbacks(tick)
+        if (z2.intValue == 0) tick.huy()
     }
 
     private fun base1() = if (S.czone.intValue == 0) S.col[0] else S.col[1]
@@ -73,14 +73,14 @@ object Auto {
     private fun step() {
         if (!running()) return
         // mất kết nối hoặc đang tắt đèn: giữ chế độ, chờ rồi chạy tiếp
-        if (!S.connected.value) { wasConn = false; h.postDelayed(tick, 1000); return }
+        if (!S.connected.value) { wasConn = false; tick.sau(1000L); return }
         if (!wasConn) {          // vừa nối lại: hộp có thể đang ở hiệu ứng khác
             wasConn = true
             if (main.intValue != 0) S.ble.send(Protocol.effect(S.sens.intValue, S.m1, 0, 0, S.speed.intValue), 3)
         }
-        if (!S.on.value) { h.postDelayed(tick, 500); return }
-        if (System.currentTimeMillis() < S.syncUntil) { h.postDelayed(tick, 300); return }      // vừa kết nối: chờ app đọc xong trạng thái của hộp
-        val el = System.currentTimeMillis() - t0
+        if (!S.on.value) { tick.sau(500L); return }
+        if (gio() < S.syncUntil) { tick.sau(300L); return }      // vừa kết nối: chờ app đọc xong trạng thái của hộp
+        val el = gio() - t0
         val sp = 0.4 + S.speed.intValue * 0.2
         val t = (el * sp).toLong()
         val t2 = (el * (0.4 + S.z2Speed.intValue * 0.2)).toLong()
@@ -90,11 +90,11 @@ object Auto {
         if (m >= SEQ_BASE) {
             // chuỗi màu người dùng tự đặt
             val q = if (m == SEQ_BASE + 99) Seqs.preview else Seqs.list.getOrNull(m - SEQ_BASE)
-            if (q == null || q.colors.size < 2) { main.intValue = 0; S.mode.intValue = 0; if (z2.intValue != 0) h.postDelayed(tick, 200); return }
+            if (q == null || q.colors.size < 2) { main.intValue = 0; S.mode.intValue = 0; if (z2.intValue != 0) tick.sau(200L); return }
             val n = q.colors.size
             val d = if (q.smooth) 1800.0 else 700.0        // thời gian mỗi màu ở tốc độ giữa
             fun at(pos: Double): Int {
-                val k = Math.floor(pos).toInt()
+                val k = floor(pos).toInt()
                 val i0 = ((k % n) + n) % n
                 return if (q.smooth) mix(q.colors[i0], q.colors[(i0 + 1) % n], (pos - k).toFloat()) else q.colors[i0]
             }
@@ -127,7 +127,7 @@ object Auto {
                 }
                 109 -> {      // Nhịp tim: hai nhịp đập liền nhau rồi nghỉ
                     val p = (t % 1300).toInt()
-                    fun bump(c: Int, w: Int): Float { val x = (p - c).toFloat() / w; return Math.exp((-x * x).toDouble()).toFloat() }
+                    fun bump(c: Int, w: Int): Float { val x = (p - c).toFloat() / w; return exp((-x * x).toDouble()).toFloat() }
                     val f = maxOf(bump(120, 80), 0.75f * bump(420, 90))
                     val v = scale(0xFF1030, 0.07f + 0.93f * f); a = v; b = v; uni = true; next = 80L
                 }
@@ -147,18 +147,18 @@ object Auto {
                     val pal = (listOf(base1(), base2()) + S.customs.toList()).distinct().take(8).let { if (it.size >= 2) it else listOf(0xFF0000, 0x0000FF, 0x00FF00) }
                     val n = pal.size
                     val pos = el * (0.15 + S.speed.intValue * 0.12) / 1800.0
-                    fun at(x: Double): Int { val k = Math.floor(x).toInt(); val i0 = ((k % n) + n) % n; return mix(pal[i0], pal[(i0 + 1) % n], (x - k).toFloat()) }
+                    fun at(x: Double): Int { val k = floor(x).toInt(); val i0 = ((k % n) + n) % n; return mix(pal[i0], pal[(i0 + 1) % n], (x - k).toFloat()) }
                     when (m) {
                         115 -> { a = at(pos); b = at(pos + n / 2.0) }
                         116 -> {      // qua lại: khu 1 đi xuôi bảng màu, khu 2 đi ngược, tới cuối thì quay đầu
                             val span = (n - 1).toDouble()
                             val tri = { x: Double -> val y = x % (2 * span); if (y <= span) y else 2 * span - y }
                             val x1 = tri(pos); val x2 = span - x1
-                            fun lerp(x: Double): Int { val i0 = Math.floor(x).toInt().coerceIn(0, n - 1); val i1 = (i0 + 1).coerceAtMost(n - 1); return mix(pal[i0], pal[i1], (x - i0).toFloat()) }
+                            fun lerp(x: Double): Int { val i0 = floor(x).toInt().coerceIn(0, n - 1); val i1 = (i0 + 1).coerceAtMost(n - 1); return mix(pal[i0], pal[i1], (x - i0).toFloat()) }
                             a = lerp(x1); b = lerp(x2)
                         }
                         else -> {      // nháy từng màu: màu 1 sáng khu 1, rồi khu 2, rồi sang màu kế
-                            val step = Math.floor(pos * 2).toLong()
+                            val step = floor(pos * 2).toLong()
                             val col = pal[((step / 2) % n).toInt()]
                             if (step % 2 == 0L) { a = col; b = 0 } else { a = 0; b = col }
                             next = 80L
@@ -167,7 +167,7 @@ object Auto {
                 }
                 114 -> {      // Thư giãn: sáng dần 4 giây, tối dần 6 giây theo màu đang chọn (không theo thanh tốc độ)
                     val p = (el % 10000).toInt()
-                    val f = if (p < 4000) (0.5 - 0.5 * cos(Math.PI * p / 4000.0)).toFloat() else (0.5 + 0.5 * cos(Math.PI * (p - 4000) / 6000.0)).toFloat()
+                    val f = if (p < 4000) (0.5 - 0.5 * cos(PI * p / 4000.0)).toFloat() else (0.5 + 0.5 * cos(PI * (p - 4000) / 6000.0)).toFloat()
                     a = scale(base1(), 0.06f + 0.94f * f); b = scale(base2(), 0.06f + 0.94f * f)
                 }
             }
@@ -182,20 +182,19 @@ object Auto {
         }
         // Không đánh dấu là "lệnh đặt": nếu đánh dấu, mọi câu trả lời của hộp bị bỏ qua suốt lúc chế độ này chạy và các trang Cài đặt không đọc được hộp.
         if (S.alertKind.intValue == 0) S.ble.send(Protocol.color(uni, a, b, S.invert.value), 2)
-        h.postDelayed(tick, next)
+        tick.sau(next)
     }
 
     // trạng thái riêng của vài chế độ
     private var n1 = 1f; private var n2 = 1f; private var c1 = 1f; private var c2 = 1f      // nến
     private var lastBeat = -1L; private var d1 = 0xFF0000; private var d2 = 0x0000FF          // disco
 
-    private fun wave(t: Long, period: Int): Float = (0.5 - 0.5 * cos(2 * Math.PI * (t % period) / period)).toFloat()
+    private fun wave(t: Long, period: Int): Float = (0.5 - 0.5 * cos(2 * PI * (t % period) / period)).toFloat()
     private fun ch(x: Int, y: Int, f: Float) = (x + (y - x) * f).toInt().coerceIn(0, 255)
     private fun mix(x: Int, y: Int, f: Float): Int =
         (ch((x shr 16) and 255, (y shr 16) and 255, f) shl 16) or (ch((x shr 8) and 255, (y shr 8) and 255, f) shl 8) or ch(x and 255, y and 255, f)
     private fun scale(x: Int, f: Float) = mix(0, x, f)
     private fun hsv(h: Double, s: Double): Int {
-        val c = android.graphics.Color.HSVToColor(floatArrayOf(((h % 360 + 360) % 360).toFloat(), s.toFloat(), 1f))
-        return c and 0xFFFFFF
+        return hsvRgb(((h % 360 + 360) % 360).toFloat(), s.toFloat(), 1f)
     }
 }

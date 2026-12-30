@@ -85,7 +85,7 @@ object Voice {
     fun ensureSound() {
         if (System.currentTimeMillis() - mutedAt > 60000L) return
         try {
-            val am = S.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) try { if (am.isStreamMute(st)) am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (_: Exception) {}
         } catch (_: Exception) {}
     }
@@ -96,7 +96,7 @@ object Voice {
      */
     private fun quiet(on: Boolean) {
         try {
-            val am = S.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             if (on) {
                 if (!S.voiceQuiet.value || mutedStreams.isNotEmpty()) return
                 for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) {
@@ -110,7 +110,7 @@ object Voice {
     }
 
     // 1.4.263: nhớ các luồng đang tạm tắt tiếng; app bị tắt giữa lúc nghe thì lần mở sau bật tiếng lại (trước đây nhạc và lời dẫn đường có thể kẹt tắt tiếng)
-    private fun saveMuted() { try { S.app.getSharedPreferences("sklight", Context.MODE_PRIVATE).edit().putString("voiceMuted", mutedStreams.joinToString(",")).apply() } catch (e: Exception) {} }
+    private fun saveMuted() { try { SA.app.getSharedPreferences("sklight", Context.MODE_PRIVATE).edit().putString("voiceMuted", mutedStreams.joinToString(",")).apply() } catch (e: Exception) {} }
     fun unstick(c: Context) {
         try {
             val p = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
@@ -541,7 +541,7 @@ object Voice {
 
     private fun openApp() {
         if (S.appVisible) return
-        try { S.app.packageManager.getLaunchIntentForPackage(S.app.packageName)?.let { S.app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } } catch (e: Exception) {}
+        try { SA.app.packageManager.getLaunchIntentForPackage(SA.app.packageName)?.let { SA.app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } } catch (e: Exception) {}
     }
 
     /**
@@ -559,7 +559,7 @@ object Voice {
 
         // ----- lời chào (mp3) -----
         if (fc("loi chao") && (has(t, "bật") || has(t, "tắt"))) {      // "mở lời chào" là mở trang, xem bên dưới
-            val c = S.app; val g = !has(t, "tắt")
+            val c = SA.app; val g = !has(t, "tắt")
             return when {
                 fc("len xe") -> { Greet.setOpenOn(c, g); "Em đã ${st(g)} lời chào lên xe rồi" }
                 fc("xuong xe") -> { Greet.setDownOn(c, g); "Em đã ${st(g)} lời chào xuống xe rồi" }
@@ -621,7 +621,7 @@ object Voice {
         }
         if (sw == null) return null
         // ----- cảnh báo khi lái -----
-        fun alert(name: String, set: (Boolean) -> Unit): String { set(sw); S.saveSettings(); S.syncService(); return "Em đã ${st(sw)} $name rồi" }
+        fun alert(name: String, set: (Boolean) -> Unit): String { set(sw); S.saveSettings(); SA.syncService(); return "Em đã ${st(sw)} $name rồi" }
         if (fc("canh bao") && fc("het", "tat ca", "toan bo", "moi canh bao")) return alert("tất cả cảnh báo") {
             S.warnOn.value = it; S.speedWarn.value = it; S.camWarn.value = it; S.redCamWarn.value = it; S.banWarn.value = it; S.limitChgWarn.value = it
         }
@@ -633,11 +633,11 @@ object Voice {
         if (fc("gioi han") && fc("bao", "giam")) return alert("báo giới hạn tốc độ giảm") { S.limitChgWarn.value = it }
         // ----- nút nổi -----
         if (fc("nut noi", "nut no ", "nut loi")) {
-            if (sw && !(try { android.provider.Settings.canDrawOverlays(S.app) } catch (e: Exception) { false })) return "Cần cấp quyền hiện trên ứng dụng khác trong Cài đặt trước ạ"
-            S.floatOn.value = sw; S.saveSettings(); S.syncService(); FloatButton.sync(S.app)
+            if (sw && !(try { android.provider.Settings.canDrawOverlays(SA.app) } catch (e: Exception) { false })) return "Cần cấp quyền hiện trên ứng dụng khác trong Cài đặt trước ạ"
+            SA.floatOn.value = sw; S.saveSettings(); SA.syncService(); FloatButton.sync(SA.app)
             return "Em đã ${st(sw)} nút nổi rồi"
         }
-        if (fc("thoi tiet")) { Weather.speak(S.app, true); return "Em xem thời tiết ngay đây" }
+        if (fc("thoi tiet")) { Weather.speak(SA.app, true); return "Em xem thời tiết ngay đây" }
         return null
     }
 
@@ -817,7 +817,7 @@ object Speaker {
      */
     private fun focus(on: Boolean) {
         try {
-            val am = S.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             if (on) {
                 if (focusReq != null) return
                 val r = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -868,7 +868,7 @@ object Speaker {
         engine = if (triedGoogle) GOOGLE else (try { e.defaultEngine } catch (x: Exception) { null } ?: "")
         state.intValue = 2
         try {
-            val want = S.ttsVoice
+            val want = SA.ttsVoice
             if (want.isNotEmpty()) e.voices?.firstOrNull { it.name == want }?.let { e.voice = it }
         } catch (x: Exception) {}
         e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -897,7 +897,7 @@ object Speaker {
         focus(true)
         val r = try { e.speak(text.replace("%", " phần trăm"), TextToSpeech.QUEUE_FLUSH, null, id) } catch (x: Exception) { TextToSpeech.ERROR }
         talking = r == TextToSpeech.SUCCESS
-        val quietNow = try { val am = S.app.getSystemService(Context.AUDIO_SERVICE) as AudioManager; am.isStreamMute(AudioManager.STREAM_MUSIC) || am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 } catch (x: Exception) { false }
+        val quietNow = try { val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as AudioManager; am.isStreamMute(AudioManager.STREAM_MUSIC) || am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 } catch (x: Exception) { false }
         note.value = (if (r == TextToSpeech.SUCCESS) "đã gửi câu cho bộ đọc" else "bộ đọc từ chối đọc") + " ($engine)" + (if (quietNow) ", máy đang tắt tiếng hoặc âm lượng 0" else "")
         if (r != TextToSpeech.SUCCESS) { focus(false); onDone = null; then?.invoke() }
     }
@@ -935,7 +935,7 @@ object Speaker {
             if (l.size < 2) { speak(e, "Máy này chỉ có một giọng tiếng Việt", null); return@use }
             val cur = try { e.voice?.name } catch (x: Exception) { null }
             val v = l[(l.indexOfFirst { it.name == cur } + 1) % l.size]
-            try { e.voice = v; S.ttsVoice = v.name } catch (x: Exception) {}
+            try { e.voice = v; SA.ttsVoice = v.name } catch (x: Exception) {}
             speak(e, text, null)
         }
     }
@@ -1295,7 +1295,7 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
 /** Nhân vật 3D đang chọn (Cài đặt giao diện > nút nổi): nghe thì phồng theo tiếng, xử lý thì lắc đầu, xong thì nhảy lên. */
 @Composable
 private fun VMascot(size: Dp, st: Int, ph: Int, lvl: Float, still: Boolean) {
-    val mk = S.floatMascot.intValue
+    val mk = SA.floatMascot.intValue
     var mv by remember { mutableStateOf<android.webkit.WebView?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Mascot.free(mv); mv = null } }
     LaunchedEffect(st, ph) { Mascot.mood(mv, if (st == 1 && ph == 3) "think" else if (st == 1 && ph >= 2) "listen" else "idle"); if (st == 2 || st == 7) Mascot.jump(mv) }

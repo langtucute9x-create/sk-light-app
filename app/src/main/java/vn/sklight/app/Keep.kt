@@ -44,8 +44,8 @@ class KeepService : Service() {
             try { S.autoConnect() } catch (_: Exception) {}
             try { permNotice() } catch (_: Exception) {}
             val now = System.currentTimeMillis()
-            if (swiped && Upg.stopOnSwipe(S.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf(); return }
-            if (S.connected.value || S.appVisible || S.bgAlways()) lostSince = 0L
+            if (swiped && Upg.stopOnSwipe(SA.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf(); return }
+            if (S.connected.value || S.appVisible || SA.bgAlways()) lostSince = 0L
             else {
                 if (lostSince == 0L) lostSince = now
                 // Không luôn chạy nền (điện thoại): mất kết nối hộp quá 1 phút thì bỏ cuộc, ngừng nối lại và ngừng chạy nền. Mở app thì nối lại.
@@ -79,7 +79,7 @@ class KeepService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        S.init(this)
+        SA.init(this)
         PlusLink.start(this)          // bản CH Play: nối SK Light Plus để vẫn đọc được Gofa khi app chạy nền
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("keep", L.tr("SK Light chạy nền"), NotificationManager.IMPORTANCE_LOW))
@@ -114,7 +114,7 @@ class KeepService : Service() {
     /** 1.4.193: điện thoại vuốt tắt hẳn app (không phải màn xe / Android box, không bật "Luôn chạy nền") thì ngắt hộp và dừng chạy nền ngay. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         // 1.4.263: đang nạp firmware CAN thì không ngắt (ngắt giữa chừng là hộp kẹt ở bộ nạp); vòng lặp sẽ ngắt khi nạp xong hoặc lỗi
-        try { if (Upg.stopOnSwipe(S.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf() } else if (!S.bgAlways()) swiped = true } catch (_: Exception) {}
+        try { if (Upg.stopOnSwipe(SA.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf() } else if (!SA.bgAlways()) swiped = true } catch (_: Exception) {}
         super.onTaskRemoved(rootIntent)
     }
 
@@ -134,9 +134,9 @@ class BootReceiver : BroadcastReceiver() {
         val pr = goAsync(); val xong = { try { pr.finish() } catch (_: Exception) {} }
         try {
             when (val a = i?.action ?: "") {
-                Intent.ACTION_MY_PACKAGE_REPLACED -> { S.init(ctx); if (S.autoBoot.value) S.syncService(ctx, true); xong() }
+                Intent.ACTION_MY_PACKAGE_REPLACED -> { SA.init(ctx); if (SA.autoBoot.value) SA.syncService(ctx, true); xong() }
                 in KhoiDong.BOOT -> KhoiDong.vao(ctx, "tín hiệu khởi động", true, a != Intent.ACTION_BOOT_COMPLETED, xong)
-                else -> { S.init(ctx); if (S.isCar.value) KhoiDong.vao(ctx, if (a == Intent.ACTION_TIME_CHANGED) "máy chỉnh giờ" else "Bluetooth", false, xong = xong) else xong() }
+                else -> { SA.init(ctx); if (S.isCar.value) KhoiDong.vao(ctx, if (a == Intent.ACTION_TIME_CHANGED) "máy chỉnh giờ" else "Bluetooth", false, xong = xong) else xong() }
             }
         } catch (_: Exception) { xong() }
     }

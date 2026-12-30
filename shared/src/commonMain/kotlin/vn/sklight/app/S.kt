@@ -1,24 +1,18 @@
 package vn.sklight.app
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.*
+import kotlin.concurrent.Volatile
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Trạng thái chung của app + các hành động gửi lệnh tới hộp đèn. */
 object S {
-    const val VER = BuildConfig.VERSION_NAME          // 1.4.250: lấy từ versionName, trước gõ tay nên bản 1.4.247–249 vẫn hiện 1.4.246
-    private var inited = false
-    lateinit var app: Context
-    lateinit var ble: BleLed
-    private lateinit var sp: SharedPreferences
-    fun scenesV2() = sp.getBoolean("scenesV2", false)
-    fun markScenesV2() { sp.edit().putBoolean("scenesV2", true).apply() }
+    /** Phiên bản app. Android lấy từ versionName, iPhone từ Info.plist. */
+    val VER get() = may.phienBan
+    lateinit var ble: HopDen
+    private val kho: Kho by lazy { may.kho("sklight") }
+    fun scenesV2() = kho.co("scenesV2")
+    fun markScenesV2() = kho.ghi { dat("scenesV2", true) }
 
     // kết nối
     val conn = mutableStateOf("Chưa kết nối")
@@ -30,10 +24,11 @@ object S {
     /** Hộp đang nối là loại ATW / RCH (giao thức chữ, trang điều khiển riêng ở Tx.kt). */
     val txt = mutableStateOf(false)
     val scanning = mutableStateOf(false)
+    val scanErr = mutableStateOf("")                      // lý do không tìm hoặc không điều khiển được hộp
     val devices = mutableStateListOf<Dev>()
     var savedMac: String
-        get() = sp.getString("mac", "") ?: ""
-        set(v) { sp.edit().putString("mac", v).apply() }
+        get() = kho.chuoi("mac")
+        set(v) = kho.ghi { dat("mac", v) }
 
     // đèn
     val on = mutableStateOf(true)
@@ -60,9 +55,6 @@ object S {
     /** Khối 0A đọc từ hộp Pocket Link: phong cách khí hậu (1..3) | hướng đoạn 0..7 | hướng đoạn 8..15 (bit bật = Thuận). Giải mã từ app SK Ambient Light 30/11/2026. */
     var clim: IntArray? = null
     var p07: IntArray? = null                             // khối 07 đọc từ hộp: bit hướng ánh sáng chạy | giọng nói của hộp | hướng hộp 7..14
-    var ttsVoice: String                                  // giọng đọc tiếng Việt đã chọn bằng lệnh "đổi giọng nói"
-        get() = sp.getString("ttsVoice", "") ?: ""
-        set(v) { sp.edit().putString("ttsVoice", v).apply() }
 
     // chào mừng. Thứ tự đoạn trên sơ đồ: 0 bảng đồng hồ trái, 1 bảng đồng hồ phải, 2 trước trái, 3 trước phải, 4 sau trái, 5 sau phải
     var blk: IntArray? = null
@@ -97,9 +89,7 @@ object S {
     val navDist = mutableIntStateOf(-1)
     val navStreet = mutableStateOf("")
     val navApp = mutableStateOf("")
-    val navDump = mutableStateListOf<String>()            // thông báo thô đủ các trường (kênh, loại, extras) của app dẫn đường, mới nhất ở đầu
     val limitNote = mutableStateOf("")                    // lần tra OpenStreetMap gần nhất: kết quả hoặc lỗi (để kiểm tra)
-    val navLog = mutableStateListOf<String>()             // thông báo thô của app dẫn đường, mới nhất ở đầu
     val speedZone = mutableIntStateOf(0)                  // quá tốc độ: khu nào nháy đỏ (0 = cả xe, 1, 2). Mặc định cả xe.
     val camWarn = mutableStateOf(false)                   // báo camera phạt nguội / AI / đo tốc độ
     val redCamWarn = mutableStateOf(false)                // báo camera vượt đèn đỏ
@@ -114,7 +104,6 @@ object S {
     val alertZone = mutableStateListOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  // khu nháy riêng từng loại cảnh báo (3..7): 0 = cả xe, 1 = khu vực 1, 2 = khu vực 2
     val camDist = mutableIntStateOf(300)                  // báo camera khi còn tới (m)
     val speedWarn = mutableStateOf(false)                 // nháy đỏ khi quá tốc độ
-    val floatSize = mutableIntStateOf(150)                // kích thước nút nổi, % (50–250)
     val idleDelay = mutableIntStateOf(10)                 // số giây không chạm trước khi vào màn hình chờ
     val limitOsm = mutableStateOf(true)                   // tra giới hạn tốc độ theo vị trí (dữ liệu OpenStreetMap, cần mạng)
     val speedLimit = mutableIntStateOf(0)                 // giới hạn tốc độ đọc được (km/h), 0 = chưa biết
@@ -123,16 +112,6 @@ object S {
     /** Hộp dùng chung (tên có CTH): không có chọn mẫu xe, chức năng gốc, dữ liệu CAN. Chế độ nghiên cứu bật thì hiện hết. */
     fun commonBox() = !dev.value && devName.value.contains("CTH", ignoreCase = true)
     val dev = mutableStateOf(false)                       // chế độ kỹ thuật: hiện mục đang thử (Chức năng gốc xe) và công cụ kiểm tra
-    val screenAuto = mutableStateOf(true)                 // tự đọc màn hình app bản đồ
-    val arrowThumb = mutableStateOf<android.graphics.Bitmap?>(null)  // hình mũi tên rẽ app cắt từ màn hình Vietmap (để kiểm tra)
-    val signThumb = mutableStateOf<android.graphics.Bitmap?>(null)   // ảnh cắt biển tốc độ app đang đọc (để kiểm tra)
-    val ocrNote = mutableStateOf("")                      // kết quả đọc biển tốc độ gần nhất (để kiểm tra)
-    val screenInfo = mutableStateOf("")                   // kết quả đọc gần nhất, để kiểm tra
-    val screenOn = mutableStateOf(false)                  // đang đọc chữ trên màn hình (tự tắt sau 5 phút)
-    @Volatile var screenUntil = 0L
-    val screenPkg = mutableStateOf("")                    // app đang hiện trên màn hình lần đọc gần nhất
-    val screenLines = mutableStateListOf<String>()        // chữ đọc được, để kiểm tra
-    val signSeen = mutableStateOf("")                     // con số km/h thấy trong thông báo (nếu có)
     val turnStyle = mutableIntStateOf(0)                  // cảnh báo rẽ: 0 nháy vàng cả xe, 1 đèn chạy theo hướng rẽ
     val manualOpen = mutableIntStateOf(-1)                // mục đang mở trong Cẩm nang sử dụng (-1 = đóng hết)
     val turnFx = mutableIntStateOf(0)                     // hiệu ứng báo rẽ: chỉ số trong AlertBridge.TURN_FX
@@ -145,43 +124,18 @@ object S {
 
     // bối cảnh + các tính năng khi lái xe
     val sceneSel = mutableIntStateOf(-1)                  // bối cảnh đang dùng (vị trí trong Scenes.all()), -1 = không
-    /** Máy đang dùng: 0 chưa chọn (giữ cách cũ: chạy nền), 1 điện thoại (chỉ nối khi mở app), 2 màn hình xe / Android box (chạy nền). */
     /** Máy là màn hình xe / Android box (không có pin, hoặc Android khai là thiết bị ô tô): app tự luôn chạy nền, không cần công tắc. */
     val isCar = mutableStateOf(false)
-    fun bgAlways() = isCar.value || alwaysBg.value || GhiXe.on      // đang ghi lịch sử xe: giữ kết nối cả khi vuốt tắt app
-    private fun detectCar(c: Context) {
-        try {
-            val b = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val noBattery = b != null && KhoiDong.khongCoPin(b.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true), b.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1))
-            isCar.value = noBattery                          // chủ dự án chốt 27/11: chỉ nhận theo pin (máy không có pin = màn hình xe / Android box), không chọn tay
-        } catch (_: Exception) {}
-    }
     val z2Speed = mutableIntStateOf(5)                      // tốc độ riêng của kiểu khu vực 2 do app chạy (Màu thở, Màu chớp, Màu cầu vồng), 1..10
-    val alwaysBg = mutableStateOf(false)                    // luôn chạy nền (màn hình xe / Android box); tắt thì mất kết nối hộp quá 1 phút là dừng chạy nền
-    val autoOpen = mutableStateOf(false)                  // tự mở giao diện app khi máy khởi động / khi nối lại hộp sau lúc xe tắt máy (cần quyền Hiện trên ứng dụng khác)
-    /** Đang chuyển sang hộp / nhóm khác: không đọc lời tạm biệt, lời chào, "đã kết nối", "mất kết nối" (chủ dự án yêu cầu 29/11/2026). */
     /** Thu gọn phần cài đặt cảnh báo ở trang Dẫn đường / Khoảng cách (nhớ lựa chọn). */
     val alertsFold = mutableStateOf(false)
     val drvFold = mutableStateOf(false)
-    fun setFold(drv: Boolean, v: Boolean) { (if (drv) drvFold else alertsFold).value = v; try { sp.edit().putBoolean(if (drv) "drvFold" else "alertsFold", v).apply() } catch (_: Exception) {} }
+    fun setFold(drv: Boolean, v: Boolean) { (if (drv) drvFold else alertsFold).value = v; kho.ghi { dat(if (drv) "drvFold" else "alertsFold", v) } }
+    /** Đang chuyển sang hộp / nhóm khác: không đọc lời tạm biệt, lời chào, "đã kết nối", "mất kết nối" (chủ dự án yêu cầu 29/11/2026). */
     @Volatile var quietUntil = 0L
-    fun quiet() = System.currentTimeMillis() < quietUntil
-    fun switching() { if (connected.value || ble.busy) quietUntil = System.currentTimeMillis() + 20000L }
+    fun quiet() = gio() < quietUntil
+    fun switching() { if (connected.value || ble.busy) quietUntil = gio() + 20000L }
     var lostAt = 0L                                       // lúc mất kết nối hộp gần nhất (0 = chưa mất lần nào từ khi app chạy)
-    private var autoOpenedAt = 0L
-    /** Tự đưa giao diện app lên màn hình. Android 10 trở lên chỉ cho app nền làm việc này khi có quyền Hiện trên ứng dụng khác. Chưa thử trên xe thật. */
-    fun openUi(c: Context, force: Boolean = false) {
-        if (!autoOpen.value || appVisible) return
-        val now = System.currentTimeMillis()
-        if (!force && now - autoOpenedAt < 20000) return
-        try {
-            if (!android.provider.Settings.canDrawOverlays(c)) return
-            val i = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return
-            autoOpenedAt = now
-            c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        } catch (_: Exception) {}
-    }
-    val autoBoot = mutableStateOf(true)                   // tự kết nối khi khởi động máy
     val nightOn = mutableStateOf(false)                   // tự dịu đèn ban đêm
     val nightMode = mutableIntStateOf(0)                  // 0 theo giờ mặt trời, 1 theo giờ tự đặt
     val nightFrom = mutableIntStateOf(18 * 60)            // phút tính từ 0 giờ
@@ -195,15 +149,8 @@ object S {
     val idleClock = mutableIntStateOf(0)                  // kiểu đồng hồ số trên màn hình chờ (IDLE_CLOCKS)
     val idleBg = mutableIntStateOf(0)                     // hình nền màn hình chờ (IDLE_BGS)
     val goTab = mutableIntStateOf(-1)                     // yêu cầu chuyển trang từ lệnh giọng nói: 0 Đèn, 1 Chào mừng, 2 Dẫn đường, 3 Cài đặt; -1 = không
-    val floatMascot = mutableIntStateOf(4)                // nhân vật trên nút nổi: 0 = logo SK, 1..5 = Mascot.IDS
-    val floatStyle = mutableIntStateOf(5)                 // kiểu nút nổi + màn hình nổi (FloatButton.STYLES)
     val pickNow = mutableStateOf(false)                  // yêu cầu mở hộp chọn hộp đèn (từ thẻ mất kết nối)
     val menuTop = mutableStateOf(true)                    // màn ngang: menu nằm trên (true) hay cột bên trái (false)
-    val micKey = mutableIntStateOf(0)                     // mã phím vô lăng / phím trên màn hình xe dùng để mở mic (0 = tắt)
-    val keyLast = mutableStateOf("")                          // 1.4.206: phím vừa nhận được qua Hỗ trợ tiếp cận (hiện ở trang Trợ lý để dò lỗi)
-    val micLearn = mutableStateOf(false)                      // đang chờ người dùng bấm phím để học
-    var pendingMic = false                                // bấm mic ở màn hình nổi: mở app rồi nghe ngay
-    val floatOn = mutableStateOf(false)                   // nút nổi trên ứng dụng khác
     val voiceState = mutableIntStateOf(0)                 // xem Voice.kt
     val voiceHeard = mutableStateOf("")
     val voiceMsg = mutableStateOf("")
@@ -220,8 +167,8 @@ object S {
     fun carSpeed(): Int = CarLive.speedNow() ?: gpsSpeed()
     /** 1.4.224: hộp CAN báo tốc độ (firmware MG5 v5j trở lên, đang nối, ACC bật) thì dùng tốc độ xe; không thì GPS như trên. */
     /** 1.4.263: tốc độ cho đồng hồ khi hộp không báo: -1 nếu GPS đã mất quá 5 giây (đồng hồ hiện gạch thay vì 0). */
-    fun dialSpeed(): Int = CarLive.speedNow() ?: if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else -1
-    fun gpsSpeed(): Int = if (System.currentTimeMillis() - gpsAt < 5000) Math.round(speedKmh.floatValue) else 0
+    fun dialSpeed(): Int = CarLive.speedNow() ?: if (gio() - gpsAt < 5000) speedKmh.floatValue.roundToInt() else -1
+    fun gpsSpeed(): Int = if (gio() - gpsAt < 5000) speedKmh.floatValue.roundToInt() else 0
     /** Nguồn tốc độ đang dùng, để hiện cho người dùng. */
     fun speedSrc(): String = if (CarLive.speedNow() != null) "xe" else "GPS"
     val song = mutableStateOf("")
@@ -234,120 +181,115 @@ object S {
     fun bgGps() = speedWarn.value || limitOsm.value
     @Volatile var uiStarted = false                         // màn hình app đang mở (kể cả khi chia đôi màn hình mà không được chọn)
     var userOff = false                                   // người dùng vừa bấm Ngắt kết nối: không tự nối lại
-    val main = Handler(Looper.getMainLooper())
     val subPage = mutableIntStateOf(0)                    // trang con trong Cài đặt: 0 không, 1 Cài đặt giao diện, 2 Cài đặt ngôn ngữ, 3 Thử chế độ tự tạo, 4 Giọng nói AI
-    private val nightLoop = object : Runnable {
-        override fun run() {
-            try { Theme.nightNow.value = Night.isNightNow(); Night.tick() } catch (_: Exception) {}
-            main.postDelayed(this, 30000)
-        }
+    private val nightLoop: Viec = Viec { vongDem() }
+    private fun vongDem() {
+        try { Theme.nightNow.value = Night.isNightNow(); Night.tick() } catch (_: Exception) {}
+        nightLoop.sau(30000)
     }
 
-    fun init(c: Context) {
-        if (inited) return
-        inited = true
-        app = c.applicationContext
-        Crash.install(app)
-        Act.init(app)
-        Group.init(app)
-        CarLive.start()                  // 1.4.224: đọc trạng thái xe ngầm khi hộp có firmware CAN báo được
-        detectCar(app)
-        sp = app.getSharedPreferences("sklight", Context.MODE_PRIVATE)
-        Voice.unstick(app)
-        invert.value = sp.getBoolean("invert2", false)        // khóa mới từ 0.5.28, bỏ giá trị "invert" cũ (mặc định sai)
-        warnOn.value = sp.getBoolean("warnOn", false)
-        turnStyle.intValue = sp.getInt("turnStyle", 0).coerceIn(0, 1)
-        turnFlip.value = sp.getBoolean("turnFlip", false)
-        txTurnRev.value = sp.getBoolean("txTurnRev", false)
-        alertsFold.value = sp.getBoolean("alertsFold", false)
-        drvFold.value = sp.getBoolean("drvFold", false)
-        turnDir.intValue = sp.getInt("turnDir", if (turnFlip.value) 0 else 0x3F) and 0x3F      // lần đầu lên 1.4.114: giữ đúng chiều người dùng đang đặt bằng công tắc Đảo chiều
-        turnFx.intValue = sp.getInt("turnFx", 0).coerceIn(0, 2)
-        (sp.getString("turnSpd", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.take(3).forEachIndexed { i, v -> turnSpd[i] = v.coerceIn(1, 10) }
-        alertDist.intValue = sp.getInt("alertDist", 150).coerceIn(50, 300)
-        alertMaxSec.intValue = sp.getInt("alertMaxSec", 0)
-        speedWarn.value = sp.getBoolean("speedWarn", false)
-        camWarn.value = sp.getBoolean("camWarn", false); redCamWarn.value = sp.getBoolean("redCamWarn", false); banWarn.value = sp.getBoolean("banWarn", false); limitChgWarn.value = sp.getBoolean("limitChgWarn", false)
-        camDist.intValue = sp.getInt("camDist", 300).coerceIn(100, 300)
+    private var daNap = false
+    /** Nạp cài đặt đã lưu. Gọi một lần, trước khi vẽ giao diện. */
+    fun nap() {
+        if (daNap) return
+        daNap = true
+        docCaiDat()
+    }
+    internal fun docCaiDat() {
+        invert.value = kho.co("invert2", false)        // khóa mới từ 0.5.28, bỏ giá trị "invert" cũ (mặc định sai)
+        warnOn.value = kho.co("warnOn", false)
+        turnStyle.intValue = kho.so("turnStyle", 0).coerceIn(0, 1)
+        turnFlip.value = kho.co("turnFlip", false)
+        txTurnRev.value = kho.co("txTurnRev", false)
+        alertsFold.value = kho.co("alertsFold", false)
+        drvFold.value = kho.co("drvFold", false)
+        turnDir.intValue = kho.so("turnDir", if (turnFlip.value) 0 else 0x3F) and 0x3F      // lần đầu lên 1.4.114: giữ đúng chiều người dùng đang đặt bằng công tắc Đảo chiều
+        turnFx.intValue = kho.so("turnFx", 0).coerceIn(0, 2)
+        kho.chuoi("turnSpd").split(",").mapNotNull { it.toIntOrNull() }.take(3).forEachIndexed { i, v -> turnSpd[i] = v.coerceIn(1, 10) }
+        alertDist.intValue = kho.so("alertDist", 150).coerceIn(50, 300)
+        alertMaxSec.intValue = kho.so("alertMaxSec", 0)
+        speedWarn.value = kho.co("speedWarn", false)
+        camWarn.value = kho.co("camWarn", false); redCamWarn.value = kho.co("redCamWarn", false); banWarn.value = kho.co("banWarn", false); limitChgWarn.value = kho.co("limitChgWarn", false)
+        camDist.intValue = kho.so("camDist", 300).coerceIn(100, 300)
         // khu nháy: trước 1.4.64 dùng chung một giá trị (speedZone) cho mọi cảnh báo; lần đầu lên bản mới thì chép giá trị đó cho từng loại
-        val az = (sp.getString("alertZone", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until 10) alertZone[i] = (if (az.size >= 8 && i < az.size) az[i] else if (i < 8) sp.getInt("speedZoneB", 0) else 0).coerceIn(0, 2)
-        drvOn.value = sp.getBoolean("drvOn", false); drvYield.value = sp.getBoolean("drvYield", true); drvLostOff.value = sp.getBoolean("drvLostOff", true); drvAuto.value = sp.getBoolean("drvAuto", false)
-        (sp.getString("drvStyle", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.take(2).forEachIndexed { i, v -> drvStyle[i] = v.coerceIn(0, 1) }
-        (sp.getString("alertCol", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.let { l -> if (l.size >= 8) for (i in 0 until minOf(l.size, 10)) alertCol[i] = l[i].coerceIn(0, 6) }
-        speedZone.intValue = sp.getInt("speedZoneB", 0)       // khóa mới từ 0.5.23: mặc định đổi sang cả xe
-        screenAuto.value = sp.getBoolean("screenAuto2", true)      // mặc định TỰ ĐỌC app dẫn đường không có thông báo (Gofa); khóa mới từ 1.0.0
-        dev.value = Act.owner()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
-        (sp.getString("bri", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) bri[i] = v.coerceIn(0, 100) }
-        on.value = sp.getBoolean("on", true)
-        dayBri = (sp.getString("dayBri", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.let { if (it.size == 3) it.toIntArray() else null }
-        autoBoot.value = sp.getBoolean("autoBoot", true); autoOpen.value = sp.getBoolean("autoOpen", false)
-        // bản cũ: đã chọn Màn hình xe (2) hoặc chưa chọn (0) thì giữ chạy nền liên tục; chọn Điện thoại (1) hoặc cài mới thì tắt
-        alwaysBg.value = if (sp.contains("alwaysBg")) sp.getBoolean("alwaysBg", false) else (sp.contains("runMode") && sp.getInt("runMode", 0) != 1)
-        nightOn.value = sp.getBoolean("nightOn", false)
-        nightMode.intValue = sp.getInt("nightMode", 0)
-        nightFrom.intValue = sp.getInt("nightFrom", 18 * 60)
-        nightTo.intValue = sp.getInt("nightTo", 6 * 60)
-        nightBri.intValue = sp.getInt("nightBri", 30)
-        idleOn.value = sp.getBoolean("idleOn", false)
-        floatSize.intValue = sp.getInt("floatSize", 150).coerceIn(50, 250); floatMascot.intValue = sp.getInt("floatMascot", 4).let { if (it == 1 || it == 5) it else 4 };      /* 1.4.106: bỏ Logo SK, Tia Sáng, Mimi */ idleDelay.intValue = sp.getInt("idleDelay", 10).coerceIn(3, 120); limitOsm.value = sp.getBoolean("limitOsm", true)
-        idleStyle.intValue = sp.getInt("idleStyle", 0)
-        floatOn.value = sp.getBoolean("floatOn", false)
-        floatStyle.intValue = sp.getInt("floatStyle2", 5).coerceIn(1, 5)     // bỏ Kiểu gốc (24/11), mặc định Cột neon
-        menuTop.value = sp.getBoolean("menuTop2", true)
-        if (!sp.getBoolean("floatDef2", false)) {      // một lần: mặc định mới của nút nổi (25/11) = Robo SK tròn, 150%, Cột neon
-            floatMascot.intValue = 4; floatSize.intValue = 150; floatStyle.intValue = 5
-            sp.edit().putBoolean("floatDef2", true).putInt("floatMascot", 4).putInt("floatSize", 150).putInt("floatStyle2", 5).apply()
-        }
-        voiceReply.value = sp.getBoolean("voiceReply", true)
-        Weather.load(app); Ai.load(app)
-        z2Speed.intValue = sp.getInt("z2Speed", 5).coerceIn(1, 10)
+        val az = kho.chuoi("alertZone").split(",").mapNotNull { it.toIntOrNull() }
+        for (i in 0 until 10) alertZone[i] = (if (az.size >= 8 && i < az.size) az[i] else if (i < 8) kho.so("speedZoneB", 0) else 0).coerceIn(0, 2)
+        drvOn.value = kho.co("drvOn", false); drvYield.value = kho.co("drvYield", true); drvLostOff.value = kho.co("drvLostOff", true); drvAuto.value = kho.co("drvAuto", false)
+        kho.chuoi("drvStyle").split(",").mapNotNull { it.toIntOrNull() }.take(2).forEachIndexed { i, v -> drvStyle[i] = v.coerceIn(0, 1) }
+        kho.chuoi("alertCol").split(",").mapNotNull { it.toIntOrNull() }.let { l -> if (l.size >= 8) for (i in 0 until minOf(l.size, 10)) alertCol[i] = l[i].coerceIn(0, 6) }
+        speedZone.intValue = kho.so("speedZoneB", 0)       // khóa mới từ 0.5.23: mặc định đổi sang cả xe
+        kho.chuoi("bri").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) bri[i] = v.coerceIn(0, 100) }
+        on.value = kho.co("on", true)
+        dayBri = kho.chuoi("dayBri").split(",").mapNotNull { it.toIntOrNull() }.let { if (it.size == 3) it.toIntArray() else null }
+        nightOn.value = kho.co("nightOn", false)
+        nightMode.intValue = kho.so("nightMode", 0)
+        nightFrom.intValue = kho.so("nightFrom", 18 * 60)
+        nightTo.intValue = kho.so("nightTo", 6 * 60)
+        nightBri.intValue = kho.so("nightBri", 30)
+        idleOn.value = kho.co("idleOn", false)
+        idleDelay.intValue = kho.so("idleDelay", 10).coerceIn(3, 120); limitOsm.value = kho.co("limitOsm", true)
+        idleStyle.intValue = kho.so("idleStyle", 0)
+        menuTop.value = kho.co("menuTop2", true)
+        voiceReply.value = kho.co("voiceReply", true)
+        z2Speed.intValue = kho.so("z2Speed", 5).coerceIn(1, 10)
         voiceQuiet.value = true
-        micKey.intValue = sp.getInt("micKey", 0)
-        lat = (sp.getString("lat", "") ?: "").toDoubleOrNull() ?: Double.NaN
-        lon = (sp.getString("lon", "") ?: "").toDoubleOrNull() ?: Double.NaN
-        Scenes.load(if (sp.contains("scenes2")) sp.getString("scenes2", "") ?: "" else null)
-        L.init(); L.set(sp.getInt("lang", 0))
-        Theme.mode.intValue = sp.getInt("themeMode2", 2).coerceIn(0, 2)
-        Theme.accent.intValue = sp.getInt("themeAccent", 0).coerceIn(0, Theme.ACCENTS.size - 1)
-        Theme.font.intValue = sp.getInt("themeFont2", 3).coerceIn(0, Theme.FONTS.size - 1)
-        Theme.style.intValue = sp.getInt("themeStyle2", 3).coerceIn(0, Theme.STYLES.size - 1)
+        lat = kho.chuoi("lat").toDoubleOrNull() ?: Double.NaN
+        lon = kho.chuoi("lon").toDoubleOrNull() ?: Double.NaN
+        Scenes.load(if (kho.coKhoa("scenes2")) kho.chuoi("scenes2") else null)
+        L.init(); L.set(kho.so("lang", 0))
+        Theme.mode.intValue = kho.so("themeMode2", 2).coerceIn(0, 2)
+        Theme.accent.intValue = kho.so("themeAccent", 0).coerceIn(0, Theme.ACCENTS.size - 1)
+        Theme.font.intValue = kho.so("themeFont2", 3).coerceIn(0, Theme.FONTS.size - 1)
+        Theme.style.intValue = kho.so("themeStyle2", 3).coerceIn(0, Theme.STYLES.size - 1)
         // 1.4.104: chủ dự án duyệt giao diện "Kính neon 3D"; chuyển sang một lần, sau đó người dùng đổi lại được trong Cài đặt giao diện
-        if (!sp.getBoolean("uiGlass1", false)) { Theme.style.intValue = Theme.GLASS; sp.edit().putBoolean("uiGlass1", true).putInt("themeStyle2", Theme.GLASS).apply() }
-        idleClock.intValue = sp.getInt("idleClock", 0).coerceIn(0, 5)
-        idleBg.intValue = sp.getInt("idleBg", 0).coerceIn(0, 6)
+        if (!kho.co("uiGlass1", false)) { Theme.style.intValue = Theme.GLASS; kho.ghi { dat("uiGlass1", true); dat("themeStyle2", Theme.GLASS) } }
+        idleClock.intValue = kho.so("idleClock", 0).coerceIn(0, 5)
+        idleBg.intValue = kho.so("idleBg", 0).coerceIn(0, 6)
         if (idleStyle.intValue == 3) { idleStyle.intValue = 1; idleBg.intValue = 6 }      // kiểu cũ "Ảnh của tôi" = bố cục Chỉ đồng hồ + hình nền ảnh
-        Theme.corner.intValue = sp.getInt("themeCorner", 1).coerceIn(0, Theme.CORNERS.size - 1)
-        Theme.fx.value = sp.getBoolean("themeFx2", true)        // mặc định TẮT "Giảm hiệu ứng" trên mọi máy (khóa mới từ 0.5.59, bỏ giá trị cũ do app tự đặt cho máy yếu)
-        Theme.scale.intValue = sp.getInt("themeScale", 1).coerceIn(0, Theme.SCALES.size - 1)
-        (sp.getString("customs", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEach { customs.add(it) }
-        (sp.getString("pins", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.distinct().take(MAX_PINS).forEach { pins.add(it) }
-        (sp.getString("boxPos", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < boxPos.size) boxPos[i] = v }
-        boxPosMac = (sp.getString("boxPosMac", null) ?: savedMac).uppercase()      // bản cũ lưu chung: coi là của hộp nối gần nhất
-        (sp.getString("col", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) col[i] = v and 0xFFFFFF }
-        czone.intValue = sp.getInt("czone", 0).coerceIn(0, 2)
-        Auto.z2.intValue = sp.getInt("autoZ2", 0).coerceIn(0, Auto.Z2_NAMES.size)
-        Seqs.load(sp.getString("seqs", "") ?: "")
-        X.loadSnaps(sp.getString("snaps", "") ?: "")
-        ble = BleLed(app)
-        main.post(nightLoop)
+        Theme.corner.intValue = kho.so("themeCorner", 1).coerceIn(0, Theme.CORNERS.size - 1)
+        Theme.fx.value = kho.co("themeFx2", true)        // mặc định TẮT "Giảm hiệu ứng" trên mọi máy (khóa mới từ 0.5.59, bỏ giá trị cũ do app tự đặt cho máy yếu)
+        Theme.scale.intValue = kho.so("themeScale", 1).coerceIn(0, Theme.SCALES.size - 1)
+        kho.chuoi("customs").split(",").mapNotNull { it.toIntOrNull() }.forEach { customs.add(it) }
+        kho.chuoi("pins").split(",").mapNotNull { it.toIntOrNull() }.distinct().take(MAX_PINS).forEach { pins.add(it) }
+        kho.chuoi("boxPos").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < boxPos.size) boxPos[i] = v }
+        boxPosMac = (if (kho.coKhoa("boxPosMac")) kho.chuoi("boxPosMac") else savedMac).uppercase()      // bản cũ lưu chung: coi là của hộp nối gần nhất
+        kho.chuoi("col").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) col[i] = v and 0xFFFFFF }
+        czone.intValue = kho.so("czone", 0).coerceIn(0, 2)
+        Auto.z2.intValue = kho.so("autoZ2", 0).coerceIn(0, Auto.Z2_NAMES.size)
+        Seqs.load(kho.chuoi("seqs"))
+        X.loadSnaps(kho.chuoi("snaps"))
+    }
+    /** Bắt đầu làm việc với hộp đèn, sau [nap]. */
+    fun chay(hop: HopDen) {
+        ble = hop
+        CarLive.start()                  // 1.4.224: đọc trạng thái xe ngầm khi hộp có firmware CAN báo được
+        nightLoop.sau(0)
         Auto.resume()
-        Demo.restore(app)
+        Demo.restore()
     }
 
-    fun saveSettings() {
-        sp.edit().putBoolean("invert2", invert.value)
-            .putInt("speedZoneB", speedZone.intValue).putBoolean("speedWarn", speedWarn.value).putBoolean("camWarn", camWarn.value).putBoolean("redCamWarn", redCamWarn.value).putBoolean("banWarn", banWarn.value).putBoolean("limitChgWarn", limitChgWarn.value).putInt("camDist", camDist.intValue).putString("alertZone", alertZone.joinToString(",")).putString("alertCol", alertCol.joinToString(",")).putBoolean("drvOn", drvOn.value).putBoolean("drvYield", drvYield.value).putBoolean("drvLostOff", drvLostOff.value).putBoolean("drvAuto", drvAuto.value).putString("drvStyle", drvStyle.joinToString(",")).putBoolean("screenAuto2", screenAuto.value).putBoolean("warnOn", warnOn.value).putInt("turnStyle", turnStyle.intValue).putBoolean("turnFlip", turnFlip.value).putInt("turnDir", turnDir.intValue).putBoolean("txTurnRev", txTurnRev.value).putInt("turnFx", turnFx.intValue).putString("turnSpd", turnSpd.joinToString(",")).putInt("alertDist", alertDist.intValue).putInt("alertMaxSec", alertMaxSec.intValue)
-            .putBoolean("on", on.value).putString("bri", bri.joinToString(",")).putString("dayBri", dayBri?.joinToString(",") ?: "")
-            .putBoolean("alwaysBg", alwaysBg.value).putBoolean("autoBoot", autoBoot.value).putBoolean("autoOpen", autoOpen.value).putBoolean("nightOn", nightOn.value).putInt("nightMode", nightMode.intValue)
-            .putInt("nightFrom", nightFrom.intValue).putInt("nightTo", nightTo.intValue).putInt("nightBri", nightBri.intValue)
-            .putBoolean("idleOn", idleOn.value).putInt("floatSize", floatSize.intValue).putInt("floatMascot", floatMascot.intValue).putInt("idleDelay", idleDelay.intValue).putBoolean("limitOsm", limitOsm.value).putInt("idleStyle", idleStyle.intValue).putInt("idleClock", idleClock.intValue).putInt("idleBg", idleBg.intValue).putBoolean("floatOn", floatOn.value).putInt("floatStyle2", floatStyle.intValue).putBoolean("menuTop2", menuTop.value)
-            .putBoolean("voiceReply", voiceReply.value).putInt("z2Speed", z2Speed.intValue).putBoolean("voiceQuiet", voiceQuiet.value).putInt("micKey", micKey.intValue)
-            .putString("scenes2", Scenes.dump())
-            .putInt("lang", L.cur.intValue).putInt("themeMode2", Theme.mode.intValue).putInt("themeAccent", Theme.accent.intValue)
-            .putInt("themeFont2", Theme.font.intValue).putInt("themeScale", Theme.scale.intValue).putInt("themeStyle2", Theme.style.intValue).putInt("themeCorner", Theme.corner.intValue).putBoolean("themeFx2", Theme.fx.value)
-            .putString("customs", customs.joinToString(",")).putString("pins", pins.joinToString(","))
-            .putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", boxPosMac).also { if (boxPosMac.isNotEmpty()) it.putString("boxPos_$boxPosMac", boxPos.joinToString(",")) }.putInt("autoZ2", Auto.z2.intValue).putString("seqs", Seqs.dump()).apply()
+    fun saveSettings() = kho.ghi {
+        dat("invert2", invert.value); dat("speedZoneB", speedZone.intValue); dat("speedWarn", speedWarn.value)
+        dat("camWarn", camWarn.value); dat("redCamWarn", redCamWarn.value); dat("banWarn", banWarn.value)
+        dat("limitChgWarn", limitChgWarn.value); dat("camDist", camDist.intValue); dat("alertZone", alertZone.joinToString(","))
+        dat("alertCol", alertCol.joinToString(",")); dat("drvOn", drvOn.value); dat("drvYield", drvYield.value)
+        dat("drvLostOff", drvLostOff.value); dat("drvAuto", drvAuto.value); dat("drvStyle", drvStyle.joinToString(","))
+        dat("warnOn", warnOn.value); dat("turnStyle", turnStyle.intValue); dat("turnFlip", turnFlip.value)
+        dat("turnDir", turnDir.intValue); dat("txTurnRev", txTurnRev.value); dat("turnFx", turnFx.intValue)
+        dat("turnSpd", turnSpd.joinToString(",")); dat("alertDist", alertDist.intValue); dat("alertMaxSec", alertMaxSec.intValue)
+        dat("on", on.value); dat("bri", bri.joinToString(",")); dat("dayBri", dayBri?.joinToString(",") ?: "")
+        dat("nightOn", nightOn.value); dat("nightMode", nightMode.intValue); dat("nightFrom", nightFrom.intValue)
+        dat("nightTo", nightTo.intValue); dat("nightBri", nightBri.intValue); dat("idleOn", idleOn.value)
+        dat("idleDelay", idleDelay.intValue); dat("limitOsm", limitOsm.value); dat("idleStyle", idleStyle.intValue)
+        dat("idleClock", idleClock.intValue); dat("idleBg", idleBg.intValue); dat("menuTop2", menuTop.value)
+        dat("voiceReply", voiceReply.value); dat("z2Speed", z2Speed.intValue); dat("voiceQuiet", voiceQuiet.value)
+        dat("scenes2", Scenes.dump()); dat("lang", L.cur.intValue); dat("themeMode2", Theme.mode.intValue)
+        dat("themeAccent", Theme.accent.intValue); dat("themeFont2", Theme.font.intValue); dat("themeScale", Theme.scale.intValue)
+        dat("themeStyle2", Theme.style.intValue); dat("themeCorner", Theme.corner.intValue); dat("themeFx2", Theme.fx.value)
+        dat("customs", customs.joinToString(",")); dat("pins", pins.joinToString(",")); dat("boxPos", boxPos.joinToString(","))
+        dat("boxPosMac", boxPosMac); dat("autoZ2", Auto.z2.intValue); dat("seqs", Seqs.dump())
+        if (boxPosMac.isNotEmpty()) dat("boxPos_$boxPosMac", boxPos.joinToString(","))
+        Cong.luuThem(this)
     }
 
     fun addDev(d: Dev) {
@@ -357,7 +299,7 @@ object S {
 
     fun autoConnect() {
         // lần trước đang điều khiển một nhóm: nối lại cả nhóm
-        if (!userOff && !connected.value && !ble.busy && ble.ready && Group.active.intValue < 0) { val gi = Group.lastGroup(); if (gi >= 0) { try { Group.useGroup(gi) } catch (_: Exception) {}; return } }
+        if (!userOff && !connected.value && !ble.busy && ble.ready && Cong.noiNhom()) return
         val m = savedMac
         try { if (!userOff && m.isNotEmpty() && !connected.value && !ble.busy && ble.ready) ble.connect(m) } catch (_: Exception) {}
     }
@@ -367,7 +309,7 @@ object S {
     // ---------- nhận từ hộp ----------
     /** Chỉ lấy màu và chế độ từ hộp trong vài giây sau khi kết nối (để app hiện đúng cái hộp đang chạy); ngoài lúc đó bỏ qua để không đè lên thao tác của người dùng. */
     @Volatile var syncUntil = 0L
-    private fun syncing() = System.currentTimeMillis() < syncUntil && !Auto.running() && alertKind.intValue == 0
+    private fun syncing() = gio() < syncUntil && !Auto.running() && alertKind.intValue == 0
 
     /** Trả lời 7C 01: cờ (08 = đồng nhất) + màu khu 1 + màu khu 2. */
     fun onColor(flag: Int, c1: Int, c2: Int) {
@@ -386,11 +328,11 @@ object S {
     fun onEffect(b1: Int, id: Int, param: Int, spd: Int) {
         m1 = b1 and 0x0F
         // kiểu vùng 2 của app không đụng tới chế độ của hộp nên vẫn lấy chế độ từ hộp; chỉ bỏ qua khi app đang chạy chế độ tự tạo cả xe
-        if (Auto.main.intValue != 0 || alertKind.intValue != 0 || Sim.running.value) return
+        if (Auto.main.intValue != 0 || alertKind.intValue != 0 || Cong.dangMoPhong()) return
         // Sau mấy giây đầu lúc kết nối vẫn nhận chế độ hộp báo về (đổi bằng giọng nói của hộp, điều khiển khác): đồng bộ chiều hộp -> app.
         // Bỏ qua trong 2,5 giây sau khi app tự gửi lệnh màu / hiệu ứng, để không đè thao tác trên app và không bắt nhầm hiệu ứng báo rẽ.
-        val late = System.currentTimeMillis() >= syncUntil
-        if (late && System.currentTimeMillis() - ble.ownFxMs < 2500) return
+        val late = gio() >= syncUntil
+        if (late && gio() - ble.ownFxMs < 2500) return
         val e = Effects.byId(id) ?: return
         if (id >= 100) return
         if (late && mode.intValue != id) sceneSel.intValue = -1
@@ -416,7 +358,7 @@ object S {
     private fun blockRead(got: Boolean, q: Int): Boolean {
         if (got || Demo.on.value || !connected.value) return true
         ble.send(Protocol.query(q))
-        Notice.show(app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại."))
+        Notice.show(L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại."))
         return false
     }
     fun onLeds(v: IntArray) {
@@ -488,21 +430,21 @@ object S {
         if (!Auto.running()) ble.send(colorFrame(), 2, true)      // đang có chế độ / kiểu vùng 2 của app thì nhịp kế tiếp tự gửi màu mới
         if (wasFx) {
             // gửi lại lệnh về Đơn sắc một lần nữa rồi mới gửi lại màu, phòng khi hộp bỏ sót khung đầu
-            main.postDelayed({ try { if (connected.value && mode.intValue == 0 && !Auto.running() && alertKind.intValue == 0) ble.send(Protocol.effect(sens.intValue, m1, 0, 0, speed.intValue), 3, true) } catch (_: Exception) {} }, 250)
+            henGio.sau(250) { try { if (connected.value && mode.intValue == 0 && !Auto.running() && alertKind.intValue == 0) ble.send(Protocol.effect(sens.intValue, m1, 0, 0, speed.intValue), 3, true) } catch (_: Exception) {} }
             resendColorSoon()
         }
     }
 
     /** Gửi lại màu đang đặt sau 0,35 và 0,9 giây: vừa đổi hộp về Đơn sắc mà gửi màu ngay thì hộp có thể bỏ qua khung màu đầu (phỏng đoán, chưa kiểm chứng). */
     fun resendColorSoon() {
-        for (d in longArrayOf(350, 900)) main.postDelayed({
+        for (d in longArrayOf(350, 900)) henGio.sau(d) {
             try { if (connected.value && mode.intValue == 0 && !Auto.running() && alertKind.intValue == 0) ble.send(colorFrame(), 2, true) } catch (_: Exception) {}
-        }, d)
+        }
     }
 
-    private val saveCol = Runnable { try { sp.edit().putString("col", col.joinToString(",")).putInt("czone", czone.intValue).apply() } catch (e: Exception) {} }
+    private val saveCol = Viec { kho.ghi { dat("col", col.joinToString(",")); dat("czone", czone.intValue) } }
     /** Nhớ màu đang chọn (ghi sau nửa giây để kéo bánh xe màu không ghi liên tục). */
-    private fun saveColSoon() { main.removeCallbacks(saveCol); main.postDelayed(saveCol, 500) }
+    private fun saveColSoon() { saveCol.sau(500) }
 
     fun setColorZone(z: Int) { czone.intValue = z; saveColSoon(); if (!Auto.running()) ble.send(colorFrame(), 2, true) }
 
@@ -555,28 +497,11 @@ object S {
     // ---------- khi lái xe ----------
     fun setPlace(la: Double, lo: Double) {
         val first = lat.isNaN()
-        if (!first && Math.abs(la - lat) < 0.2 && Math.abs(lo - lon) < 0.2) return     // chỉ lưu lại khi đi xa hẳn
+        if (!first && abs(la - lat) < 0.2 && abs(lo - lon) < 0.2) return     // chỉ lưu lại khi đi xa hẳn
         lat = la; lon = lo; placeVer.intValue++
-        sp.edit().putString("lat", la.toString()).putString("lon", lo.toString()).apply()
+        kho.ghi { dat("lat", la.toString()); dat("lon", lo.toString()) }
     }
 
-    /**
-     * Bật dịch vụ nền khi cần giữ kết nối: luôn chạy nền, vừa khởi động máy ([boot]), đang nối hoặc đang thử nối lại hộp.
-     * Không bật khi người dùng đã bấm Ngắt kết nối hoặc app đã bỏ cuộc sau 1 phút mất kết nối (xem KeepService).
-     */
-    fun syncService(ctx: Context = app, boot: Boolean = false) {
-        val c = ctx.applicationContext
-        try {
-            if (!(bgAlways() || boot || connected.value || ble.wants)) {
-                // 1.4.269: vừa bảo bật mà dịch vụ chưa kịp chạy thì tắt ngay là Android cho sập app; để dịch vụ chạy lên rồi tự tắt
-                if (KeepService.dangBat) KeepService.tatNgay = true else c.stopService(Intent(c, KeepService::class.java))
-                return
-            }
-            if (Build.VERSION.SDK_INT >= 31 && c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
-            KeepService.tatNgay = false; KeepService.dangBat = true
-            c.startForegroundService(Intent(c, KeepService::class.java))
-        } catch (_: Exception) { KeepService.dangBat = false }
-    }
     // chế độ tự tạo (id >= 100) đọc tốc độ trực tiếp, không cần gửi lại lệnh hiệu ứng
     fun setSpeed(v: Int) { if (v != speed.intValue) { speed.intValue = v; if (mode.intValue < 100) sendEffect() } }
     fun setSens(v: Int) { if (v != sens.intValue) { sens.intValue = v; if (mode.intValue < 100) sendEffect() } }
@@ -605,28 +530,29 @@ object S {
         if (Demo.on.value) return true      // 1.4.266: demo không có hộp để hỏi lại
         ble.send(Protocol.block05(b), 10, true)
         // hộp chỉ nhận ghi khi xe đang bật ACC; xe tắt máy thì bỏ qua và báo lại giá trị cũ (công tắc tự nhảy về). Đọc lại và báo cho người dùng biết.
-        blkChk = cac; main.removeCallbacks(blkCheck)
-        main.postDelayed({ ble.send(Protocol.query(0x05)); main.postDelayed(blkCheck, 900) }, 1000)
+        blkChk = cac; blkCheck.huy()
+        henGio.sau(1000) { ble.send(Protocol.query(0x05)); blkCheck.sau(900) }
         return true
     }
     /** 23/12/2026: bỏ tính năng chào khi mở khóa. Hộp MG5 còn bật (khối 05 b4 bit 5) thì chuyển sang chào khi mở cửa lái (bit 3).
      *  Hộp chỉ nhận ghi khi ACC bật nên thử lại mỗi 20 giây khi hộp trả lời, tối đa 10 lần mỗi lần nối; không báo lỗi vì người dùng không bấm gì. */
     fun boChaoMoKhoa() {
         val b = blk?.copyOf() ?: return
-        val now = System.currentTimeMillis()
-        if (!connected.value || !X.unlockWelcome || b[3] and 0x20 == 0 || Iap.busy || moKhoaLan >= 10 || now - moKhoaLuc < 20_000) return
+        val now = gio()
+        if (!connected.value || !X.unlockWelcome || b[3] and 0x20 == 0 || Cong.dangNap() || moKhoaLan >= 10 || now - moKhoaLuc < 20_000) return
         moKhoaLan++; moKhoaLuc = now
         b[3] = (b[3] and 0x28.inv()) or 0x08
         ble.send(Protocol.block05(b), 10, true)      // không đổi blk trước: đọc lại từ hộp mới biết hộp đã nhận
-        main.postDelayed({ if (connected.value) ble.send(Protocol.query(0x05)) }, 1000)
+        henGio.sau(1000) { if (connected.value) ble.send(Protocol.query(0x05)) }
     }
     var moKhoaLan = 0
     private var moKhoaLuc = 0L
     private var blkChk: List<Triple<Int, Int, Int>> = emptyList()
-    private val blkCheck: Runnable = Runnable {
-        val cur = blk ?: return@Runnable
+    private val blkCheck: Viec = Viec { kiemBlk() }
+    private fun kiemBlk() {
+        val cur = blk ?: return
         if (blkChk.any { (i, m, v) -> (cur[i] and m) != (v and m) })
-            Notice.show(app, L.tr("Hộp chưa nhận cài đặt này (thường do xe đang tắt máy). Bật ACC hoặc nổ máy rồi thử lại."))
+            Notice.show(L.tr("Hộp chưa nhận cài đặt này (thường do xe đang tắt máy). Bật ACC hoặc nổ máy rồi thử lại."))
     }
 
     private fun send08() {
@@ -634,9 +560,9 @@ object S {
         for (s in 0 until 6) if (wDir[s]) d1 = d1 or (1 shl dirBit[s])
         ble.send(Protocol.block08(d1, wSpeed.intValue, wStart.intValue, w08d3), 21, true)
         // đọc lại khối 08 sau khi ghi: màn hình hiện đúng tốc độ / vị trí hộp đang giữ, không chỉ số vừa bấm
-        main.removeCallbacks(reread08); main.postDelayed(reread08, 1200)
+        reread08.sau(1200)
     }
-    private val reread08 = Runnable { if (connected.value) ble.send(Protocol.query(0x08)) }
+    private val reread08 = Viec { if (connected.value) ble.send(Protocol.query(0x08)) }
 
     fun setWSpeed(v: Int) { if (!blockRead(got08, 0x08)) return; wSpeed.intValue = v; send08() }
     fun setWStart(code: Int) { if (!blockRead(got08, 0x08)) return; wStart.intValue = code; send08() }
@@ -653,12 +579,12 @@ object S {
     private var boxPosMac = ""
     fun loadBoxPos(mac: String) {
         val m = mac.uppercase()
-        val v = Upg.doorMap(sp.getString("boxPos_$m", null), boxPos.joinToString(","), m == boxPosMac)
-        if (m == boxPosMac && sp.contains("boxPos_$m")) return
+        val v = Upg.doorMap(if (kho.coKhoa("boxPos_$m")) kho.chuoi("boxPos_$m") else null, boxPos.joinToString(","), m == boxPosMac)
+        if (m == boxPosMac && kho.coKhoa("boxPos_$m")) return
         val p = v.split(",").mapNotNull { it.toIntOrNull() }
         for (i in boxPos.indices) boxPos[i] = p.getOrElse(i) { -1 }
         pickBox.intValue = 0; boxPosMac = m
-        sp.edit().putString("boxPos", boxPos.joinToString(",")).putString("boxPosMac", m).putString("boxPos_$m", boxPos.joinToString(",")).apply()
+        kho.ghi { dat("boxPos", boxPos.joinToString(",")); dat("boxPosMac", m); dat("boxPos_$m", boxPos.joinToString(",")) }
     }
 
     /** Chạm hộp phụ: hộp đó nháy để biết đang gắn ở cửa nào. */
@@ -713,12 +639,12 @@ object S {
      * Cảnh báo rẽ kiểu "đèn chạy" tạm đổi hướng chạy (khối 07) của hộp. Ghi lại giá trị gốc vào máy để nếu app bị tắt giữa chừng,
      * lần kết nối sau vẫn trả lại được. [p] = null: đã trả xong.
      */
-    fun saveSnaps(text: String) { try { sp.edit().putString("snaps", text).apply() } catch (e: Exception) {} }
+    fun saveSnaps(text: String) = kho.ghi { dat("snaps", text) }
     // 1.4.263: nhớ kèm địa chỉ hộp, để không trả nhầm sang hộp khác
-    fun holdP07(p: IntArray?) { try { sp.edit().putString("p07Hold", p?.let { savedMac + "|" + it.joinToString(",") } ?: "").apply() } catch (e: Exception) {} }
+    fun holdP07(p: IntArray?) = kho.ghi { dat("p07Hold", p?.let { savedMac + "|" + it.joinToString(",") } ?: "") }
     /** Gọi sau khi kết nối: còn giá trị gốc chưa trả thì trả lại cho hộp. */
     fun restoreP07() {
-        val v = p07Held(sp.getString("p07Hold", "") ?: "", savedMac) ?: return      // 1.4.263: nối hộp khác thì không ghi, giữ lại chờ đúng hộp
+        val v = p07Held(kho.chuoi("p07Hold"), savedMac) ?: return      // 1.4.263: nối hộp khác thì không ghi, giữ lại chờ đúng hộp
         ble.send(Protocol.block07(v[0], v[1], v[2]), 23)
         holdP07(null)
     }
