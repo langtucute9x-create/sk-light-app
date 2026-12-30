@@ -15,6 +15,8 @@ sim('boot', I, check=False); sim('bootstatus', I, '-b')
 if E.get('CHU'): sim('ui', I, 'content_size', E['CHU'])
 sim('privacy', I, 'grant', 'bluetooth', 'vn.sklight.app', check=False)
 sim('install', I, 'SKLight.app')
+sim('io', I, 'screenshot', 'nha.png'); nho = lambda f: Image.open(f).convert('RGB').resize((24, 48)).tobytes(); NHA = nho('nha.png')
+def o_nha(f): return sum(abs(x - y) for x, y in zip(nho(f), NHA)) / len(NHA) < 12      # chup trung man hinh chinh cua iPhone
 hong = []; ims = []
 for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip() and l[0] != '#'):
     t, c, demo = re.match(r'([\d:]+)(?:@(\d+))?(!?)$', d).groups()
@@ -22,6 +24,11 @@ for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip(
     pid = sim('launch', '--terminate-running-process', I, 'vn.sklight.app', env=v).split()[-1]
     time.sleep(9 if k == 0 else 4.5)
     f = 'anh/%02d-%s.png' % (k, re.sub(r'\W', '_', d)); sim('io', I, 'screenshot', f)
+    for _ in range(3):
+        if not o_nha(f): break
+        time.sleep(5); sim('io', I, 'screenshot', f)
+    else:
+        if o_nha(f): hong.append(d + ' (khong len man hinh)')
     if subprocess.run(['ps', '-p', pid], capture_output=True).returncode: hong.append(d)
     im = Image.open(f).convert('RGB')
     if E.get('NGANG') and im.width < im.height: im = im.rotate(90, expand=True)

@@ -1,5 +1,6 @@
 package vn.sklight.app
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.lightColorScheme
@@ -81,6 +82,14 @@ fun trangKe(muc: List<MucMenu>, tab: Int, buoc: Int): Int {
     return if (i < 0) muc[0].so else muc[(i + buoc).coerceIn(0, muc.size - 1)].so
 }
 
+/** Bề rộng (dp) bị tai thỏ iPhone chiếm khi nằm ngang: phải trừ đi thì số cột mới đúng. Android tính theo cả màn hình như cũ. */
+@Composable
+private fun leTaiTho(): Int {
+    if (!laIphone) return 0
+    val d = LocalDensity.current; val w = WindowInsets.safeDrawing; val h = LocalLayoutDirection.current
+    return ((w.getLeft(d, h) + w.getRight(d, h)) / d.density).toInt()
+}
+
 /** Toàn bộ khung app: menu, nền, các trang, bảng chọn hộp đèn, dòng thông báo. [rongDp] x [caoDp] = cỡ màn hình. */
 @Composable
 fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: Int = 0) {
@@ -123,7 +132,7 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
         val roomy = caoDp >= 520
         val mid = !roomy && caoDp >= 430
         val sideW = if (topMenu) 0 else if (roomy) 70 else if (mid) 64 else 54
-        val avail = rongDp - 24 - (if (topMenu) 0 else sideW + 12)
+        val avail = rongDp - leTaiTho() - 24 - (if (topMenu) 0 else sideW + 12)
         val leftW = (avail * 0.43f).coerceIn(346f, 392f)
         val cols = if (avail - leftW - 12f >= 470f) 4 else 3
         val body: @Composable ColumnScope.() -> Unit = {
