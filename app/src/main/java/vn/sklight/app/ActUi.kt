@@ -12,6 +12,11 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.window.Dialog
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -198,9 +204,22 @@ private fun MasterCard() {
     }
 }
 
+/** Ô gõ mã, biển số: bảo bàn phím đừng bỏ dấu. Bàn phím tiếng Việt (Telex, VNI) tự ghép "AX" thành "Ã", "DD" thành "Đ"
+ *  nên mã bị mất chữ. Dùng kiểu ô "mật khẩu nhìn thấy được", chữ vẫn hiện như thường. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun RawKeys(content: @Composable () -> Unit) = InterceptPlatformTextInput({ req, next ->
+    next.startInputMethod(object : PlatformTextInputMethodRequest {
+        override fun createInputConnection(outAttributes: EditorInfo): InputConnection = req.createInputConnection(outAttributes).also {
+            outAttributes.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        }
+    })
+}, content)
+
 /** Ô nhập mã 6 ký tự (chữ và số) kiểu từng ô riêng. */
 @Composable
-private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit) {
+private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit) = RawKeys {
     val fr = remember { FocusRequester() }
     val a = Pink
     BasicTextField(
@@ -232,6 +251,12 @@ private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, label: String, icon: ImageVector, modifier: Modifier = Modifier.fillMaxWidth(),
                   hint: String = "", kb: KeyboardOptions = KeyboardOptions.Default) {
+    if (kb.keyboardType == KeyboardType.Ascii) RawKeys { FieldBox(value, onChange, label, icon, modifier, hint, kb) }
+    else FieldBox(value, onChange, label, icon, modifier, hint, kb)
+}
+
+@Composable
+private fun FieldBox(value: String, onChange: (String) -> Unit, label: String, icon: ImageVector, modifier: Modifier, hint: String, kb: KeyboardOptions) {
     OutlinedTextField(
         value, onChange, singleLine = true, modifier = modifier,
         label = { T(label, 12, color = Grey) },
@@ -390,7 +415,7 @@ private fun CustomerForm() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val fPhone: @Composable (Modifier) -> Unit = { m -> Field(phone, { v -> phone = v.filter { it.isDigit() || it == '+' }.take(14); err = "" }, "Số điện thoại khách", Icons.Filled.Phone, m, kb = KeyboardOptions(keyboardType = KeyboardType.Phone)) }
-            val fPlate: @Composable (Modifier) -> Unit = { m -> Box(m.alpha(if (noPlate) 0.45f else 1f)) { Field(if (noPlate) "" else plate, { v -> if (!noPlate) { plate = v.uppercase().take(20); err = "" } }, "Biển số xe", Icons.Filled.Badge, hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)) } }
+            val fPlate: @Composable (Modifier) -> Unit = { m -> Box(m.alpha(if (noPlate) 0.45f else 1f)) { Field(if (noPlate) "" else plate, { v -> if (!noPlate) { plate = v.uppercase().take(20); err = "" } }, "Biển số xe", Icons.Filled.Badge, hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii)) } }
             if (onlyPlate) fPlate(Modifier.fillMaxWidth())
             else {
                 if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { fPhone(Modifier.weight(1f)); fPlate(Modifier.weight(1f)) }
