@@ -43,3 +43,10 @@ jobs:
         with:
           name: anh-iphone
           path: iphone.png
+      - name: In anh nho vao ghi chu de xem khong can dang nhap
+        if: always()
+        run: |
+          [ -f iphone.png ] || exit 0
+          sips -Z 700 -s format jpeg -s formatOptions 35 iphone.png --out nho.jpg > /dev/null
+          base64 -i nho.jpg | tr -d '\n' | fold -w 3500 > nho.txt; echo >> nho.txt
+          N=0; while IFS= read -r L; do N=$((N+1)); [ -n "$L" ] && [ $N -le 10 ] && echo "::notice title=anh-$(printf %02d $N)::$L"; done < nho.txt; wc -c nho.jpg
