@@ -23,6 +23,7 @@ jobs:
           path: ~/.konan
           key: konan-thu-${{ hashFiles('build.gradle.kts', 'shared/build.gradle.kts') }}
           restore-keys: konan-
+      - run: python3 .github/ios_du_chua.py
       - name: Kiem thu phan chung
         shell: bash
         run: gradle --no-daemon :shared:iosSimulatorArm64Test --continue 2>&1 | tee gradle.log

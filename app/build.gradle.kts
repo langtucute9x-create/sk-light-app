@@ -19,7 +19,7 @@ android {
     }
 
     // Hai bản: "full" = bản tải ngoài (APK, đủ tính năng như trước); "play" = bản lên CH Play: bỏ Hỗ trợ tiếp cận, tự cập nhật,
-    // quyền xem mức sử dụng; đọc màn hình app bản đồ và chia đôi màn hình nhờ app SK Light Plus (module plus) nếu máy có cài.
+    // quyền xem mức sử dụng; và các phần chỉ dùng trên màn hình xe (xem TinhNang.kt).
     flavorDimensions += "dist"
     productFlavors {
         create("full") { dimension = "dist"; buildConfigField("boolean", "PLAY", "false") }

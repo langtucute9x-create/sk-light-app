@@ -19,7 +19,7 @@ jobs:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sklink.keystore"; echo "SKL_KEYSTORE=$RUNNER_TEMP/sklink.keystore" >> $GITHUB_ENV; echo "SKL_PASS=${{ secrets.KEYSTORE_PASS }}" >> $GITHUB_ENV; else echo "Khong co khoa -> dung khoa debug"; fi
-      # full = APK cai ngoai (du tinh nang); play = ban CH Play (AAB); plus = app mo rong cho ban CH Play (gom ca SK Light Mic)
+      # full = APK cai ngoai (du tinh nang) cho man hinh xe; play = ban CH Play (AAB) cho dien thoai
       # Khoa SK_DEV_HASH: dan thang mat khau che do nghien cuu (may dung tu bam SHA-256), hoac dan san ma bam 64 ky tu hex.
       # Chi in do dai, khong in gia tri. Mat khau khong bao gio nam trong kho hay trong tep cai, chi co ma bam.
       - name: Ma bam mat khau nghien cuu
@@ -33,10 +33,14 @@ jobs:
           elif printf '%s' "$V" | grep -Eq '^[0-9a-fA-F]{64}$'; then echo "::notice::SK_DEV_HASH la ma bam 64 ky tu hex"; H="$V";
           else H=$(printf '%s' "$V" | sha256sum | cut -c1-64); echo "::notice::SK_DEV_HASH la mat khau dai ${#V} ky tu, da bam luc dung"; fi
           echo "SK_DEV_HASH=$H" >> $GITHUB_ENV
+      - name: Kiem thu
+        run: gradle --no-daemon :shared:jvmTest :app:testFullDebugUnitTest :app:testPlayDebugUnitTest --continue 2>&1 | tee gradle.log
+        shell: bash
+      - run: python3 .github/ios_loi.py
+        if: failure()
       - name: Build
-        run: gradle --no-daemon :app:assembleFullRelease :app:bundlePlayRelease :app:assemblePlayRelease :plus:assembleRelease
+        run: gradle --no-daemon :app:assembleFullRelease :app:bundlePlayRelease :app:assemblePlayRelease
       - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
-      - run: cp plus/build/outputs/apk/release/plus-release.apk sk-light-plus.apk
       - run: cp app/build/outputs/bundle/playRelease/app-play-release.aab sk-light-play.aab
       - run: cp app/build/outputs/apk/play/release/app-play-release.apk sk-light-play.apk
       - name: Kiem tra manifest ban play
@@ -44,13 +48,14 @@ jobs:
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
           { $AAPT dump badging sk-light-play.apk | grep -E "package:|targetSdk|uses-permission"; echo "ScreenReader=$($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -c ScreenReader)"; echo "car-category: $($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -o 'androidx.car.app.category.[A-Z]*' | sort -u | tr '\n' ' ')"; } > manifest-play.txt || true
           cat manifest-play.txt
+      - name: Hai ban dung bang tinh nang
+        run: python3 .github/kiem_ban.py sk-light.apk sk-light-play.apk "$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)"
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: sk-light-apk
           path: |
             sk-light.apk
-            sk-light-plus.apk
             sk-light-play.aab
             sk-light-play.apk
             manifest-play.txt
@@ -69,5 +74,8 @@ jobs:
         if: github.ref == 'refs/heads/sk-light'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          # may khach cu con dung SK Light Plus: giu lai dung tep dang co tren trang phat hanh cho toi khi anh Son bao go.
+          # Khong lay duoc thi dung, khong xoa trang phat hanh.
+          gh release download sk-light-latest -p sk-light-plus.apk
           gh release delete sk-light-latest --yes --cleanup-tag || true
           gh release create sk-light-latest sk-light.apk sk-light-plus.apk sk-light-play.aab version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
