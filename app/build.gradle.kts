@@ -1,19 +1,18 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "vn.sklight.app"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "vn.sklight.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 363
-        versionName = "1.4.273"
+        versionCode = providers.gradleProperty("skl.versionCode").get().toInt()          // số phiên bản chung cho Android và iPhone: gradle.properties
+        versionName = providers.gradleProperty("skl.versionName").get()
         // 1.4.263: mã băm SHA-256 của mật khẩu chế độ nghiên cứu, lấy từ khoá bí mật SK_DEV_HASH của máy dựng; không ghi mật khẩu trong kho
         buildConfigField("String", "DEV_HASH", "\"" + (System.getenv("SK_DEV_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
@@ -50,7 +49,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     lint {
         abortOnError = false

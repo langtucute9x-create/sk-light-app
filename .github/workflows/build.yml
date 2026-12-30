@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.11.1' }          # AGP 8.9.1 needs Gradle 8.11.1
+        with: { gradle-version: '9.5.1' }          # AGP 9.3.1 needs Gradle 9.5+
       - name: Khoa ky (neu co)
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -57,8 +57,8 @@ jobs:
       - name: Tao version.json cho tinh nang bao cap nhat
         if: github.ref == 'refs/heads/sk-light'
         run: |
-          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
-          NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          CODE=$(grep -oP '^skl\.versionCode=\K[0-9]+' gradle.properties)
+          NAME=$(grep -oP '^skl\.versionName=\K\S+' gradle.properties)
           export CODE NAME
           export SHA=$(sha256sum sk-light.apk | cut -d' ' -f1)
           export SIZE=$(stat -c%s sk-light.apk)
