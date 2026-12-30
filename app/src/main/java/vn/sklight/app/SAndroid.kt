@@ -32,7 +32,7 @@ object SA {
     val screenPkg = mutableStateOf("")                    // app đang hiện trên màn hình lần đọc gần nhất
     val screenLines = mutableStateListOf<String>()        // chữ đọc được, để kiểm tra
     val signSeen = mutableStateOf("")                     // con số km/h thấy trong thông báo (nếu có)
-    fun bgAlways() = S.isCar.value || alwaysBg.value || GhiXe.on      // đang ghi lịch sử xe: giữ kết nối cả khi vuốt tắt app
+    fun bgAlways() = co(TinhNang.CHAY_NEN_BAT_MAY) && (S.isCar.value || alwaysBg.value || GhiXe.on)      // đang ghi lịch sử xe: giữ kết nối cả khi vuốt tắt app
     val alwaysBg = mutableStateOf(false)                    // luôn chạy nền (màn hình xe / Android box); tắt thì mất kết nối hộp quá 1 phút là dừng chạy nền
     val autoOpen = mutableStateOf(false)                  // tự mở giao diện app khi máy khởi động / khi nối lại hộp sau lúc xe tắt máy (cần quyền Hiện trên ứng dụng khác)
     private var autoOpenedAt = 0L
@@ -92,8 +92,8 @@ object SA {
         detectCar(app)
         Voice.unstick(app)
         docCaiDat()
-        S.dev.value = Act.owner()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
-        S.nap()
+        S.dev.value = false; Act.batNghienCuu()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
+        S.nap(); boPhanThieu()
         Weather.load(app); Ai.load(app)
         ble = BleLed(app)
         S.chay(ble)
@@ -122,6 +122,7 @@ object SA {
 
     private fun u(d: ByteArray, i: Int) = d[i].toInt() and 0xFF
     private fun noiPhanChung() {
+        Cong.ban = if (BuildConfig.PLAY) Ban.CH_PLAY else Ban.APK          // trước hết: các dòng dưới hỏi bảng tính năng
         Cong.duocGui = { d -> (Act.ok.value || S.dev.value) &&
             // mô phỏng khoảng cách ở chế độ chỉ xem trên hình: không gửi lệnh nào xuống hộp đèn
             !(DriverSim.on.value && !DriverSim.real.value && d.size > 1 && u(d, 1) == Protocol.T_WRITE) }
@@ -145,10 +146,9 @@ object SA {
         Cong.doiDemo = { on -> Act.ok.value = on || (Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L) }
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
         Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
-        Cong.coTrang = { true }
+        Cong.coTrang = { coTrangAndroid(it, Cong.ban) }
         Cong.daKichHoat = { Act.ok.value }
-        Cong.dungMatKhau = { Upg.pwOk(it, BuildConfig.DEV_HASH) }
-        Cong.ban = if (BuildConfig.PLAY) Ban.CH_PLAY else Ban.APK
+        Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
         ganDongRieng()
         Cong.nguonGioiHan = { Limit.source }
         XeHinh.co3D = true; XeHinh.dat3D = { car3dSet(app, it) }; car3dLoad(app)

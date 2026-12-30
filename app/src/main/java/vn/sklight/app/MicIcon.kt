@@ -23,7 +23,7 @@ object MicIcon {
 
 @Composable
 fun MicIconRow() {
-    if (BuildConfig.PLAY) return
+    if (!co(TinhNang.BIEU_TUONG_MIC)) return
     val ctx = LocalContext.current
     var on by remember { mutableStateOf(MicIcon.on(ctx)) }
     SwitchRow("Nút SK Light Mic", "Thêm biểu tượng riêng, bấm là ra lệnh ngay. Dành cho màn hình xe, Android box.", on) {

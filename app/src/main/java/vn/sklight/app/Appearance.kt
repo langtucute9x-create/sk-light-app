@@ -130,6 +130,7 @@ fun IdleSettingsCard(withPreview: Boolean = true) {
 /** Nút nổi và màn hình nổi. (Màn hình chờ đã tách sang trang riêng, xem [IdleSettingsPage].) */
 @Composable
 fun AppearanceIdle() {
+    if (!co(TinhNang.NUT_NOI)) return
     val open = appearOpen
     val ctx = LocalContext.current
     Card {

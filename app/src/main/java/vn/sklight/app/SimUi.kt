@@ -70,7 +70,7 @@ fun SimCard() {
         )
         if (!S.connected.value) T("Chưa kết nối hộp: chỉ mô phỏng trên màn hình, đèn thật không sáng.", 12, color = Grey)
         Spacer(Modifier.height(10.dp))
-        Grid(listOf("Rẽ trái" to 1, "Rẽ phải" to 2, "Quá tốc độ" to 3, "Camera" to 4, "Camera đèn đỏ" to 5, "Biển cấm" to 6, "Giới hạn giảm" to 7), 3) { (label, v), m -> Chip(label, run && k == v, m, 44.dp, 12) { Sim.start(v) } }
+        Grid(loaiMoPhong(), 3) { (label, v), m -> Chip(label, run && k == v, m, 44.dp, 12) { Sim.start(v) } }
         if (run) { Spacer(Modifier.height(8.dp)); OutlineBtn("Dừng mô phỏng", Modifier.fillMaxWidth()) { Sim.stop() } }
     }
     DisposableEffect(Unit) { onDispose { Sim.stop() } }

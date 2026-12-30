@@ -91,7 +91,7 @@ object Act {
         if (mv != null && mv.contains('|')) { masterCode = mv.substringBefore('|'); master.value = mv.substringAfter('|').ifEmpty { "Đại lý" }; loadGrant(p.getString("mgrant", null)); ok.value = masterOpen() }
         devId = if (aid.length >= 8) "a-$aid" else (p.getString("dev", null) ?: ("r-" + UUID.randomUUID().toString()).also { p.edit().putString("dev", it).apply() })
         if (masterCode.isNotEmpty()) { if (grantOver()) expireMaster() else recheckMaster() }
-        if (owner()) S.dev.value = true
+        batNghienCuu()
         main.post(tick)
     }
 
@@ -142,7 +142,7 @@ object Act {
                 if (r != null && st == "ok") {
                     master.value = str(r, "label").ifEmpty { master.value }; masterUntil.value = str(r, "expires_at"); saveGrant(r)
                     sp(app).edit().putString("master", mc + "|" + master.value).apply()
-                    if (owner()) S.dev.value = true
+                    batNghienCuu()
                     checking.intValue = 3; ok.value = true; gate.value = Gate.OPEN
                 }
                 else if (st == "master_time_up") expireMaster()
@@ -164,6 +164,8 @@ object Act {
      *  1.4.186: KHÔNG còn ghi mã trong app. Máy chủ SK Core quyết định: mã đại lý nào có nhãn bắt đầu bằng "Chủ dự án" là mã chủ
      *  (nhãn chỉ quản trị SK Core đặt được, app hỏi lại mỗi lần mở). Khoá / đổi nhãn mã trên SK Core thì máy mất chế độ nghiên cứu. */
     fun owner() = masterCode.isNotEmpty() && master.value.trim().lowercase().startsWith("chủ dự án")
+    /** Máy dùng mã chủ thì tự bật chế độ nghiên cứu, nếu bản này có. */
+    fun batNghienCuu() { if (owner() && co(TinhNang.KHU_KIEM_TRA)) S.dev.value = true }
     /** Hộp [mac] dùng được trên máy này: máy có mã đại lý, hoặc đã từng thấy hộp được kích hoạt (dùng cho hộp kèm của nhóm đồng bộ). */
     fun boxOk(mac: String) = masterOpen() || isOpen(gateOf(saved(mac), netNow()))
     private fun gateOf(b: BoxSaved?, net: Net) = ActRule.gate(b, System.currentTimeMillis(), net, SystemClock.elapsedRealtime(), bootCount())
@@ -333,7 +335,7 @@ object Act {
                         masterCode = cc; master.value = str(r, "label").ifEmpty { "Đại lý" }; masterUntil.value = str(r, "expires_at"); saveGrant(r)
                         sp(app).edit().putString("master", masterCode + "|" + master.value).apply()
                         show(null, Gate.OPEN); this.code.value = masterCode
-                        if (owner()) S.dev.value = true
+                        batNghienCuu()
                     } else {
                         save(mac, fromServer(r)); sp(app).edit().putString(codeKey(mac), cc).apply()
                         if (mac == box) { this.code.value = cc; refresh(true, Net.OK) }

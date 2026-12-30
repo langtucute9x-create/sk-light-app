@@ -69,7 +69,7 @@ fun AlertsCard() {
         Spacer(Modifier.height(4.dp))
 
         // 1.4.263: Android 10 trở xuống app không chụp được màn hình app bản đồ, trước đây không nói gì
-        if (android.os.Build.VERSION.SDK_INT < 30) T("Máy này chạy Android 10 trở xuống: app chỉ báo rẽ theo thông báo của Google Maps; Gofa, Vietmap, Waze và các cảnh báo đọc từ màn hình (camera, biển) không dùng được.", 12, color = Pink)
+        if (co(TinhNang.DOC_MAN_HINH) && android.os.Build.VERSION.SDK_INT < 30) T("Máy này chạy Android 10 trở xuống: app chỉ báo rẽ theo thông báo của Google Maps; Gofa, Vietmap, Waze và các cảnh báo đọc từ màn hình (camera, biển) không dùng được.", 12, color = Pink)
         AlertItem("Báo rẽ", "Đèn chạy theo hướng rẽ.", S.warnOn.value, { S.warnOn.value = it; S.saveSettings(); SA.syncService() }) {
             T("Màu đèn báo rẽ là màu của hiệu ứng đã chọn.", 12, color = Grey)
             Spacer(Modifier.height(8.dp))
@@ -144,7 +144,7 @@ fun AlertsCard() {
             }
         }
 
-        AlertItem("Quá tốc độ", "Nháy khi vượt giới hạn tốc độ.", S.speedWarn.value, { S.speedWarn.value = it; S.saveSettings(); SA.syncService() }) {
+        if (co(TinhNang.QUA_TOC_DO_BIEN)) AlertItem("Quá tốc độ", "Nháy khi vượt giới hạn tốc độ.", S.speedWarn.value, { S.speedWarn.value = it; S.saveSettings(); SA.syncService() }) {
             ColorPick(3)
             Spacer(Modifier.height(10.dp))
             ZonePick(3)
@@ -161,9 +161,8 @@ fun AlertsCard() {
             }
         }
 
-        // 1.4.263: bốn cảnh báo này cần SK Light Plus đọc màn hình; bản CH Play chưa cài Plus thì ẩn (bật cũng không bao giờ báo)
-        if (!BuildConfig.PLAY || PlusLink.installed(androidx.compose.ui.platform.LocalContext.current)) {
-        AlertItem("Camera phạt nguội / AI / đo tốc độ", "Báo khi biển camera còn gần.", S.camWarn.value, { S.camWarn.value = it; S.saveSettings(); SA.syncService() }) {
+        // bốn cảnh báo này đọc từ màn hình app bản đồ: bản điện thoại không đọc màn hình nên không có
+        if (co(TinhNang.CAMERA_PHAT_NGUOI)) AlertItem("Camera phạt nguội / AI / đo tốc độ", "Báo khi biển camera còn gần.", S.camWarn.value, { S.camWarn.value = it; S.saveSettings(); SA.syncService() }) {
             ColorPick(4)
             ValueRow("Báo camera khi còn", "${S.camDist.intValue} m")
             SkSlider((S.camDist.intValue - 100) / 200f, { S.camDist.intValue = 100 + (it * 4).roundToInt() * 50; S.saveSettings() }, Pink, tint(0.2f), Pink,
@@ -172,21 +171,20 @@ fun AlertsCard() {
             ZonePick(4)
         }
 
-        AlertItem("Camera vượt đèn đỏ", "Nháy nhanh.", S.redCamWarn.value, { S.redCamWarn.value = it; S.saveSettings(); SA.syncService() }) {
+        if (co(TinhNang.CAMERA_DEN_DO)) AlertItem("Camera vượt đèn đỏ", "Nháy nhanh.", S.redCamWarn.value, { S.redCamWarn.value = it; S.saveSettings(); SA.syncService() }) {
             ColorPick(5); Spacer(Modifier.height(10.dp)); ZonePick(5)
         }
 
-        AlertItem("Biển cấm (cấm vượt...)", "Nháy 2 giây.", S.banWarn.value, { S.banWarn.value = it; S.saveSettings(); SA.syncService() }) {
+        if (co(TinhNang.BIEN_CAM)) AlertItem("Biển cấm (cấm vượt...)", "Nháy 2 giây.", S.banWarn.value, { S.banWarn.value = it; S.saveSettings(); SA.syncService() }) {
             ColorPick(6); Spacer(Modifier.height(10.dp)); ZonePick(6)
         }
 
-        AlertItem("Giới hạn tốc độ giảm", "Nháy khi giới hạn tụt từ 10 km/h trở lên.", S.limitChgWarn.value, { S.limitChgWarn.value = it; S.saveSettings(); SA.syncService() }) {
+        if (co(TinhNang.GIOI_HAN_GIAM)) AlertItem("Giới hạn tốc độ giảm", "Nháy khi giới hạn tụt từ 10 km/h trở lên.", S.limitChgWarn.value, { S.limitChgWarn.value = it; S.saveSettings(); SA.syncService() }) {
             ColorPick(7); Spacer(Modifier.height(10.dp)); ZonePick(7)
         }
-        }
 
-        Spacer(Modifier.height(2.dp))
-        T("Cảnh báo theo biển đọc từ ảnh màn hình nên có thể nhầm hoặc sót, cần thử trên xe thật.", 12, color = Grey)
+        if (co(TinhNang.DOC_MAN_HINH)) Spacer(Modifier.height(2.dp))
+        if (co(TinhNang.DOC_MAN_HINH)) T("Cảnh báo theo biển đọc từ ảnh màn hình nên có thể nhầm hoặc sót, cần thử trên xe thật.", 12, color = Grey)
     }
 }
 

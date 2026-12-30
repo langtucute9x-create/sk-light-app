@@ -107,11 +107,14 @@ fun DriveCard() {
             T("Khi lái xe", 16, FontWeight.Bold)
         }
         Spacer(Modifier.height(4.dp))
+        if (co(TinhNang.CHAY_NEN_BAT_MAY)) {
         SwitchRow("Tự kết nối khi khởi động máy", "", SA.autoBoot.value) {
             SA.autoBoot.value = it; S.saveSettings(); SA.syncService(ctx)
         }
         TuChayDong(ctx)
         Divider()
+        }
+        if (co(TinhNang.TU_MO_APP)) {
         SwitchRow("Tự mở app khi khởi động xe", "Mở giao diện khi máy khởi động, hoặc khi nối lại hộp đèn sau lúc xe tắt máy", SA.autoOpen.value) {
             SA.autoOpen.value = it; S.saveSettings()
             if (it && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) {
@@ -121,7 +124,9 @@ fun DriveCard() {
         }
         if (SA.autoOpen.value && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) T("Chưa có quyền Hiện trên ứng dụng khác: app chưa tự mở được.", 11, color = Pink)
         Divider()
+        }
         NightRows(chonGio)
+        if (co(TinhNang.MAN_HINH_CHO)) {
         Divider()
         // 18/12/2026 (chủ dự án): chạm dòng này mở trang Cài đặt màn hình chờ (chỉ khi đang bật), công tắc vẫn bật tắt tại chỗ
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
@@ -135,6 +140,8 @@ fun DriveCard() {
             Spacer(Modifier.width(8.dp))
             SkSwitch(S.idleOn.value) { S.idleOn.value = it; S.saveSettings() }
         }
+        }
+        if (co(TinhNang.NUT_NOI)) {
         Divider()
         SwitchRow("Nút nổi trên màn hình", "", SA.floatOn.value) {
             SA.floatOn.value = it; S.saveSettings(); SA.syncService(ctx)
@@ -142,6 +149,7 @@ fun DriveCard() {
                 Notice.show(ctx, L.tr("Bật quyền \"Hiển thị trên ứng dụng khác\" cho SK Light rồi quay lại."), true)
                 try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
             }
+        }
         }
     }
 }

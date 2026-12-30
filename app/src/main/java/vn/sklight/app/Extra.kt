@@ -286,7 +286,8 @@ private fun RxLogCard() {
 fun ExtraPage(sp: Int) {
     X.ver.intValue
     // trang kiểm tra / thử nghiệm: chỉ mở ở chế độ nghiên cứu
-    if (sp in TEST_PAGES && !S.dev.value) { LaunchedEffect(sp) { S.subPage.intValue = 0 }; return }
+    // (bản không có Khu kiểm tra thì trang chẩn đoán 10 mở từ mục Lắp đặt)
+    if (!coTrangAndroid(sp, Cong.ban) || (sp in TEST_PAGES && !S.dev.value && co(TinhNang.KHU_KIEM_TRA))) { LaunchedEffect(sp) { S.subPage.intValue = 0 }; return }
     LaunchedEffect(sp) { if (!S.txt.value) { S.refreshBlocks(); S.ble.send(Protocol.query(0x03)) } }      // 1.4.208: không gửi lệnh hỏi của Pocket Link sang hộp ATW / RCH
     if (!trangConChung(sp)) when (sp) {
         13 -> ActivationPage(false)

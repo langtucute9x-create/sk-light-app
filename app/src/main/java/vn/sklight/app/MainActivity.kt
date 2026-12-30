@@ -196,7 +196,7 @@ fun NavPage(toWelcome: () -> Unit) {
 @Composable
 fun NavTop(granted: Boolean, openAccess: () -> Unit, toWelcome: () -> Unit) {
     val k = S.alertKind.intValue
-    SplitCard()
+    if (co(TinhNang.CHIA_DOI)) SplitCard()
 
     // Hướng rẽ, khoảng cách, tốc độ và biển giới hạn giờ hiện ngay trên hình Mô phỏng (SimUi.Hud); ở đây chỉ còn lời nhắc cấp quyền.
     if (!granted) Card {
