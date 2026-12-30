@@ -39,6 +39,13 @@ class IosBleLink : BleLink {
     private var wType = CBCharacteristicWriteWithoutResponse
     private val waiting = ArrayList<CBUUID>()               // dịch vụ chưa trả danh sách kênh
 
+    private var baoSong: ((Int) -> Unit)? = null
+    override fun doSong(xong: (Int) -> Unit): Boolean {
+        val p = cur ?: return false
+        if (!connected.value) return false
+        baoSong = xong; p.readRSSI(); return true
+    }
+
     override fun scan() {
         found.value = emptyList(); error.value = null
         central.scanForPeripheralsWithServices(null, null)
@@ -127,6 +134,11 @@ class IosBleLink : BleLink {
 
         @ObjCSignatureOverride
         override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didDisconnectPeripheral)) lost() }
+
+        override fun peripheral(peripheral: CBPeripheral, didReadRSSI: NSNumber, error: NSError?) {
+            if (error == null && peripheral === cur) baoSong?.invoke(didReadRSSI.intValue)
+            baoSong = null
+        }
 
         override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
             if (!mine(peripheral)) return

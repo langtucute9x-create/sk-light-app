@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 
 class KhungAppTest {
     private val t = TrangRieng({}, { _, _ -> })
-    private val day = PhanRieng(trangChaoMung = t, trangDanDuong = t, trangCaiDat = t, trangSkDriver = t)
-    private val iphone = PhanRieng(trangChaoMung = t, trangTrangThai = t, trangCaiDat = t)
+    private val day = PhanRieng(trangDanDuong = t, trangCaiDat = t, trangSkDriver = t)
+    private val iphone = PhanRieng(trangTrangThai = t, trangCaiDat = t)
 
     @Test fun androidDuNamTrangDungThuTu() {
         assertEquals(listOf(0, 1, 2, 3, 4), cacMuc(day).map { it.so })
@@ -15,7 +15,7 @@ class KhungAppTest {
 
     @Test fun iphoneAnTrangKhongCo() {
         assertEquals(listOf("Đèn", "Chào mừng", "Trạng thái xe", "Cài đặt"), cacMuc(iphone).map { it.ten })
-        assertEquals(listOf(0), cacMuc(PhanRieng()).map { it.so })
+        assertEquals(listOf(0, 1), cacMuc(PhanRieng()).map { it.so })
     }
 
     @Test fun vuotNhayQuaTrangAn() {

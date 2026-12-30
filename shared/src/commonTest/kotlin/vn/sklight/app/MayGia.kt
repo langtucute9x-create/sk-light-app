@@ -28,6 +28,7 @@ object MayGia : May {
     override fun moTrang(url: String) {}
     override fun giuManSang(giu: Boolean) {}
     override fun saoChep(nhan: String, chu: String) {}
+    override fun chiaSe(chu: String) {}
 }
 
 /** Hộp giả: ghi lại lệnh, trả lời theo [traLoi]. */

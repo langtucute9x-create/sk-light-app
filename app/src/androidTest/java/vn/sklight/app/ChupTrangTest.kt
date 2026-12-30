@@ -43,7 +43,7 @@ class ChupTrangTest {
                 ins.runOnMainSync { S.subPage.intValue = 0; S.goTab.intValue = tab }
                 Thread.sleep(150)
                 ins.runOnMainSync { S.subPage.intValue = con }
-                Thread.sleep(900)
+                Thread.sleep(900); ins.waitForIdleSync(); ins.runOnMainSync {}
                 val b = ins.uiAutomation.takeScreenshot()
                 val f = File(thu, "$t-${if (toi) "toi" else "sang"}.png")
                 ghi.execute { f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

@@ -19,6 +19,10 @@ class MayAndroid(c: Context, override val phienBan: String) : May {
     override fun moTrang(url: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     override fun giuManSang(giu: Boolean) {}                 // màn hình chờ của Android tự giữ sáng ở IdleScreen
     override fun saoChep(nhan: String, chu: String) { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(nhan, chu)) }
+    override fun chiaSe(chu: String) {
+        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, chu) }
+        ctx.startActivity(Intent.createChooser(i, "SK Light").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }
 
 /** Đọc sai kiểu (tệp cài đặt hỏng) thì trả về mặc định, không sập. */

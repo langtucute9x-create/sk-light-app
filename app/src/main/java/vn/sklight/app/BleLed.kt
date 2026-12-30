@@ -216,6 +216,7 @@ class BleLed(private val ctx: Context) : HopChung() {
 
     /** Đo sóng Bluetooth tới hộp (chỉ khi người dùng bấm ở trang chẩn đoán). */
     @android.annotation.SuppressLint("MissingPermission")
+    override fun doSong() = readRssi()
     fun readRssi(): Boolean = try { gatt?.readRemoteRssi() == true } catch (_: Exception) { false }
 
     private val cb = object : BluetoothGattCallback() {

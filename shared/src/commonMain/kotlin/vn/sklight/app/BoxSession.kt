@@ -56,6 +56,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
         S.devices.clear(); S.scanErr.value = ""; S.scanning.value = true
         link.scan(); hetQuet.sau(7000)
     }
+    override fun doSong() = link.doSong { S.rssi.intValue = it }
     override fun stopScan() { hetQuet.huy(); if (S.scanning.value) { S.scanning.value = false; link.stopScan() } }
 
     override fun connect(mac: String) {

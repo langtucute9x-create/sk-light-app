@@ -8,6 +8,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.CoreCrypto.CC_SHA256
 import platform.Foundation.*
+import platform.UIKit.popoverPresentationController
 import platform.UIKit.UIApplication
 import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.dispatch_after
@@ -23,6 +24,12 @@ class MayIos : May {
     override fun moTrang(url: String) { NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) } }
     override fun giuManSang(giu: Boolean) { UIApplication.sharedApplication.idleTimerDisabled = giu }
     override fun saoChep(nhan: String, chu: String) { platform.UIKit.UIPasteboard.generalPasteboard.string = chu }
+    override fun chiaSe(chu: String) {
+        val goc = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+        val b = platform.UIKit.UIActivityViewController(listOf(chu), null)
+        b.popoverPresentationController?.let { it.sourceView = goc.view; it.sourceRect = goc.view.bounds }      // iPad bắt buộc có chỗ neo
+        goc.presentViewController(b, true, null)
+    }
 }
 
 private fun docTepIos(duong: String): ByteArray {

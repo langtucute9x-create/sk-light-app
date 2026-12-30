@@ -43,7 +43,6 @@ class TrangRieng(val doc: @Composable () -> Unit, val ngang: @Composable ColumnS
 
 /** Chỗ cắm những phần mỗi máy có riêng. iPhone để trống phần nào thì phần đó ẩn hẳn. */
 class PhanRieng(
-    val trangChaoMung: TrangRieng? = null,
     val trangDanDuong: TrangRieng? = null,
     val trangTrangThai: TrangRieng? = null,
     val trangCaiDat: TrangRieng? = null,
@@ -69,7 +68,7 @@ class PhanRieng(
 
 fun cacMuc(r: PhanRieng): List<MucMenu> = listOfNotNull(
     MucMenu(0, "Đèn", Icons.Outlined.Lightbulb),
-    if (r.trangChaoMung != null) MucMenu(1, "Chào mừng", Icons.Filled.PanTool) else null,
+    MucMenu(1, "Chào mừng", Icons.Filled.PanTool),
     if (r.trangDanDuong != null) MucMenu(2, "Dẫn đường", Icons.Filled.Navigation) else null,
     if (r.trangTrangThai != null) MucMenu(5, "Trạng thái xe", Icons.Filled.DirectionsCar) else null,
     if (r.trangCaiDat != null) MucMenu(3, "Cài đặt", Icons.Filled.Settings) else null,
@@ -140,7 +139,7 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
                 else if (S.txt.value && S.connected.value && tab == 1) WideOne { TxWelcome() }
                 else when (tab) {
                     0 -> TwoCol(leftW.dp, { PlugCard(); SceneRow(); LedMain(); EffectTuneCard() }, { LedEffects(cols, false) })
-                    1 -> rieng.trangChaoMung?.ngang?.invoke(this, leftW.dp, avail.toFloat())
+                    1 -> TwoCol(leftW.dp, { WelcomeTop() }, { WelcomeDiagram() })
                     2 -> rieng.trangDanDuong?.ngang?.invoke(this, leftW.dp, avail.toFloat())
                     4 -> rieng.trangSkDriver?.ngang?.invoke(this, leftW.dp, avail.toFloat())
                     5 -> rieng.trangTrangThai?.ngang?.invoke(this, leftW.dp, avail.toFloat())
@@ -201,7 +200,7 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
                 else if (S.txt.value && S.connected.value && tab == 1) TxWelcome()
                 else when (tab) {
                     0 -> LedPage()
-                    1 -> rieng.trangChaoMung?.doc?.invoke()
+                    1 -> { WelcomeTop(); WelcomeDiagram() }
                     2 -> rieng.trangDanDuong?.doc?.invoke()
                     4 -> rieng.trangSkDriver?.doc?.invoke()
                     5 -> rieng.trangTrangThai?.doc?.invoke()

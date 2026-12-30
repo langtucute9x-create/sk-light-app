@@ -16,6 +16,8 @@ interface May {
     fun moTrang(url: String)
     fun giuManSang(giu: Boolean)
     fun saoChep(nhan: String, chu: String)
+    /** Mở bảng chia sẻ của máy với đoạn chữ này. */
+    fun chiaSe(chu: String)
 }
 lateinit var may: May
 val laIphone: Boolean get() = may.laIphone

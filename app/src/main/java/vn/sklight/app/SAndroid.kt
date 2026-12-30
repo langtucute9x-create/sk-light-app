@@ -146,6 +146,10 @@ object SA {
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
         Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
         Cong.coTrang = { true }
+        Cong.daKichHoat = { Act.ok.value }
+        Cong.dungMatKhau = { Upg.pwOk(it, BuildConfig.DEV_HASH) }
+        Cong.banPlay = BuildConfig.PLAY
+        ganDongRieng()
         Cong.nguonGioiHan = { Limit.source }
         XeHinh.co3D = true; XeHinh.dat3D = { car3dSet(app, it) }; car3dLoad(app)
         XeHinh.ve = { v, blink, m, hinh2D -> Car3DView(v, blink, m, hinh2D) }

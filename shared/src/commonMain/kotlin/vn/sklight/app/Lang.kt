@@ -51,7 +51,7 @@ fun LanguagePage() {
                 T(name, 15, if (on) FontWeight.Bold else FontWeight.Medium)
             }
         }
-        if (L.cur.intValue != 0) {
+        if (L.cur.intValue != 0 && Cong.coTrang(4)) {
             Spacer(Modifier.height(6.dp))
             Hint("Ra lệnh bằng giọng nói hiện chỉ có khi dùng tiếng Việt.", 11)
         }

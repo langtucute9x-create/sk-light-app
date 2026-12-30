@@ -24,6 +24,8 @@ interface HopDen {
     /** [key] >= 0: lệnh cùng key chưa gửi bị thay bằng lệnh mới. */
     fun send(data: ByteArray, key: Int = -1, isSet: Boolean = false)
     fun sendText(s: String, key: Int = -1)
+    /** Đo sóng Bluetooth tới hộp, kết quả vào S.rssi. false = máy chưa đo được. */
+    fun doSong(): Boolean = false
 }
 
 /** Hàng đợi ghi: 40 ms một gói; máy báo bận thì giữ gói, thử lại sau 120 ms, tối đa 8 lần. Mọi hàm gọi trên luồng giao diện. */

@@ -99,6 +99,7 @@ fun TuChayDong(ctx: Context) {
 @Composable
 fun DriveCard() {
     val ctx = LocalContext.current
+    val chonGio = { cur: Int, xong: (Int) -> Unit -> TimePickerDialog(ctx, { _, h, m -> xong(h * 60 + m) }, cur / 60, cur % 60, true).show() }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.DirectionsCar, null, tint = Pink, modifier = Modifier.size(22.dp))
@@ -120,43 +121,7 @@ fun DriveCard() {
         }
         if (SA.autoOpen.value && !(try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false })) T("Chưa có quyền Hiện trên ứng dụng khác: app chưa tự mở được.", 11, color = Pink)
         Divider()
-        SwitchRow("Tự dịu đèn ban đêm", "", S.nightOn.value) {
-            S.nightOn.value = it; S.saveSettings(); Night.tick()
-        }
-        if (S.nightOn.value) {
-            S.placeVer.intValue                       // đọc để vẽ lại khi có vị trí
-            listOf("Theo giờ mặt trời lặn và mọc (tự tính theo vị trí)", "Theo giờ tự đặt").forEachIndexed { i, label ->
-                val on = S.nightMode.intValue == i
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { S.nightMode.intValue = i; S.saveSettings(); Night.tick() }, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(18.dp).border(2.dp, if (on) Pink else Grey, CircleShape), contentAlignment = Alignment.Center) {
-                        if (on) Box(Modifier.size(8.dp).clip(CircleShape).background(Pink))
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    T(label, 13, if (on) FontWeight.Bold else FontWeight.Medium)
-                }
-            }
-            if (S.nightMode.intValue == 1) {
-                fun ask(cur: Int, set: (Int) -> Unit) = TimePickerDialog(ctx, { _, h, m -> set(h * 60 + m); S.saveSettings(); Night.tick() }, cur / 60, cur % 60, true).show()
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    OutlineBtn("Từ ${Night.hm(S.nightFrom.intValue)}", Modifier.weight(1f)) { ask(S.nightFrom.intValue) { S.nightFrom.intValue = it } }
-                    OutlineBtn("Đến ${Night.hm(S.nightTo.intValue)}", Modifier.weight(1f)) { ask(S.nightTo.intValue) { S.nightTo.intValue = it } }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-                T("Độ sáng ban đêm", 14, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Box(Modifier.height(27.dp).widthIn(min = 52.dp).clip(RoundedCornerShape(Theme.r(6))).background(tint(0.2f)).border(1.dp, tint(0.6f), RoundedCornerShape(Theme.r(6))).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                    T("${S.nightBri.intValue}%", 14, FontWeight.ExtraBold, DeepPink)
-                }
-            }
-            SkSlider((S.nightBri.intValue - 5) / 95f, { Night.setLevel(5 + (it * 19).roundToInt() * 5) }, Pink, tint(0.2f), Pink,
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp), 8.dp, 21.dp)
-            val w = Night.window()
-            val noPlace = S.nightMode.intValue == 0 && Night.sunToday() == null
-            T(
-                (if (noPlace) "Chưa có vị trí của máy, tạm dùng giờ tự đặt: " else "Hôm nay dịu đèn ") + "từ ${Night.hm(w.first)} đến ${Night.hm(w.second)}. Mức sáng ban đêm đặt riêng ở thanh bên dưới, không đổi theo thanh độ sáng ở trang Đèn.",
-                11, color = Grey, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
-            )
-        }
+        NightRows(chonGio)
         Divider()
         // 18/12/2026 (chủ dự án): chạm dòng này mở trang Cài đặt màn hình chờ (chỉ khi đang bật), công tắc vẫn bật tắt tại chỗ
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {

@@ -1,7 +1,13 @@
 package vn.sklight.app
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
@@ -53,4 +59,10 @@ fun MainViewController(): UIViewController {
 private fun nghe(ten: String?, viec: () -> Unit) { NSNotificationCenter.defaultCenter.addObserverForName(ten, null, NSOperationQueue.mainQueue) { viec() } }
 
 /** Phần cắm vào khung chung trên iPhone. Để trống phần nào thì phần đó ẩn hẳn. */
-fun phanIphone() = PhanRieng()
+fun phanIphone() = PhanRieng(
+    trangTrangThai = TrangRieng({ CarStatusPage(false) }, { _, _ ->
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 10.dp)) { CarStatusPage(false) }
+    }),
+    trangCaiDat = trangCaiDatIphone { S.pickNow.value = true },
+    bangTren = { NhacBluetooth(it) },
+)

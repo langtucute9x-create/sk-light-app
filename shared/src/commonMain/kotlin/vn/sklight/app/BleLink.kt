@@ -25,6 +25,8 @@ interface BleLink {
     /** Số byte lớn nhất của một lần ghi. */
     val mtu: Int
     val incoming: SharedFlow<ByteArray>
+    /** Đo sóng tới hộp đang nối, trả số dBm. false = chưa nối. */
+    fun doSong(xong: (Int) -> Unit): Boolean = false
     fun scan()
     fun stopScan()
     fun connect(id: String)

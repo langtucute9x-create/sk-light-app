@@ -40,9 +40,6 @@ private val SEG_NAMES = listOf("Bảng đồng hồ trái", "Bảng đồng hồ
 private val SEG_SHORT = listOf("", "", "Trước trái", "Trước phải", "Sau trái", "Sau phải", "Đuôi trái", "Đuôi phải")
 private val STARTS = listOf("Bảng đồng hồ trái" to 0, "Bảng đồng hồ phải" to 1, "Cửa trước trái" to 2, "Cửa sau trái" to 4, "Cửa sau phải" to 5)
 
-@Composable
-fun WelcomePage() { WelcomeTop(); WelcomeDiagram() }
-
 /** Công tắc chào mừng + chế độ + tốc độ. */
 @Composable
 fun WelcomeTop() {

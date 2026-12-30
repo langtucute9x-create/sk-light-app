@@ -44,4 +44,9 @@ object Cong {
     var coTrang: (Int) -> Boolean = { false }
     /** Nguồn của giới hạn tốc độ đang hiện, xem Upg.quaGioiHan. */
     var nguonGioiHan: () -> Int = { 0 }
+    /** Hộp đang nối đã kích hoạt trên máy này. */
+    var daKichHoat: () -> Boolean = { true }
+    /** So mật khẩu chế độ nghiên cứu. null = bản này không có chế độ nghiên cứu. */
+    var dungMatKhau: ((String) -> Boolean)? = null
+    var banPlay = false
 }

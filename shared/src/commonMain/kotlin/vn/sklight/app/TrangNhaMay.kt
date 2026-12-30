@@ -38,9 +38,12 @@ fun trangConChung(sp: Int): Boolean {
         7 -> WelcomeColorPage()
         8 -> if (S.txt.value) TxFactoryPage() else FactoryPage()
         9 -> CarFuncPage()
+        10 -> DiagPage()
         11 -> if (S.txt.value) TxCarPage() else CarModelPage()
+        12 -> ManualPage()
         23 -> LiveCarPage()
         24 -> CarStatusPage(true)
+        27 -> { BackRow(0, "Cài đặt"); BoxVoiceCard() }
         else -> return false
     }
     return true
