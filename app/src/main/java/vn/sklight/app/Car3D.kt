@@ -261,9 +261,7 @@ fun car3dWeak(ctx: Context): Boolean {
         android.provider.Settings.Global.getInt(ctx.contentResolver, "sk3d_lite", 0) == 1   // để thử trên máy mạnh: adb shell settings put global sk3d_lite 1
 }
 
-/** Người dùng bật/tắt xe 3D (lưu ở prefs "car3d"/"on"); [car3dAuto] = app tự tắt vì máy vẽ không kịp. */
-val car3dOn = androidx.compose.runtime.mutableStateOf(true)
-val car3dAuto = androidx.compose.runtime.mutableStateOf(false)
+/** Công tắc xe 3D lưu ở prefs "car3d"/"on". */
 private var car3dLoaded = false
 fun car3dLoad(ctx: Context) {
     if (car3dLoaded) return; car3dLoaded = true

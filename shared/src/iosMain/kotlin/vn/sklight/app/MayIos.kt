@@ -22,6 +22,7 @@ class MayIos : May {
     override fun bao(chu: String, lau: Boolean) {}            // iPhone không có dòng thông báo nổi ngoài app
     override fun moTrang(url: String) { NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) } }
     override fun giuManSang(giu: Boolean) { UIApplication.sharedApplication.idleTimerDisabled = giu }
+    override fun saoChep(nhan: String, chu: String) { platform.UIKit.UIPasteboard.generalPasteboard.string = chu }
 }
 
 private fun docTepIos(duong: String): ByteArray {

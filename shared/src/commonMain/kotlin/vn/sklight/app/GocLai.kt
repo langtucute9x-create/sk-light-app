@@ -1,8 +1,5 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 
 /**
  * 1.4.267: góc lái của xe (hộp MG5 v6c, 9C D3) cho SK Driver vẽ đường cong. Hộp trả thêm khung 2E 9C 09 S92 S93 S94 44 03 | góc i16 (1/16 độ, dương = trái) |
@@ -19,7 +16,6 @@ object GocLai {
     /** [doi] số đời bản hộp, [driverCach] / [hoiCach] số ms từ tin SK Driver gần nhất / câu hỏi trước, [daTraLoi] hộp đã trả lời câu hỏi trước chưa. */
     fun nenHoi(doi: Int, driverCach: Long, hoiCach: Long, daTraLoi: Boolean) = doi >= 7 && driverCach < 1500 && hoiCach >= (if (daTraLoi) 70 else 400)
 
-    private val h by lazy { Handler(Looper.getMainLooper()) }
     private var chay = false
     private var driverAt = 0L
     private var hoiAt = 0L
@@ -28,20 +24,19 @@ object GocLai {
 
     /** SK Driver vừa gửi tin: [g] là cách gửi góc lái trả lại cho nó. */
     fun driverCon(g: (Float) -> Unit) {
-        gui = g; driverAt = SystemClock.elapsedRealtime()
-        if (!chay && X.fwGen >= 7) { chay = true; h.post(vong) }
+        gui = g; driverAt = daBat()
+        if (!chay && X.fwGen >= 7) { chay = true; vong.sau(0) }
     }
 
-    fun on(goc: Float) { nhanAt = SystemClock.elapsedRealtime(); if (!goc.isNaN()) gui?.invoke(goc) }
+    fun on(goc: Float) { nhanAt = daBat(); if (!goc.isNaN()) gui?.invoke(goc) }
 
-    private val vong = object : Runnable {
-        override fun run() {
-            val now = SystemClock.elapsedRealtime()
-            if (X.fwGen < 7 || now - driverAt >= 1500) { chay = false; gui = null; return }
-            if (S.connected.value && !Demo.on.value && !Iap.busy && !GhiXe.on && CarLive.fresh() && CarLive.acc == true && nenHoi(X.fwGen, now - driverAt, now - hoiAt, nhanAt >= hoiAt)) {
-                hoiAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0xD3), 91)
-            }
-            h.postDelayed(this, 25)
+    private val vong: Viec = Viec { quay() }
+    private fun quay() {
+        val now = daBat()
+        if (X.fwGen < 7 || now - driverAt >= 1500) { chay = false; gui = null; return }
+        if (S.connected.value && !Demo.on.value && !Cong.dangNap() && !Cong.dangGhiXe() && CarLive.fresh() && CarLive.acc == true && nenHoi(X.fwGen, now - driverAt, now - hoiAt, nhanAt >= hoiAt)) {
+            hoiAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0xD3), 91)
         }
+        vong.sau(25)
     }
 }

@@ -27,6 +27,7 @@ object MayGia : May {
     override fun bao(chu: String, lau: Boolean) { daBao.add(chu) }
     override fun moTrang(url: String) {}
     override fun giuManSang(giu: Boolean) {}
+    override fun saoChep(nhan: String, chu: String) {}
 }
 
 /** Hộp giả: ghi lại lệnh, trả lời theo [traLoi]. */

@@ -38,4 +38,10 @@ object Cong {
     /** Khu vực 1 hoặc 2 có đang sáng vì cảnh báo do app chạy, và màu của cảnh báo đó. */
     var denBao: (Int) -> Boolean = { false }
     var mauBao: (Int) -> Int = { 0xFF9600 }
+    /** Dòng phiên bản đọc được từ bộ nạp phần mềm của hộp: tên, số bản. */
+    var banHop: () -> List<Pair<String, String>> = { emptyList() }
+    /** Trang con chỉ một máy có (17 = nâng cấp phần mềm hộp). false thì ẩn mục dẫn tới trang đó. */
+    var coTrang: (Int) -> Boolean = { false }
+    /** Nguồn của giới hạn tốc độ đang hiện, xem Upg.quaGioiHan. */
+    var nguonGioiHan: () -> Int = { 0 }
 }

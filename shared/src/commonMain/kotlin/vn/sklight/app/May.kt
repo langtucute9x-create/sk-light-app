@@ -15,6 +15,7 @@ interface May {
     fun bao(chu: String, lau: Boolean = false)
     fun moTrang(url: String)
     fun giuManSang(giu: Boolean)
+    fun saoChep(nhan: String, chu: String)
 }
 lateinit var may: May
 val laIphone: Boolean get() = may.laIphone

@@ -60,7 +60,7 @@ object CarDemo {
     fun fromBox(): CarView? {
         val r = CarLive.raw ?: return null
         fun b(i: Int, bit: Int) = (r[i] shr bit) and 1 == 1
-        val fx = CarLive.fx?.takeIf { System.currentTimeMillis() - CarLive.fxAt.longValue < 3000 }
+        val fx = CarLive.fx?.takeIf { gio() - CarLive.fxAt.longValue < 3000 }
         return CarView(
             acc = b(2, 7), speed = r[3], gear = when (r[6] and 0x0F) { 1 -> 1; 2 -> 2; 3 -> 3; 4, 5 -> 4; else -> 0 },
             handbrake = b(4, 0), turn = (if (b(4, 4)) 1 else 0) or (if (b(4, 5)) 2 else 0), doors = r[5] and 0x0F,
@@ -68,7 +68,7 @@ object CarDemo {
             tempC = if (r[11] >= 0x50) (r[11] - 0x50) / 2f + 15f else -1f, fan = if (r[12] > 0x50) r[12] - 0x50 else 0,
             fxZone = fx?.get(0) ?: -1, fxRgb = fx?.get(1) ?: 0, fxHalf = fx?.get(3) ?: 0,
             src = if (CarLive.fresh()) "hộp" else "hộp (cũ)",
-            ext = CarLive.ext?.takeIf { System.currentTimeMillis() - CarLive.fxAt.longValue < 3000 },
+            ext = CarLive.ext?.takeIf { gio() - CarLive.fxAt.longValue < 3000 },
         )
     }
 }
@@ -139,7 +139,7 @@ fun CarDashCard() {
         Spacer(Modifier.height(12.dp))
         T("ĐIỀU HOÀ", 11, FontWeight.SemiBold, Grey)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T(if (v.fan == 0) "Tắt" else if (v.tempC < 0) "—" else "%.1f °C".format(v.tempC), 22, FontWeight.Bold, modifier = Modifier.weight(1f))
+            T(if (v.fan == 0) "Tắt" else if (v.tempC < 0) "—" else soThapPhan(v.tempC, 1) + " °C", 22, FontWeight.Bold, modifier = Modifier.weight(1f))
             FanBars(v.fan)
         }
         Spacer(Modifier.height(12.dp))

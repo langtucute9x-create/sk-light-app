@@ -144,6 +144,15 @@ object SA {
         Cong.luuThem = { luu(it) }
         Cong.doiDemo = { on -> Act.ok.value = on || (Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L) }
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
+        Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
+        Cong.coTrang = { true }
+        Cong.nguonGioiHan = { Limit.source }
+        XeHinh.co3D = true; XeHinh.dat3D = { car3dSet(app, it) }; car3dLoad(app)
+        XeHinh.ve = { v, blink, m, hinh2D -> Car3DView(v, blink, m, hinh2D) }
+        // để thử từng cảnh của dữ liệu mẫu: adb shell settings put global sk3d_t 23 (phanh + rẽ phải), 28 (lùi); 17 (đèn pha + rẽ trái); đặt số này thì luôn vẽ số mẫu dù hộp không báo trạng thái xe
+        XeHinh.mauThu = { try { android.provider.Settings.Global.getFloat(app.contentResolver, "sk3d_t", -1f) } catch (_: Throwable) { -1f } }
+        phongHep = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
+        khongDem = { it.copy(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)) }
         Cong.nhatKy = { android.util.Log.i("SKBT", it) }      // bàn thử: máy tính đọc qua adb logcat -s SKBT
     }
     private fun khungRieng(d: ByteArray): Boolean {

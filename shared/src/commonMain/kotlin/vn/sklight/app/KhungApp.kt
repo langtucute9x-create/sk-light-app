@@ -102,7 +102,7 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
     // lệnh giọng nói "mở trang …": chuyển trang rồi xóa yêu cầu
     LaunchedEffect(S.goTab.intValue) { val g = S.goTab.intValue; if (g in 0..3) { tab = g; S.goTab.intValue = -1 } }
     LaunchedEffect(gated, S.subPage.intValue) { if (gated && S.subPage.intValue !in intArrayOf(0, 1, 2, 12, 13, 19) && !(S.dev.value && S.subPage.intValue == 11) && !rieng.giuTrang(S.subPage.intValue)) S.subPage.intValue = 0 }      // 1.4.263: đang nạp thì giữ trang Nâng cấp
-    CompositionLocalProvider(LocalCompact provides ngang) {
+    CompositionLocalProvider(LocalCompact provides ngang, LocalCaoMan provides caoDp) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); S.lastTouch = gio() } }
     }.pointerInput(muc) {

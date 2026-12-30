@@ -1,7 +1,6 @@
 package vn.sklight.app
 
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.test.*
 
 /** 1.4.267: khung trả lời 9C D3 của hộp v6c (mẫu lấy từ giả lập sim_v6c.py): 2E 9C 09 S92 S93 S94 44 03 | góc i16 (1/16 độ) | tuổi 10 ms | đã có | ck. */
 class GocLaiTest {

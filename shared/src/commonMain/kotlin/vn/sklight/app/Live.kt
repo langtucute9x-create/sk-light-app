@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 
-internal val MODS = listOf("không", "chào mừng", "radar lùi", "quá tốc độ", "điểm mù", "dây an toàn", "phanh tay", "cửa", "xi-nhan", "áp suất lốp", "xi-nhan video", "phím")
+val MODS = listOf("không", "chào mừng", "radar lùi", "quá tốc độ", "điểm mù", "dây an toàn", "phanh tay", "cửa", "xi-nhan", "áp suất lốp", "xi-nhan video", "phím")
 
 @Composable
 fun LiveCarPage() {
@@ -31,20 +31,18 @@ fun LiveCarPage() {
         GroupTitle(Icons.Filled.Speed, "Dữ liệu thô từ hộp", 16)
         Hint("Hỏi hộp 2 lần mỗi giây. Hộp đã nạp firmware MG5 v5j trả lời qua câu hỏi phiên bản (9C); v4..v5i chỉ trả lời lúc vừa nạp. Hộp khác thì trang này để trống.", 12)
         SwitchRow("Đang đọc", "", on) { on = it }
-        val ctx = androidx.compose.ui.platform.LocalContext.current
         OutlineBtn("Sao chép", Modifier.fillMaxWidth()) {
             val r0 = CarLive.raw
             val txt = buildString {
                 append("SK Light ${S.VER}, trạng thái xe trực tiếp\n")
-                append("Trả lời hộp: ").append(r0?.joinToString(" ") { "%02X".format(it) } ?: "chưa có").append("\n")
+                append("Trả lời hộp: ").append(r0?.joinToString(" ") { hex2(it) } ?: "chưa có").append("\n")
                 append("Khung hộp gửi về gần nhất:\n"); X.rxLog.take(12).forEach { append(it).append("\n") }
             }
-            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("live", txt))
-            Notice.show(ctx, L.tr("Đã sao chép"))
+            may.saoChep("live", txt)
+            Notice.show(L.tr("Đã sao chép"))
         }
         val r = CarLive.raw
-        val age = System.currentTimeMillis() - CarLive.at.longValue
+        val age = gio() - CarLive.at.longValue
         if (r == null) {
             Spacer(Modifier.height(6.dp)); T("Chưa có trả lời từ hộp.", 13, color = SubTxt)
             // 11/12: nhật ký Bluetooth điện thoại cho thấy hộp có gửi lại ~75 ms sau mỗi câu hỏi; hiện khung thô để biết hộp gửi gì
@@ -63,10 +61,10 @@ fun LiveCarPage() {
         Kv("Cửa mở", doors.joinToString(", ").ifEmpty { "đóng hết" })
         Kv("Dây an toàn ghế tài", if (b(r[7], 0)) "đã thắt" else "chưa thắt")
         Kv("Đèn xe", if (b(r[9], 0)) "bật" else "tắt")
-        Kv("Điều hòa", if (r[12] <= 0x50) "quạt tắt" else "quạt mức ${r[12] - 0x50}, ${if (r[11] >= 0x50) "%.1f °C".format((r[11] - 0x50) / 2.0 + 15) else "—"}")
+        Kv("Điều hòa", if (r[12] <= 0x50) "quạt tắt" else "quạt mức ${r[12] - 0x50}, ${if (r[11] >= 0x50) soThapPhan((r[11] - 0x50) / 2.0 + 15, 1) + " °C" else "—"}")
         Kv("Hộp đang báo", MODS.getOrElse(r[10] and 0x3F) { "mã ${r[10] and 0x3F}" })
         if (r.size >= 20) {   // firmware MG5 v5i: 6 ô cài đặt hộp CAN đang giữ (khối 05 b1..b6)
-            Kv("Cài đặt hộp CAN nhận (b1..b6)", (14 until 20).joinToString(" ") { "%02X".format(r[it]) })
+            Kv("Cài đặt hộp CAN nhận (b1..b6)", (14 until 20).joinToString(" ") { hex2(r[it]) })
             Kv("Chào khi mở cửa lái (b4 bit 3)", if (b(r[17], 3)) "bật" else "tắt")
         }
         CarLive.ext?.let { x ->
@@ -79,6 +77,6 @@ fun LiveCarPage() {
             Kv("ODO", "${x[2]} km")
         }
         Spacer(Modifier.height(6.dp))
-        T(r.joinToString(" ") { "%02X".format(it) }, 11, color = SubTxt)
+        T(r.joinToString(" ") { hex2(it) }, 11, color = SubTxt)
     }
 }

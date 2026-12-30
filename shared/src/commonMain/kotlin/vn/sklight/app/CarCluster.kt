@@ -27,8 +27,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,13 +95,13 @@ private fun demoView(t: Float): CarView {
 }
 
 @Composable
-fun CarStatusPage() {
+fun CarStatusPage(trongCaiDat: Boolean) {
     var demo by remember { mutableStateOf(!CarLive.fresh()) }
     var t by remember { mutableFloatStateOf(0f) }
     var blink by remember { mutableStateOf(false) }
     var roll by remember { mutableFloatStateOf(0f) }
     CarLive.at.longValue                                       // vẽ lại khi hộp trả lời
-    val liveOk = S.connected.value && CarLive.raw != null && System.currentTimeMillis() - CarLive.at.longValue < 4000
+    val liveOk = S.connected.value && CarLive.raw != null && gio() - CarLive.at.longValue < 4000
     val v = if (demo) demoView(t) else if (liveOk) CarDemo.fromBox() else null
     val spd = rememberUpdatedState(v?.speed ?: 0)
     LaunchedEffect(Unit) {
@@ -112,17 +115,16 @@ fun CarStatusPage() {
             if (n % 5 == 0 && !demo && !CarLive.polling) CarLive.ask()
         }
     }
-    BackRow(8, "Cài đặt nhà máy")
-    Spacer(Modifier.height(10.dp))
+    if (trongCaiDat) { BackRow(8, "Cài đặt nhà máy"); Spacer(Modifier.height(10.dp)) }
     Cluster(v ?: BLANK, v != null, demo, blink, roll, more = if (demo) demoMore(t) else null)
     Spacer(Modifier.height(12.dp))
     Card {
         SwitchRow("Xem mô phỏng", "Chạy dữ liệu mẫu để xem giao diện khi chưa nối hộp hoặc xe đang tắt", demo) { demo = it; t = 0f }
-        val ctx3 = androidx.compose.ui.platform.LocalContext.current
-        car3dLoad(ctx3)
-        SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { car3dSet(ctx3, it) }
-        if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp hoặc bị lỗi nên app đã tự chuyển sang hình xe 2D.", 12)
-        Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
+        if (XeHinh.co3D) {
+            SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { XeHinh.dat3D(it) }
+            if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp hoặc bị lỗi nên app đã tự chuyển sang hình xe 2D.", 12)
+            Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
+        }
         if (!demo && v == null) Hint("Chưa có dữ liệu từ xe. Cần nối hộp đèn, bật ACC, và hộp có phần mềm CAN hỗ trợ đọc trạng thái xe.", 12)
     }
 }
@@ -133,17 +135,14 @@ fun CarStatusPage() {
  */
 @Composable
 fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    car3dLoad(ctx)
     // hình xem thử: khung mẫu đứng yên; xe 3D hay 2D theo đúng công tắc "Xe 3D" để người dùng thấy ngay kết quả
     if (preview) {
-        // để thử từng cảnh của dữ liệu mẫu: adb shell settings put global sk3d_t 23 (phanh + rẽ phải), 28 (lùi); 17 (đèn pha + rẽ trái); đặt số này thì luôn vẽ số mẫu dù hộp không báo trạng thái xe
-        val tp = remember { try { android.provider.Settings.Global.getFloat(ctx.contentResolver, "sk3d_t", -1f) } catch (_: Throwable) { -1f } }
+        val tp = remember { XeHinh.mauThu() }
         // 1.4.246 (anh Sơn 19/12, thử trên CRV): hình xem thử chỉ vẽ những ô mà hộp đang nối thật sự gửi. Hộp không báo trạng thái xe (firmware gốc)
         // thì xem thử đúng như màn chờ thật: tốc độ GPS, xe, giờ. Hộp có báo thì vẽ số mẫu của các ô hộp đọc được; áp suất lốp, xăng, đèn báo
         // mở rộng chưa hộp nào gửi nên không vẽ.
         CarLive.at.longValue
-        val support = CarLive.polling || (S.connected.value && CarLive.raw != null && System.currentTimeMillis() - CarLive.at.longValue < 4000)
+        val support = CarLive.polling || (S.connected.value && CarLive.raw != null && gio() - CarLive.at.longValue < 4000)
         if (support || tp >= 0f) Cluster(remember { demoView(if (tp >= 0f) tp else 17f) }, true, true, true, 0f, flat = !car3dOn.value, avail = avail, bare = true, hud = remember { Hud(50, true, "R", 350, -1) })
         else Cluster(BLANK, false, false, true, 0f, flat = !car3dOn.value, avail = avail, bare = true, hud = Hud(S.speedLimit.intValue, false, if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, S.carSpeed()))
         return
@@ -151,7 +150,7 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
     var blink by remember { mutableStateOf(false) }
     var roll by remember { mutableFloatStateOf(0f) }
     CarLive.at.longValue
-    val liveOk = S.connected.value && CarLive.raw != null && System.currentTimeMillis() - CarLive.at.longValue < 4000
+    val liveOk = S.connected.value && CarLive.raw != null && gio() - CarLive.at.longValue < 4000
     val v = if (liveOk) CarDemo.fromBox() else null
     val spd = rememberUpdatedState(v?.speed ?: 0)
     LaunchedEffect(Unit) {
@@ -161,25 +160,23 @@ fun IdleCluster(preview: Boolean, avail: androidx.compose.ui.unit.Dp) {
             if (!car3dOn.value) roll = (roll + spd.value * 0.012f) % 1000f
             if (n % 4 == 0) blink = !blink
             if (n % 5 == 0 && !CarLive.polling && X.skSig) CarLive.ask()      // 1.4.263: chỉ hỏi dồn hộp có firmware SK; hộp nguyên bản không có số liệu xe để trả
-            CarLive.fastUntil = System.currentTimeMillis() + 1500
+            CarLive.fastUntil = gio() + 1500
         }
     }
     // biển giới hạn tốc độ, cảnh báo quá tốc độ và chỉ dẫn rẽ nằm ngay trên hai đồng hồ (1.4.243); hộp không báo tốc độ thì đồng hồ hiện tốc độ GPS
     val limit = S.speedLimit.intValue
     val spdNow = v?.speed ?: S.carSpeed()
-    val hud = Hud(limit, Upg.quaGioiHan(Limit.source, limit, spdNow), if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.dialSpeed() else -1)
+    val hud = Hud(limit, Upg.quaGioiHan(Cong.nguonGioiHan(), limit, spdNow), if (S.navOn.value) S.navDir.value else null, S.navDist.intValue, if (v == null) S.dialSpeed() else -1)
     Cluster(v ?: BLANK, v != null, false, blink, roll, avail = avail, bare = true, hud = hud)
 }
 
 /** Công tắc và ghi nguồn của bố cục "Mô phỏng xe 3D", hiện trong Cài đặt giao diện > Màn hình chờ. */
 @Composable
 fun IdleClusterOptions() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    car3dLoad(ctx)
-    SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { car3dSet(ctx, it) }
+    if (XeHinh.co3D) SwitchRow("Xe 3D", "Tắt nếu máy yếu, bị giật hoặc nóng; khi tắt sẽ hiện hình xe 2D", car3dOn.value) { XeHinh.dat3D(it) }
     if (car3dAuto.value) Hint("Máy này vẽ xe 3D không kịp hoặc bị lỗi nên app đã tự chuyển sang hình xe 2D.", 12)
     Hint("Hiện tốc độ, số, cửa, đèn, điều hoà lấy từ hộp đèn. Cần hộp có phần mềm CAN hỗ trợ đọc trạng thái xe và xe đang bật ACC.", 11)
-    Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
+    if (XeHinh.co3D) Hint("Mô hình xe 3D: Car Concept, Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0. Hình minh hoạ, không phải đúng dòng xe của bạn.", 11)
 }
 
 @Composable
@@ -188,11 +185,11 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
     // hộp không gửi trạng thái xe: bỏ hàng đèn báo, đồng hồ vòng tua / số và thanh điều hoà / ODO, không để ô trống gạch ngang (1.4.246)
     val noData = !has && !demo
     val shape = RoundedCornerShape(22.dp)
-    val clock = remember(blink) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()) }
+    val clock = remember(blink) { lich().let { hai(it.gio) + ":" + hai(it.phut) } }
     val car: @Composable (Modifier, Float) -> Unit = { m0, tagK ->
         BoxWithConstraints(m0) {
             val m = Modifier.fillMaxSize()
-            if (flat) CarTopDark(v, x, blink, roll, m) else Car3DView(v, blink, m) { CarTopDark(v, x, blink, roll, m) }
+            if (flat) CarTopDark(v, x, blink, roll, m) else XeHinh.ve(v, blink, m) { CarTopDark(v, x, blink, roll, m) }
             // áp suất 4 lốp: số nằm cạnh từng bánh quanh xe (kiểu màn hình xe, chủ dự án chọn 18/12/2026)
             if (maxHeight >= 150.dp && more?.tpms != null) {
                 val top2d = flat || !car3dOn.value
@@ -214,7 +211,7 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
         if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(CBg1, CBg0))).border(1.dp, CLine, shape).padding(14.dp)
     ) {
         // chiều cao hàng đồng hồ + xe theo bề ngang, nhưng không vượt phần màn hình còn lại dưới thanh trên cùng (Android box 1024x600, 1280x720)
-        val rowH = (maxWidth * 0.27f).coerceIn(210.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - chrome.dp).coerceIn(210.dp, maxRow.dp))
+        val rowH = (maxWidth * 0.27f).coerceIn(210.dp, (LocalCaoMan.current.dp - chrome.dp).coerceIn(210.dp, maxRow.dp))
         // màn hình chờ: biết chính xác chiều cao còn trống thì chia theo đó; quá thấp (điện thoại nằm ngang) thì bỏ thanh điều hoà / ODO
         val slim = avail != null && avail < 300.dp
         // hàng trên (đèn báo) và thanh dưới to lên theo tỉ lệ k = rowH2 / 210, nên phải giải rowH2 sao cho tổng vừa đúng chiều cao còn trống
@@ -271,7 +268,7 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
     }
 }
 
-private fun dots(n: Int) = String.format(java.util.Locale.US, "%,d", n).replace(',', '.')
+private fun dots(n: Int) = n.toString().reversed().chunked(3).joinToString(".").reversed()
 
 @Composable
 private fun InfoBar(v: CarView, has: Boolean, demo: Boolean, more: CarMore?, narrow: Boolean = false) {
@@ -282,7 +279,7 @@ private fun InfoBar(v: CarView, has: Boolean, demo: Boolean, more: CarMore?, nar
     ) {
         Icon(Icons.Filled.AcUnit, null, tint = if (v.fan > 0) CCyan else COff, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        T(if (v.fan == 0) "OFF" else if (v.tempC < 0) "—" else "%.1f°".format(v.tempC), 16, FontWeight.Bold, if (v.fan > 0) CTxt else CDim)
+        T(if (v.fan == 0) "OFF" else if (v.tempC < 0) "—" else soThapPhan(v.tempC, 1) + "°", 16, FontWeight.Bold, if (v.fan > 0) CTxt else CDim)
         Spacer(Modifier.width(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             for (i in 1..7) Box(Modifier.width(4.dp).height((4 + i * 2).dp).clip(RoundedCornerShape(2.dp)).background(if (i <= v.fan) CCyan else CLine))
@@ -364,7 +361,7 @@ private val LocalDialScale = compositionLocalOf { 1f }
 private fun Big(t: String, c: Color) {
     val k = LocalDialScale.current
     Text(t, color = c, fontSize = (40 * k).sp, lineHeight = (42 * k).sp, fontWeight = FontWeight.Light, fontFamily = FontFamily.SansSerif, letterSpacing = (-1).sp, maxLines = 1,
-        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum", platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))
+        style = khongDem(TextStyle(fontFeatureSettings = "tnum")))
 }
 
 @Composable
@@ -399,6 +396,7 @@ private fun RpmDial(v: CarView, has: Boolean, modifier: Modifier, hud: Hud? = nu
 private fun Dial(k: Float, ticks: Int, labelEvery: Int, label: (Int) -> String, accent: Color, red: Float, modifier: Modifier, center: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val scale = (minOf(maxWidth, maxHeight).value / 190f).coerceIn(0.42f, 1.7f)
+        val doChu = rememberTextMeasurer()
         Canvas(Modifier.fillMaxSize()) {
             val r = min(size.width, size.height) / 2f - 1.dp.toPx()
             val c = Offset(size.width / 2f, size.height / 2f)
@@ -417,17 +415,16 @@ private fun Dial(k: Float, ticks: Int, labelEvery: Int, label: (Int) -> String, 
                 drawArc(accent, a0, sw * k, false, tl, sz, style = Stroke(r * 0.06f, cap = StrokeCap.Round))
             }
             // vạch chia + số
-            val paint = android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; textSize = r * 0.115f; typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL); letterSpacing = 0.04f }
+            val kieu = TextStyle(fontSize = (r * 0.115f).toSp(), fontFamily = phongHep, letterSpacing = 0.04.em)
             for (i in 0..ticks) {
-                val a = Math.toRadians((a0 + sw * i / ticks).toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+                val a = rad((a0 + sw * i / ticks).toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
                 val big = i % (labelEvery / 2).coerceAtLeast(1) == 0
                 val r0 = r * 0.76f; val r1 = r0 - r * (if (big) 0.09f else 0.05f)
                 val lit = i.toFloat() / ticks <= k + 0.001f
                 drawLine(if (lit) Color.White else CDim.copy(alpha = 0.6f), Offset(c.x + ca * r0, c.y + sa * r0), Offset(c.x + ca * r1, c.y + sa * r1), r * (if (big) 0.022f else 0.012f), StrokeCap.Round)
                 if (i % labelEvery == 0) {
-                    paint.color = (if (lit) CTxt else CDim.copy(alpha = 0.75f)).toArgb()
                     val rt = r * 0.565f
-                    drawContext.canvas.nativeCanvas.drawText(label(i), c.x + ca * rt, c.y + sa * rt + r * 0.045f, paint)
+                    chuGiua(doChu, label(i), kieu.copy(color = if (lit) CTxt else CDim.copy(alpha = 0.75f)), c.x + ca * rt, c.y + sa * rt + r * 0.045f)
                 }
             }
             // kim (bóng trước, kim sau)
@@ -457,7 +454,7 @@ private fun TellRow(v: CarView, blink: Boolean, modifier: Modifier, more: CarMor
     val nBase = if (x != null) 9 else 4
     BoxWithConstraints(modifier) {
         // cỡ đèn báo co theo bề ngang để đủ chỗ cho cả hàng (màn hẹp thì nhỏ lại, tối đa 30 dp)
-        val nExtra = if (more == null) 0 else Integer.bitCount(more.have and 0x3FF)
+        val nExtra = if (more == null) 0 else (more.have and 0x3FF).countOneBits()
         val sz = (maxWidth / (if (oneRow) nBase + nExtra else maxOf(nBase, nExtra, 1))).coerceIn(18.dp, 30.dp)
         val base: @Composable () -> Unit = {
             if (x != null) Telltale(T_POS, if (f(1) || f(2) || f(3)) CGreen else null, sz)
@@ -501,7 +498,7 @@ private fun TireTag(more: CarMore?, i: Int, blink: Boolean, modifier: Modifier) 
     Row(modifier, verticalAlignment = Alignment.Bottom) {
         Column(horizontalAlignment = Alignment.End) {
             if (c != null) T("$c°C", 9, color = CDim, maxLines = 1)
-            T(if (v == null) "–,––" else String.format(java.util.Locale.US, "%.2f", v).replace('.', ','), 15, FontWeight.Bold, col, maxLines = 1)
+            T(if (v == null) "–,––" else soThapPhan(v.toDouble(), 2, ','), 15, FontWeight.Bold, col, maxLines = 1)
             T("bar", 8, color = CDim, maxLines = 1)
         }
         Spacer(Modifier.width(4.dp))
@@ -552,19 +549,24 @@ private val TELL_PATHS = mapOf(
     T_PLUG to "M9 3.25v4.25M15 3.25v4.25M6.5 7.5h11v4a5.5 5.5 0 0 1-11 0ZM12 17v3.75",
     T_EVB to "M2.75 7.75h16.5v8.5H2.75ZM19.25 10.25h2v3.5h-2M11.9 9.5l-2.4 3h3.2l-2.4 3",
 )
+/** Viết [chu] với giữa chữ ở [x], chân chữ ở [y] (px). */
+private fun DrawScope.chuGiua(do_: TextMeasurer, chu: String, kieu: TextStyle, x: Float, y: Float) {
+    val k = do_.measure(chu, kieu, softWrap = false, maxLines = 1)
+    drawText(k, topLeft = Offset(x - k.size.width / 2f, y - k.firstBaseline))
+}
+
 private val TELL_CACHE = HashMap<Int, Path>()
 private val TELL_OFF = Color(0xFF3A4868)
 
 @Composable
 private fun Telltale(kind: Int, c: Color?, sz: androidx.compose.ui.unit.Dp = 30.dp) {
     val path = remember(kind) { TELL_CACHE.getOrPut(kind) { androidx.compose.ui.graphics.vector.PathParser().parsePathString(TELL_PATHS[kind] ?: "").toPath() } }
+    val doChu = rememberTextMeasurer()
     Canvas(Modifier.size(sz)) {
         scale(size.width / 24f, pivot = Offset.Zero) {
             if (c != null) drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.26f), Color.Transparent), Offset(12f, 12f), 17f), 17f, Offset(12f, 12f))
             drawPath(path, c ?: TELL_OFF, style = Stroke(1.45f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            if (kind == T_ABS) drawContext.canvas.nativeCanvas.drawText("ABS", 12f, 14.1f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = (c ?: TELL_OFF).toArgb(); textSize = 5.6f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
-            })
+            if (kind == T_ABS) chuGiua(doChu, "ABS", TextStyle(color = c ?: TELL_OFF, fontSize = 5.6f.toSp(), fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif), 12f, 14.1f)
         }
     }
 }
