@@ -1,0 +1,152 @@
+package vn.sklight.app
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import platform.CoreBluetooth.*
+import platform.Foundation.NSData
+import platform.Foundation.NSError
+import platform.Foundation.NSNumber
+import platform.Foundation.NSUUID
+import platform.Foundation.create
+import platform.darwin.NSObject
+import platform.posix.memcpy
+
+/** Bluetooth trên iPhone. Mọi việc chạy trên luồng giao diện (queue = null). */
+@OptIn(ExperimentalForeignApi::class)
+class IosBleLink : BleLink {
+    override val state = MutableStateFlow(BtState.UNKNOWN)
+    override val found = MutableStateFlow<List<BoxDev>>(emptyList())
+    override val connected = MutableStateFlow(false)
+    override val textBox = MutableStateFlow(false)
+    override val error = MutableStateFlow<String?>(null)
+    override val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    private val events = Events()
+    private val central = CBCentralManager(events, null)
+    private val seen = HashMap<String, CBPeripheral>()
+    private var cur: CBPeripheral? = null                   // hộp đang nối hoặc đang chờ nối
+    private var wch: CBCharacteristic? = null
+    private var wType = CBCharacteristicWriteWithoutResponse
+    private val waiting = ArrayList<CBUUID>()               // dịch vụ chưa trả danh sách kênh
+
+    override fun scan() {
+        found.value = emptyList(); error.value = null
+        central.scanForPeripheralsWithServices(null, null)
+    }
+
+    override fun stopScan() { if (central.state == CBManagerStatePoweredOn) central.stopScan() }
+
+    /** iPhone giữ yêu cầu nối cho tới khi hộp có điện lại, nên gọi lại nhiều lần cũng không sao. */
+    override fun connect(id: String) {
+        val old = cur
+        if (old != null && old.identifier.UUIDString != id) { clear(); central.cancelPeripheralConnection(old) }
+        val p = seen[id] ?: (central.retrievePeripheralsWithIdentifiers(listOf(NSUUID(uUIDString = id))).firstOrNull() as? CBPeripheral)
+            ?: run { error.value = "Không tìm thấy hộp này. Bấm Tìm hộp để tìm lại."; return }
+        cur = p; p.delegate = events
+        if (p.state == CBPeripheralStateConnected) { if (!connected.value) p.discoverServices(null) }
+        else central.connectPeripheral(p, null)
+    }
+
+    override fun disconnect() { val p = cur; clear(); if (p != null) central.cancelPeripheralConnection(p) }
+
+    override suspend fun write(frame: ByteArray): Boolean {
+        val p = cur ?: return false; val c = wch ?: return false
+        if (wType == CBCharacteristicWriteWithoutResponse && !p.canSendWriteWithoutResponse) return false
+        val max = p.maximumWriteValueLengthForType(wType).toInt().coerceAtLeast(20)
+        var o = 0
+        while (o < frame.size) { val e = minOf(o + max, frame.size); p.writeValue(frame.copyOfRange(o, e).nsData(), c, wType); o = e }
+        return true
+    }
+
+    private fun clear() { cur = null; lost() }
+    private fun lost() { wch = null; waiting.clear(); connected.value = false }
+    private fun mine(p: CBPeripheral) = p.identifier.UUIDString == cur?.identifier?.UUIDString
+
+    private fun short(u: CBUUID) = u.UUIDString.uppercase()
+    private fun CBCharacteristic.has(x: ULong) = (properties and x) != 0uL
+
+    /** Chọn kênh như Android: AE30 (ghi AE01, báo AE02); không có thì hộp lệnh chữ: FFE0 trước, rồi dịch vụ riêng đầu tiên đủ kênh báo và kênh ghi. */
+    private fun choose(p: CBPeripheral) {
+        val all = p.services.orEmpty().filterIsInstance<CBService>()
+        fun chs(s: CBService) = s.characteristics.orEmpty().filterIsInstance<CBCharacteristic>()
+        val ae = all.firstOrNull { short(it.UUID) == "AE30" }?.let(::chs).orEmpty()
+        var w = ae.firstOrNull { short(it.UUID) == "AE01" }
+        var n = if (w != null) ae.firstOrNull { short(it.UUID) == "AE02" } else null
+        var text = false; wType = CBCharacteristicWriteWithoutResponse
+        if (w == null) for (s in all.filter { short(it.UUID) !in setOf("1800", "1801", "180A") }.sortedBy { if (short(it.UUID) == "FFE0") 0 else 1 }) {
+            val nn = chs(s).firstOrNull { it.has(CBCharacteristicPropertyNotify) }
+            val ww = chs(s).firstOrNull { it.has(CBCharacteristicPropertyWrite) || it.has(CBCharacteristicPropertyWriteWithoutResponse) }
+            if (nn != null && ww != null) { n = nn; w = ww; text = true; if (ww.has(CBCharacteristicPropertyWrite)) wType = CBCharacteristicWriteWithResponse; break }
+        }
+        if (w == null) { error.value = "Không điều khiển được hộp này. Hộp không đúng loại hoặc đang bận."; return }
+        wch = w; textBox.value = text
+        if (n != null) p.setNotifyValue(true, n) else ready()
+    }
+
+    private fun ready() { error.value = null; connected.value = true }
+
+    private inner class Events : NSObject(), CBCentralManagerDelegateProtocol, CBPeripheralDelegateProtocol {
+        override fun centralManagerDidUpdateState(central: CBCentralManager) {
+            val s = when (central.state) {
+                CBManagerStatePoweredOn -> BtState.ON
+                CBManagerStatePoweredOff -> BtState.OFF
+                CBManagerStateUnauthorized -> BtState.NO_PERMISSION
+                CBManagerStateUnsupported -> BtState.UNSUPPORTED
+                else -> BtState.UNKNOWN
+            }
+            if (s != BtState.ON) { seen.clear(); found.value = emptyList(); clear() }          // tắt Bluetooth thì các hộp đã thấy không dùng lại được
+            state.value = s
+        }
+
+        override fun centralManager(central: CBCentralManager, didDiscoverPeripheral: CBPeripheral, advertisementData: Map<Any?, *>, RSSI: NSNumber) {
+            val name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)?.takeIf { it.isNotBlank() } ?: didDiscoverPeripheral.name ?: return
+            if (!isBoxName(name)) return
+            val id = didDiscoverPeripheral.identifier.UUIDString
+            seen[id] = didDiscoverPeripheral
+            found.value = (found.value.filter { it.id != id } + BoxDev(id, name, RSSI.intValue)).sortedByDescending { it.rssi }
+        }
+
+        override fun centralManager(central: CBCentralManager, didConnectPeripheral: CBPeripheral) {
+            if (!mine(didConnectPeripheral)) { central.cancelPeripheralConnection(didConnectPeripheral); return }
+            didConnectPeripheral.discoverServices(null)
+        }
+
+        @ObjCSignatureOverride
+        override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didFailToConnectPeripheral)) lost() }
+
+        @ObjCSignatureOverride
+        override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didDisconnectPeripheral)) lost() }
+
+        override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
+            if (!mine(peripheral)) return
+            val l = peripheral.services.orEmpty().filterIsInstance<CBService>()
+            waiting.clear(); waiting.addAll(l.map { it.UUID })
+            if (l.isEmpty()) choose(peripheral) else l.forEach { peripheral.discoverCharacteristics(null, it) }
+        }
+
+        override fun peripheral(peripheral: CBPeripheral, didDiscoverCharacteristicsForService: CBService, error: NSError?) {
+            if (!mine(peripheral) || waiting.isEmpty()) return
+            waiting.remove(didDiscoverCharacteristicsForService.UUID)
+            if (waiting.isEmpty()) choose(peripheral)
+        }
+
+        @ObjCSignatureOverride
+        override fun peripheral(peripheral: CBPeripheral, didUpdateNotificationStateForCharacteristic: CBCharacteristic, error: NSError?) { if (mine(peripheral) && wch != null) ready() }
+
+        @ObjCSignatureOverride
+        override fun peripheral(peripheral: CBPeripheral, didUpdateValueForCharacteristic: CBCharacteristic, error: NSError?) {
+            if (mine(peripheral)) didUpdateValueForCharacteristic.value?.let { incoming.tryEmit(it.toBytes()) }
+        }
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+private fun ByteArray.nsData(): NSData = if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun NSData.toBytes(): ByteArray { val n = length.toInt(); val src = bytes; val out = ByteArray(n); if (n > 0 && src != null) out.usePinned { memcpy(it.addressOf(0), src, length) }; return out }

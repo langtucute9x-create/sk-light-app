@@ -1,0 +1,104 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5C0000000000000000000001 /* SKLight.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SKLight.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C0000000000000000000002 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		5C0000000000000000000003 = {isa = PBXGroup; children = (5C0000000000000000000002, 5C0000000000000000000004); sourceTree = "<group>"; };
+		5C0000000000000000000004 /* Products */ = {isa = PBXGroup; children = (5C0000000000000000000001); name = Products; sourceTree = "<group>"; };
+		5C0000000000000000000005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5C0000000000000000000006 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5C0000000000000000000007 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5C0000000000000000000008 /* SKLight */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C000000000000000000000A;
+			buildPhases = (5C0000000000000000000005, 5C0000000000000000000006, 5C0000000000000000000007);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (5C0000000000000000000002);
+			name = SKLight;
+			productName = SKLight;
+			productReference = 5C0000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		5C0000000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; };
+			buildConfigurationList = 5C000000000000000000000B;
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (vi, Base);
+			mainGroup = 5C0000000000000000000003;
+			productRefGroup = 5C0000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (5C0000000000000000000008);
+		};
+		5C000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../iosUi/build/bin/iosArm64/debugFramework";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../iosUi/build/bin/iosSimulatorArm64/debugFramework";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.0.0;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_LDFLAGS = "$(inherited) -framework SKLightUi";
+				PRODUCT_BUNDLE_IDENTIFIER = vn.sklight.app;
+				PRODUCT_NAME = SKLight;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5C000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../iosUi/build/bin/iosArm64/releaseFramework";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../iosUi/build/bin/iosSimulatorArm64/releaseFramework";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.0.0;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_LDFLAGS = "$(inherited) -framework SKLightUi";
+				PRODUCT_BUNDLE_IDENTIFIER = vn.sklight.app;
+				PRODUCT_NAME = SKLight;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5C000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5C000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		5C000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (5C000000000000000000000C, 5C000000000000000000000D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5C000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (5C000000000000000000000E, 5C000000000000000000000F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 5C0000000000000000000009;
+}
