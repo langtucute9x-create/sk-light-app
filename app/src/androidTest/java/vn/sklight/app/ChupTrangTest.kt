@@ -36,6 +36,7 @@ class ChupTrangTest {
         }
         ins.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(3000)
+        for (t in 1..4) { ins.runOnMainSync { S.goTab.intValue = t % 4 }; Thread.sleep(1200) }      // mở qua một lượt cho máy nạp xong mã, tránh chụp trúng trang trước
         for (toi in listOf(false, true)) {
             ins.runOnMainSync { Theme.mode.intValue = if (toi) 1 else 0 }
             for ((t, tab, con) in trang) {
