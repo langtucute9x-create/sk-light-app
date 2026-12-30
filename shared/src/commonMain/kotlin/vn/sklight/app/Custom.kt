@@ -107,7 +107,7 @@ fun CustomTestPage() {
         Spacer(Modifier.height(10.dp))
         Chip("Đặt đỏ - xanh và chọn Tùy chỉnh", false, Modifier.fillMaxWidth(), 48.dp, 13) {
             val ok = X.pickWelcome(false, 0, 0xFF0000) && X.pickWelcome(true, 4, 0x0000FF) && S.setBlk(3, 0x07, 7)
-            if (!ok) { S.refreshBlocks(); Notice.show(SA.app, L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại.")) }
+            if (!ok) { S.refreshBlocks(); Notice.show(L.tr("Chưa đọc được cài đặt từ hộp. Kiểm tra kết nối rồi thử lại.")) }
         }
     }
 }

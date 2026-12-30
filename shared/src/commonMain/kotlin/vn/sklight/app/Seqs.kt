@@ -1,6 +1,5 @@
 package vn.sklight.app
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -37,23 +35,22 @@ private const val HUE_END = 1f - BLACK_PART
 private fun barColor(f: Float): Int = when {
     f < WHITE_PART -> 0xFFFFFF
     f >= HUE_END -> 0
-    else -> android.graphics.Color.HSVToColor(floatArrayOf(((f - WHITE_PART) / (HUE_END - WHITE_PART) * 359f).coerceIn(0f, 359f), 1f, 1f)) and 0xFFFFFF
+    else -> hsvRgb(((f - WHITE_PART) / (HUE_END - WHITE_PART) * 359f).coerceIn(0f, 359f), 1f, 1f)
 }
 private fun barPos(c: Int): Float {
     if (c == 0) return 1f - BLACK_PART / 2
-    val h = FloatArray(3); android.graphics.Color.colorToHSV(0xFF000000.toInt() or c, h)
+    val h = rgbHsv(c)
     return if (h[1] < 0.15f) WHITE_PART / 2 else WHITE_PART + (HUE_END - WHITE_PART) * h[0] / 359f
 }
 private val BAR = Brush.horizontalGradient(
     0f to Color.White, (WHITE_PART - 0.002f) to Color.White,
-    *(0..6).map { k -> (WHITE_PART + (HUE_END - WHITE_PART) * k / 6f) to rgbColor(android.graphics.Color.HSVToColor(floatArrayOf((k * 60f).coerceAtMost(359f), 1f, 1f)) and 0xFFFFFF) }.toTypedArray(),
+    *(0..6).map { k -> (WHITE_PART + (HUE_END - WHITE_PART) * k / 6f) to rgbColor(hsvRgb((k * 60f).coerceAtMost(359f), 1f, 1f)) }.toTypedArray(),
     (HUE_END + 0.002f) to Color.Black, 1f to Color.Black
 )
 
 /** Thẻ "Chế độ của tôi" ở trang Đèn: chạy, tạo, sửa, xóa chuỗi màu tự đặt. */
 @Composable
 fun MyModesCard(cols: Int) {
-    val ctx = LocalContext.current
     var edit by remember { mutableIntStateOf(-2) }                 // -2 không sửa, -1 tạo mới, >= 0 sửa chế độ thứ i
     var name by remember { mutableStateOf("") }
     val cs = remember { mutableStateListOf<Int>() }
@@ -102,7 +99,7 @@ fun MyModesCard(cols: Int) {
             if (i < 0) {
                 Row(
                     m.height(56.dp).clip(RoundedCornerShape(Theme.r(8))).background(CardBg).border(1.dp, Pink, RoundedCornerShape(Theme.r(8)))
-                        .clickable { if (Seqs.list.size >= Seqs.MAX) Notice.show(ctx, L.tr("Đã đủ ${Seqs.MAX} chế độ, xóa bớt để thêm.")) else open(-1) },
+                        .clickable { if (Seqs.list.size >= Seqs.MAX) Notice.show(L.tr("Đã đủ ${Seqs.MAX} chế độ, xóa bớt để thêm.")) else open(-1) },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(Icons.Filled.Add, null, tint = Pink, modifier = Modifier.size(20.dp))

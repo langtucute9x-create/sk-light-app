@@ -218,8 +218,8 @@ fun FitT(
 }
 
 // ----- thanh menu -----
-val TAB_ITEMS: List<Pair<String, ImageVector>> =
-    listOf("Đèn" to Icons.Outlined.Lightbulb, "Chào mừng" to Icons.Filled.PanTool, "Dẫn đường" to Icons.Filled.Navigation, "Cài đặt" to Icons.Filled.Settings, "Khoảng cách" to Icons.Filled.DirectionsCar)
+/** Một mục của thanh menu; [so] = số trang (0 Đèn, 1 Chào mừng, 2 Dẫn đường, 3 Cài đặt, 4 Khoảng cách, 5 Trạng thái xe). */
+class MucMenu(val so: Int, val ten: String, val icon: ImageVector)
 
 private fun trough(): Brush = if (Fx) Brush.verticalGradient(listOf(dim(CardBg, if (Theme.dark) 0.30f else 0.07f), CardBg)) else SolidColor(CardBg)
 
@@ -241,10 +241,10 @@ private fun tabPos(sel: Int): Float {
 
 /** Menu dọc cho màn ngang. */
 @Composable
-fun TabsV(sel: Int, big: Boolean = false, onPick: (Int) -> Unit) {
+fun TabsV(sel: Int, muc: List<MucMenu>, big: Boolean = false, onPick: (Int) -> Unit) {
     val fx = Fx
     val a = Pink
-    val pos = tabPos(sel)
+    val pos = tabPos(muc.indexOfFirst { it.so == sel }.coerceAtLeast(0))
     val sh = RoundedCornerShape(Theme.r(10))
     val rad = Theme.r(8)
     val tick = rememberTick()
@@ -257,7 +257,7 @@ fun TabsV(sel: Int, big: Boolean = false, onPick: (Int) -> Unit) {
         },
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        TAB_ITEMS.forEachIndexed { i, (label, icon) ->
+        muc.forEach { m -> val i = m.so; val label = m.ten; val icon = m.icon
             val on = sel == i
             Column(
                 Modifier.size(cw, ch).clip(RoundedCornerShape(rad)).clickable { if (sel != i) tick(); onPick(i) },
@@ -271,13 +271,13 @@ fun TabsV(sel: Int, big: Boolean = false, onPick: (Int) -> Unit) {
 }
 
 @Composable
-fun Tabs(sel: Int, modifier: Modifier = Modifier, height: Int = 40, labels: Boolean = false, onPick: (Int) -> Unit) {
+fun Tabs(sel: Int, muc: List<MucMenu>, modifier: Modifier = Modifier, height: Int = 40, labels: Boolean = false, onPick: (Int) -> Unit) {
     val fx = Fx
     val a = Pink
-    val pos = tabPos(sel)
+    val pos = tabPos(muc.indexOfFirst { it.so == sel }.coerceAtLeast(0))
     val sh = RoundedCornerShape(Theme.r(10))
     val rad = Theme.r(8)
-    val n = TAB_ITEMS.size
+    val n = muc.size
     val tick = rememberTick()
     Row(
         modifier.clip(sh).background(trough()).border(1.dp, Bd, sh).padding(if (height < 36) 3.dp else 4.dp).drawBehind {
@@ -287,7 +287,7 @@ fun Tabs(sel: Int, modifier: Modifier = Modifier, height: Int = 40, labels: Bool
         },
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        TAB_ITEMS.forEachIndexed { i, (label, icon) ->
+        muc.forEach { m -> val i = m.so; val label = m.ten; val icon = m.icon
             Row(
                 Modifier.weight(1f).height(height.dp).clip(RoundedCornerShape(rad)).clickable { if (sel != i) tick(); onPick(i) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center

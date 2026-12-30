@@ -71,7 +71,7 @@ fun PowerBtn(size: Int = 46) {
     val src = remember { MutableInteractionSource() }
     val tick = rememberTick()
     Box(
-        Modifier.size(size.dp).then(pressScale(src)).orb(on).clickable(src, LocalIndication.current) { tick(); if (Act.canControl() || !S.connected.value) S.setPower(!on) },
+        Modifier.size(size.dp).then(pressScale(src)).orb(on).clickable(src, LocalIndication.current) { tick(); if (Cong.duocDieuKhien() || !S.connected.value) S.setPower(!on) },
         contentAlignment = Alignment.Center
     ) { Icon(Icons.Filled.PowerSettingsNew, if (on) "Tắt đèn" else "Bật đèn", tint = if (on) Color.White else Grey, modifier = Modifier.size((size / 2).dp)) }
 }
@@ -90,5 +90,5 @@ fun IdleBtn(size: Int = 46) {
 @Composable
 fun LogoMark(width: Dp) {
     // chạm logo: thu / mở hàng ô chọn nhanh hộp và nhóm trên trang Đèn
-    Image(painterResource(Res.drawable.sk_mark), "SK Ambient Light", Modifier.width(width).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { Group.toggleStrip() }, contentScale = ContentScale.Fit)
+    Image(painterResource(Res.drawable.sk_mark), "SK Ambient Light", Modifier.width(width).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { Cong.chamLogo() }, contentScale = ContentScale.Fit)
 }

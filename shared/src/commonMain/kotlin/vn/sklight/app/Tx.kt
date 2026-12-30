@@ -18,10 +18,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 
 /** 15 màu nhanh = đúng bảng màu của hộp (số 0..14 dùng cho dải màu tự chọn và màu chào mừng). */
@@ -64,7 +64,7 @@ private fun Modifier.tile(c: Color, sel: Boolean, r: androidx.compose.ui.unit.Dp
 
 @Composable
 private fun Steps(n: Int, from: Int, to: Int, onPick: (Int) -> Unit) {
-    SkSlider((n - from).toFloat() / (to - from), { f -> val v = from + Math.round(f * (to - from)); if (v != n) onPick(v) }, Pink, SoftTrack, Color.White, Modifier.fillMaxWidth(), dots = to - from + 1)
+    SkSlider((n - from).toFloat() / (to - from), { f -> val v = from + (f * (to - from)).roundToInt(); if (v != n) onPick(v) }, Pink, SoftTrack, Color.White, Modifier.fillMaxWidth(), dots = to - from + 1)
 }
 
 /** Trang Đèn: khu vực, độ sáng, vòng màu + 15 màu nhanh. Cùng kiểu với trang Đèn của hộp Pocket Link. */
@@ -125,7 +125,7 @@ fun TxModes(per: Int = 3) {
 }
 
 /** Chế độ theo nhóm và hàng (lệnh giữ nguyên như Tx.BASIC / RGB / MAGIC / FLOW). */
-internal val TX_SECTIONS: List<Pair<String, List<Pair<String, List<Pair<String, String>>>>>> = listOf(
+val TX_SECTIONS: List<Pair<String, List<Pair<String, List<Pair<String, String>>>>>> = listOf(
     "Chế độ cơ bản" to listOf(
         "Cơ bản" to listOf("Đơn sắc" to "<0800>", "Thở" to "<0802>", "Chuyển màu" to "<0803>", "Nhấp nháy" to "<0806>", "Tự động" to "<0804>", "Theo nhạc" to "<0801>")),
     "Chế độ RGB" to listOf(
@@ -219,7 +219,6 @@ private fun TxReplies() {
     var open by remember { mutableStateOf(false) }
     Card {
         val clip = LocalClipboardManager.current
-        val ctx = LocalContext.current
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
             T(L.tr("Hộp trả lời"), 15, FontWeight.Bold); Spacer(Modifier.weight(1f)); T(if (open) "▲" else "▼", 13, color = Grey)
         }
@@ -228,7 +227,7 @@ private fun TxReplies() {
             else Row(Modifier.horizontalScroll(rememberScrollState())) { Column { Tx.log.take(16).forEach { T(it, 11, color = Grey, maxLines = 1) } } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlineBtn(L.tr("Hỏi lại hộp"), Modifier.weight(1f)) { Tx.ask() }
-                OutlineBtn(L.tr("Sao chép"), Modifier.weight(1f)) { clip.setText(AnnotatedString(S.devName.value + "\n" + Tx.log.joinToString("\n"))); Notice.show(ctx, L.tr("Đã sao chép")) }
+                OutlineBtn(L.tr("Sao chép"), Modifier.weight(1f)) { clip.setText(AnnotatedString(S.devName.value + "\n" + Tx.log.joinToString("\n"))); Notice.show(L.tr("Đã sao chép")) }
             }
         }
     }

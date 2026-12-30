@@ -33,7 +33,7 @@ object MayGia : May {
 class HopGia : HopChung() {
     var noi = true; var ban = 0; val daGui = ArrayList<String>()
     public override val hang = HangDoi({ noi }, { 40L }) { if (ban > 0) { ban--; false } else { daGui.add(it.hexChu()); true } }
-    override val busy = false; override val ready = true; override val wants = false; override val mtu = 247
+    override val busy = false; override val ready = true; override val wants = false; override val mtu = 247; override val btState = 0; override val thayHet = -1
     override fun scan() {}
     override fun stopScan() {}
     override fun connect(mac: String) {}

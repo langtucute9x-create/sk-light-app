@@ -126,6 +126,11 @@ object SA {
             // mô phỏng khoảng cách ở chế độ chỉ xem trên hình: không gửi lệnh nào xuống hộp đèn
             !(DriverSim.on.value && !DriverSim.real.value && d.size > 1 && u(d, 1) == Protocol.T_WRITE) }
         Cong.choXuong = { d -> !((Iap.busy || ble.rawHold) && !(d.size > 1 && u(d, 1) == 0xD9)) }
+        Cong.duocDieuKhien = { Act.canControl() }
+        Cong.hopDaCo = { Group.ver.intValue; Group.byMac(it) != null }
+        Cong.chamLogo = { Group.toggleStrip() }
+        Cong.denBao = { AlertBridge.lit(it) }
+        Cong.mauBao = { AlertBridge.showOf(it) }
         Cong.nhanBan = { Group.mirror(it) }
         Cong.khungRieng = { d -> khungRieng(d) }
         Cong.dangNap = { Iap.busy }

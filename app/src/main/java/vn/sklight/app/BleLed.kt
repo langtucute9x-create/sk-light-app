@@ -72,7 +72,7 @@ class BleLed(private val ctx: Context) : HopChung() {
         } catch (_: Exception) {}
     }
     /** 0 = dùng được, 1 = máy không có Bluetooth (hoặc không có Bluetooth năng lượng thấp), 2 = Bluetooth đang tắt. */
-    val btState: Int get() = when {
+    override val btState: Int get() = when {
         adapter == null || !ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE) -> 1
         !adapter.isEnabled -> 2
         else -> 0
@@ -95,6 +95,7 @@ class BleLed(private val ctx: Context) : HopChung() {
     // ---------------- quét ----------------
     /** Chẩn đoán lần quét gần nhất (màn hình xe Android không thấy hộp, 14/12): số địa chỉ Bluetooth LE bất kỳ thấy được, mã lỗi quét. */
     val seenAll = mutableStateOf(-1)
+    override val thayHet: Int get() = seenAll.value
     private val scanErr get() = S.scanErr
     private val seenMacs = java.util.Collections.synchronizedSet(HashSet<String>())
     private val scanCb = object : ScanCallback() {

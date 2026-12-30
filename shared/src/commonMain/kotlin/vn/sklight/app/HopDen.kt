@@ -14,6 +14,10 @@ interface HopDen {
     /** Đang nối hoặc đang thử nối lại một hộp. */
     val wants: Boolean
     val mtu: Int
+    /** 0 = dùng được, 1 = máy không có Bluetooth, 2 = đang tắt, 3 = app chưa có quyền. */
+    val btState: Int
+    /** Số thiết bị Bluetooth mọi loại thấy trong lần quét vừa rồi, -1 = không biết. */
+    val thayHet: Int
     val connAt: Long
     val ownFxMs: Long
     fun scan(); fun stopScan(); fun connect(mac: String); fun disconnect()

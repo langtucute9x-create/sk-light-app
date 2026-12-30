@@ -29,4 +29,13 @@ object Cong {
     /** Phần thêm vào báo cáo chẩn đoán. */
     var baoCaoThem: () -> String = { "" }
     var nhatKy: (String) -> Unit = {}
+    /** Đèn có được điều khiển không (kích hoạt). */
+    var duocDieuKhien: () -> Boolean = { true }
+    /** Hộp này đã nằm trong "Hộp của tôi". */
+    var hopDaCo: (String) -> Boolean = { false }
+    /** Chạm logo: thu / mở hàng chọn nhanh hộp và nhóm. */
+    var chamLogo: () -> Unit = {}
+    /** Khu vực 1 hoặc 2 có đang sáng vì cảnh báo do app chạy, và màu của cảnh báo đó. */
+    var denBao: (Int) -> Boolean = { false }
+    var mauBao: (Int) -> Int = { 0xFF9600 }
 }

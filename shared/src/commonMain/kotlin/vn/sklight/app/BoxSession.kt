@@ -1,5 +1,6 @@
 package vn.sklight.app
 
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -15,6 +16,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
     private var want: String? = null
     private var lan = 0                                  // số lần nối lại liền nhau chưa được: nối lại thưa dần để đỡ tốn pin
     private var daNoi = false
+    private val bt = mutableStateOf(BtState.UNKNOWN)      // để giao diện vẽ lại khi bật tắt Bluetooth
     private val noiLai: Viec = Viec { thuLai() }
     private val hetQuet: Viec = Viec { stopScan() }
 
@@ -22,6 +24,8 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
     override val ready: Boolean get() = link.state.value == BtState.ON
     override val wants: Boolean get() = want != null
     override val mtu: Int get() = link.mtu
+    override val btState: Int get() = when (bt.value) { BtState.UNSUPPORTED -> 1; BtState.OFF -> 2; BtState.NO_PERMISSION -> 3; else -> 0 }
+    override val thayHet: Int get() = -1
 
     init {
         scope.launch { combine(link.connected, link.state) { c, b -> c to b }.distinctUntilChanged().collect { (c, b) -> doi(c, b) } }
@@ -32,9 +36,8 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
         scope.launch { link.saiLoai.collect { if (it) { want = null; noiLai.huy(); S.conn.value = "Không điều khiển được hộp này" } } }
     }
 
-    private var btCu = BtState.UNKNOWN
     private fun doi(c: Boolean, b: BtState) {
-        val moiBat = b == BtState.ON && btCu != BtState.ON; btCu = b
+        val moiBat = b == BtState.ON && bt.value != BtState.ON; bt.value = b
         if (c && !daNoi) { daNoi = true; noiXong(); return }
         if (!c && daNoi) {
             daNoi = false; hang.xoa(); S.lostAt = gio(); S.connected.value = false

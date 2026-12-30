@@ -58,3 +58,13 @@ fun hsvRgb(h: Float, s: Float, v: Float): Int {
     val (r, g, l) = when (w.toInt()) { 0 -> Triple(b, t, p); 1 -> Triple(q, b, p); 2 -> Triple(p, b, t); 3 -> Triple(p, q, b); 4 -> Triple(t, p, b); else -> Triple(b, p, q) }
     return (r shl 16) or (g shl 8) or l
 }
+
+/** Đổi 0xRRGGBB sang [góc màu 0..360, độ đậm 0..1, độ sáng 0..1], ra đúng số như Color.colorToHSV của Android. */
+fun rgbHsv(c: Int): FloatArray {
+    val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+    val mx = maxOf(r, g, b); val d = (mx - minOf(r, g, b)).toFloat(); val v = mx / 255f
+    if (d == 0f) return floatArrayOf(0f, 0f, v)
+    var h = when (mx) { r -> (g - b) / d; g -> 2f + (b - r) / d; else -> 4f + (r - g) / d } * 60f
+    if (h < 0f) h += 360f
+    return floatArrayOf(h, d / mx, v)
+}

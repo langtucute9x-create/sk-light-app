@@ -240,3 +240,5 @@ fun PlugCard() {
         }
     }
 }
+
+val SEG_COLORS = listOf(Color(0xFFD4537E), Color(0xFF378ADD), Color(0xFF1D9E75), Color(0xFFBA7517), Color(0xFF7F77DD), Color(0xFFD85A30), Color(0xFF2B9FB5), Color(0xFFB54FA8))

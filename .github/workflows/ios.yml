@@ -30,23 +30,40 @@ jobs:
           V=$(grep -E '^skl\.versionName=' gradle.properties | cut -d= -f2); C=$(grep -E '^skl\.versionCode=' gradle.properties | cut -d= -f2)
           xcodebuild -project iosApp/SKLight.xcodeproj -scheme SKLight -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             -derivedDataPath build/ios MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$C" CODE_SIGNING_ALLOWED=NO build
-      - name: Mo app va chup man hinh
-        run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/ios/Build/Products/Debug-iphonesimulator/SKLight.app
-          PID=$(xcrun simctl launch "$ID" vn.sklight.app | awk '{print $2}'); sleep 15
-          xcrun simctl io "$ID" screenshot iphone.png
-          ps -p "$PID" > /dev/null || { echo "::error::App bi sap sau khi mo"; exit 1; }
+      - run: tar czf app.tgz -C build/ios/Build/Products/Debug-iphonesimulator SKLight.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app-may-ao, path: app.tgz, retention-days: 3 }
+  chup:
+    needs: simulator
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ten: nho-sang, may: nho, toi: 0 }
+          - { ten: nho-toi, may: nho, toi: 1 }
+          - { ten: lon-sang-chu-to, may: lon, toi: 0, chu: accessibility-extra-extra-extra-large }
+          - { ten: lon-ngang-toi, may: lon, toi: 1, ngang: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app-may-ao }
+      - run: python3 -m pip install -q --break-system-packages pillow
+      - name: Mo tung trang va chup
+        env: { TEN: '${{ matrix.ten }}', MAY: '${{ matrix.may }}', TOI: '${{ matrix.toi }}', CHU: '${{ matrix.chu }}', NGANG: '${{ matrix.ngang }}' }
+        run: tar xzf app.tgz && python3 .github/ios_chup.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: anh-iphone
-          path: iphone.png
-      - name: In anh nho vao ghi chu de xem khong can dang nhap
+        with: { name: 'anh-${{ matrix.ten }}', path: anh/ }
+      # xem anh khong can dang nhap: moi buoc GitHub chi nhan 10 ghi chu
+      - run: python3 .github/ios_in.py 0
         if: always()
-        run: |
-          [ -f iphone.png ] || exit 0
-          sips -Z 700 -s format jpeg -s formatOptions 35 iphone.png --out nho.jpg > /dev/null
-          base64 -i nho.jpg | tr -d '\n' | fold -w 3500 > nho.txt; echo >> nho.txt
-          N=0; while IFS= read -r L; do N=$((N+1)); [ -n "$L" ] && [ $N -le 10 ] && echo "::notice title=anh-$(printf %02d $N)::$L"; done < nho.txt; wc -c nho.jpg
+      - run: python3 .github/ios_in.py 1
+        if: always()
+      - run: python3 .github/ios_in.py 2
+        if: always()
+      - run: python3 .github/ios_in.py 3
+        if: always()
+      - run: python3 .github/ios_in.py 4
+        if: always()

@@ -11,6 +11,8 @@ class HenGioGia : HenGio {
     var bayGio = 0L; private var dem = 0
     private val ds = ArrayList<Muc>()
     override fun sau(ms: Long, viec: () -> Unit): Hen = Muc(bayGio + ms, dem++, viec).also { ds.add(it) }
+    /** Máy ngủ: giờ trôi mà không việc nào được chạy. */
+    fun ngu(ms: Long) { bayGio += ms }
     fun qua(ms: Long) {
         val toi = bayGio + ms
         while (true) {

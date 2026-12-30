@@ -1,68 +1,56 @@
 package vn.sklight.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
-import platform.Foundation.NSBundle
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSProcessInfo
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationWillResignActiveNotification
+import platform.UIKit.UIInterfaceOrientationMaskLandscapeRight
 import platform.UIKit.UIViewController
-import vn.sklight.app.res.*
+import platform.UIKit.UIWindowScene
+import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+import platform.UIKit.UIApplication
+import kotlin.experimental.ExperimentalNativeApi
 
-private val COLORS = listOf("Đỏ" to 0xFF0000, "Xanh lá" to 0x00FF00, "Xanh dương" to 0x0000FF, "Vàng" to 0xFFFF00, "Tím" to 0xFF00FF, "Trắng" to 0xFFFFFF)
+private val hop by lazy { BoxSession(IosBleLink(), MainScope()) }
 
-private object Box1 { val link by lazy { IosBleLink() }; val session by lazy { BoxSession(link, MainScope()) } }
+/** Biến môi trường để chụp ảnh kiểm tra, chỉ đọc trong bản Debug: SKL_DEMO=1, SKL_TRANG=<trang>:<trang con>, SKL_TOI=1, SKL_CUON=<px>, SKL_NGANG=1. */
+@OptIn(ExperimentalNativeApi::class)
+private fun bien(ten: String): String? = if (Platform.isDebugBinary) NSProcessInfo.processInfo.environment[ten] as? String else null
 
-fun MainViewController(): UIViewController { may = MayIos(); S.nap(); S.appVisible = true; Notice.winFocus = true; S.chay(Box1.session); return giaoDien() }
-
-private fun giaoDien(): UIViewController = ComposeUIViewController { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFF2DAA))) { Surface(Modifier.fillMaxSize()) { TryScreen() } } }
-
-/** Màn hình tạm để thử Bluetooth với hộp thật, chưa phải giao diện SK Light. */
-@Composable
-private fun TryScreen() {
-    val link = Box1.link; val s = Box1.session
-    val bt by link.state.collectAsState(); val found by link.found.collectAsState(); val on by link.connected.collectAsState()
-    val text by link.textBox.collectAsState(); val err by link.error.collectAsState()
-    var pick by remember { mutableStateOf<BoxDev?>(null) }
-    var bri by remember { mutableStateOf(100f) }
-    val ver = remember { (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String) ?: "?" }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(Res.drawable.sk_mark), null, Modifier.width(52.dp)); Spacer(Modifier.width(10.dp))
-            Column { T("SK Light", 24, androidx.compose.ui.text.font.FontWeight.Bold); Text("Phiên bản $ver · bản thử Bluetooth", style = MaterialTheme.typography.bodySmall) }
+fun MainViewController(): UIViewController {
+    may = MayIos(); S.nap()
+    nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
+    nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
+    S.chay(hop)
+    val trang = bien("SKL_TRANG")?.split(":")?.map { it.toInt() }
+    if (trang != null) {
+        splashDone = true; cuonDau = bien("SKL_CUON")?.toIntOrNull() ?: 0
+        Theme.mode.intValue = if (bien("SKL_TOI") == "1") 1 else 0
+        if (bien("SKL_DEMO") == "1") Demo.start() else if (Demo.on.value) Demo.stop(false)
+        S.subPage.intValue = trang.getOrElse(1) { 0 }
+        if (bien("SKL_NGANG") == "1") henGio.sau(800) {
+            UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>().forEach { it.requestGeometryUpdateWithPreferences(UIWindowSceneGeometryPreferencesIOS(UIInterfaceOrientationMaskLandscapeRight), null) }
         }
-        Text(when (bt) {
-            BtState.ON -> when { on -> "Đã nối ${pick?.name ?: "hộp đèn"}"; pick != null -> "Đang nối ${pick?.name}…"; else -> "Bluetooth đang bật. Bấm Tìm hộp." }
-            BtState.OFF -> "Bluetooth đang tắt. Bật Bluetooth trong Cài đặt."
-            BtState.NO_PERMISSION -> "SK Light chưa có quyền Bluetooth. Vào Cài đặt › SK Light, bật Bluetooth."
-            BtState.UNSUPPORTED -> "Máy này không có Bluetooth."
-            BtState.UNKNOWN -> "Đang kiểm tra Bluetooth…"
-        })
-        err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (pick == null) {
-            Button({ s.scan() }, enabled = bt == BtState.ON) { Text("Tìm hộp") }
-            found.forEach { d -> OutlinedButton({ pick = d; s.connect(d.id) }, Modifier.fillMaxWidth()) { Text("${d.name}  (${d.rssi} dBm)") } }
-        } else OutlinedButton({ pick = null; s.disconnect() }) { Text("Ngắt hộp") }
-        if (on && text) Text("Hộp ATW / RCH")
-        if (on) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Button({ S.setPower(true) }) { Text("Bật đèn") }; OutlinedButton({ S.setPower(false) }) { Text("Tắt đèn") } }
-            Text("Độ sáng ${bri.toInt()}%")
-            Slider(bri, { bri = it; S.setBright(it.toInt()) }, valueRange = 0f..100f)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                COLORS.forEach { (n, c) -> Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF000000 or c.toLong())).semantics { contentDescription = n }.clickable { S.setColor(c) }) }
+    }
+    return ComposeUIViewController {
+        GiaoDien {
+            val rieng = remember { phanIphone() }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val w = maxWidth.value.toInt(); val h = maxHeight.value.toInt()
+                KhungApp(rieng, w > h && w >= 600, w, h, trang?.get(0) ?: 0)
             }
         }
     }
 }
+
+private fun nghe(ten: String?, viec: () -> Unit) { NSNotificationCenter.defaultCenter.addObserverForName(ten, null, NSOperationQueue.mainQueue) { viec() } }
+
+/** Phần cắm vào khung chung trên iPhone. Để trống phần nào thì phần đó ẩn hẳn. */
+fun phanIphone() = PhanRieng()
