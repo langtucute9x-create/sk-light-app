@@ -26,6 +26,13 @@ for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip(
     time.sleep(9 if k == 0 else 4.5)
     f = 'anh/%02d-%s.png' % (k, re.sub(r'\W', '_', d)); sim('io', I, 'screenshot', f)
     t0 = time.time()
+    if o_nha(f) or trang(f):                 # mo cham: ghi lai app dang lam gi va may co nghen khong
+        t1 = time.time(); subprocess.run(['sample', pid, '1', '-file', 'sample.txt'], capture_output=True)
+        L = open('sample.txt', errors='replace').read().split('Call graph:')[-1].split('Total number')[0].splitlines() if os.path.exists('sample.txt') else ['khong lay duoc']
+        ps = subprocess.run(['ps', '-Ao', 'pcpu,time,comm', '-r'], capture_output=True, text=True).stdout.splitlines()[:9]
+        app = subprocess.run(['ps', '-o', 'pid,state,time,etime,pcpu', '-p', pid], capture_output=True, text=True).stdout
+        x = '%s | %s | tai may %s / %d nhan | sample %.0fs\n%s\n%s\n%s' % (d, 'man chinh' if o_nha(f) else 'trang', os.getloadavg(), os.cpu_count(), time.time() - t1, app, '\n'.join(q[-90:] for q in ps), '\n'.join(q[:170] for q in L[:70]))
+        print('::notice title=dung::' + x[:9000].replace('%', '%25').replace('\n', '%0A'))
     while (o_nha(f) or trang(f)) and time.time() - t0 < 30: time.sleep(2); sim('io', I, 'screenshot', f)
     if time.time() - t0 > 2: print('::notice title=cham::%s hien sau %.0f giay' % (d, 4.5 + time.time() - t0))
     if o_nha(f) or trang(f): hong.append(d + ' (30 giay khong len hinh)')
