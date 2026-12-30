@@ -95,7 +95,7 @@ object Greet {
      *  mà lúc box khởi động app thường chỉ chạy nền (chưa bật "Tự mở app" hoặc thiếu quyền Hiện trên ứng dụng khác) nên không chào.
      *  Giờ máy khởi động xong là phát luôn, không cần mở giao diện. Chờ 8 giây cho loa/âm ly của box sẵn sàng. Mở app sau đó không chào lại. */
     fun onBoot(c: Context, done: () -> Unit) {
-        if (openDone || !enabled(c) || !openOn(c) || !S.isCar.value) { done(); return }
+        if (bootPending || !enabled(c) || !openOn(c) || !S.isCar.value) { done(); return }          // chào một lần mỗi lần khởi động: KhoiDong đã lo, kể cả khởi động nhanh mà app còn sống
         openDone = true; bootPending = true
         h.postDelayed({
             bootPending = false; play(c, 1, false)
@@ -181,7 +181,7 @@ fun GreetPage() {
     }
     Card {
         PowerRow("Lời chào lên xe (khi box khởi động / khi mở app)", Greet.openOn(ctx)) { Greet.setOpenOn(ctx, it) }
-        if (S.isCar.value) { Spacer(Modifier.height(4.dp)); T("Box khởi động xong là chào, không cần mở app. Không nghe thấy: vào cài đặt box cho SK Light tự khởi động (Autostart) và không tối ưu pin.", 11) }
+        if (S.isCar.value) { Spacer(Modifier.height(4.dp)); T("Box khởi động xong là chào, không cần mở app. Không nghe thấy: vào cài đặt box cho SK Light tự khởi động (Autostart) và không tối ưu pin.", 11); Spacer(Modifier.height(6.dp)); TuChayDong(ctx) }
         Spacer(Modifier.height(10.dp))
         fileCard(1)
     }

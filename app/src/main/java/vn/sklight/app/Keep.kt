@@ -128,22 +128,16 @@ class KeepService : Service() {
     }
 }
 
-/** Máy khởi động xong: tự chạy dịch vụ nền để nối lại hộp đèn đã chọn. */
+/** Máy khởi động xong, app vừa cập nhật, hoặc Bluetooth vừa nối / máy vừa chỉnh giờ (cửa phụ khi hãng chặn tín hiệu khởi động): xem [KhoiDong]. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent?) {
-        val pr = goAsync()
-        var later = false
+        val pr = goAsync(); val xong = { try { pr.finish() } catch (_: Exception) {} }
         try {
-            S.init(ctx); if (S.autoBoot.value) S.syncService(ctx, true)
-            if (i?.action != Intent.ACTION_MY_PACKAGE_REPLACED) { later = true; Greet.onBoot(ctx.applicationContext) { try { pr.finish() } catch (_: Exception) {} } }
-            // máy vừa khởi động (không tính lúc app vừa cập nhật): tự mở giao diện nếu người dùng bật
-            if (i?.action != Intent.ACTION_MY_PACKAGE_REPLACED && S.autoOpen.value) {
-                val app = ctx.applicationContext
-                // Box khởi động xong còn tự bật launcher / app của hãng lên trước nên một lần mở lúc 4 giây hay bị đè: thử lại nhiều lần cho tới khi app lên (appVisible thì openUi tự dừng)
-                val hd = android.os.Handler(android.os.Looper.getMainLooper())
-                for (t in longArrayOf(4000, 12000, 25000, 45000, 70000)) hd.postDelayed({ S.openUi(app, true) }, t)
+            when (val a = i?.action ?: "") {
+                Intent.ACTION_MY_PACKAGE_REPLACED -> { S.init(ctx); if (S.autoBoot.value) S.syncService(ctx, true); xong() }
+                in KhoiDong.BOOT -> KhoiDong.vao(ctx, "tín hiệu khởi động", true, xong)
+                else -> { S.init(ctx); if (S.isCar.value) KhoiDong.vao(ctx, if (a == Intent.ACTION_TIME_CHANGED) "máy chỉnh giờ" else "Bluetooth", false, xong) else xong() }
             }
-        } catch (_: Exception) {}
-        if (!later) try { pr.finish() } catch (_: Exception) {}
+        } catch (_: Exception) { xong() }
     }
 }

@@ -18,7 +18,7 @@ class ScreenReader : AccessibilityService(), ScreenSource {
     // 1.4.210: bỏ phím vô lăng học trong app (dùng biểu tượng "SK Light Mic" làm Ứng dụng điều hướng thay thế). Không chặn phím nào nữa.
     override fun onKeyEvent(e: android.view.KeyEvent): Boolean = false
 
-    override fun onServiceConnected() { inst = this; ScreenLogic.attach(this, this) }
+    override fun onServiceConnected() { inst = this; ScreenLogic.attach(this, this); KhoiDong.vao(this, "quyền Hỗ trợ tiếp cận", false) }
     override fun onUnbind(intent: Intent?): Boolean { if (inst === this) inst = null; ScreenLogic.detach(this); return super.onUnbind(intent) }
     override fun onDestroy() { if (inst === this) inst = null; ScreenLogic.detach(this); super.onDestroy() }
     override fun onInterrupt() {}

@@ -152,7 +152,7 @@ object S {
     private fun detectCar(c: Context) {
         try {
             val b = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val noBattery = b != null && !b.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true)
+            val noBattery = b != null && KhoiDong.khongCoPin(b.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true), b.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1))
             isCar.value = noBattery                          // chủ dự án chốt 27/11: chỉ nhận theo pin (máy không có pin = màn hình xe / Android box), không chọn tay
         } catch (_: Exception) {}
     }

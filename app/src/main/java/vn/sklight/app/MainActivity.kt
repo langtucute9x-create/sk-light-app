@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         if (report != null) { crashShown = true; Crash.show(this, report); return }
         crashShown = false
         S.init(this)
+        KhoiDong.moTay(this)
         Greet.onAppOpen(applicationContext)
         if (savedInstanceState == null) DriverLink.autoOpen(this)        // bật "Tự mở SK Driver": mỗi lần mở app gọi một lần
         setContent {

@@ -189,6 +189,20 @@ val IDLE_BGS = listOf("Theo màu đèn", "Đen", "Đêm sao", "Hoàng hôn", "L�
 val IDLE_LAYOUTS = IDLE_STYLES.indices.filter { it != 3 }
 fun photoFile(ctx: Context) = File(ctx.filesDir, "idle.jpg")
 
+/** Máy có cho SK Light tự chạy ở lần khởi động gần nhất không; không cho thì chỉ cách bật. */
+@Composable
+fun TuChayDong(ctx: Context) {
+    if (S.isCar.value && S.autoBoot.value) KhoiDong.ketQua(ctx)?.let { (cua, giay) ->
+        if (cua.isNotEmpty()) T(L.tr("Lần khởi động gần nhất: đã tự chạy") + " · " + giay + " s · " + L.tr(cua), 12, color = Grey)
+        else {
+            T("Lần khởi động gần nhất: máy KHÔNG cho SK Light tự chạy.", 13, FontWeight.Bold, color = Pink)
+            T("Bấm nút dưới, tìm mục Tự khởi động (Autostart) và bật cho SK Light, chọn Pin là Không hạn chế. Bật thêm quyền đọc thông báo trong trang Dẫn đường để máy tự gọi app dậy.", 12)
+            Spacer(Modifier.height(8.dp))
+            OutlineBtn("Mở cài đặt máy cho SK Light", Modifier.fillMaxWidth()) { try { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Notice.show(ctx, L.tr("Máy này không mở được trang cài đặt app.")) } }
+        }
+    }
+}
+
 @Composable
 fun DriveCard() {
     val ctx = LocalContext.current
@@ -202,6 +216,7 @@ fun DriveCard() {
         SwitchRow("Tự kết nối khi khởi động máy", "", S.autoBoot.value) {
             S.autoBoot.value = it; S.saveSettings(); S.syncService(ctx)
         }
+        TuChayDong(ctx)
         Divider()
         SwitchRow("Tự mở app khi khởi động xe", "Mở giao diện khi máy khởi động, hoặc khi nối lại hộp đèn sau lúc xe tắt máy", S.autoOpen.value) {
             S.autoOpen.value = it; S.saveSettings()
