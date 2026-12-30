@@ -35,6 +35,9 @@ object Ai {
     fun leftSec(now: Long) = ((SESSION_MS - (now - histAt)) / 1000L).coerceAtLeast(0L)
     fun setOn(c: Context, v: Boolean) { on.value = v; c.getSharedPreferences("ai", 0).edit().putBoolean("on", v).apply() }
 
+    /** 1.4.272: câu vừa trả lời trên máy. Đang trong hội thoại AI thì ghi lại để AI hiểu câu nói tiếp; ngoài hội thoại thì không mở hội thoại mới. */
+    fun note(q: String, a: String) { if (active()) { hist.add(q to a); while (hist.size > 4) hist.removeAt(0) } }
+
     /** Gọi ở luồng nền. */
     fun ask(q: String): Out {
         try {

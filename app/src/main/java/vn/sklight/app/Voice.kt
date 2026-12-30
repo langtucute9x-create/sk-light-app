@@ -194,7 +194,13 @@ object Voice {
         val ai = System.currentTimeMillis() < aiUntil; aiUntil = 0L
         // 15/12/2026: hội thoại cảnh báo / giới thiệu tính năng chạy trên máy, không cần Chuyên sâu (Hoi.kt). Đi trước AI để câu trả lời "kiểu 2" không bị gửi lên AI.
         Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(c, list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
-        for (s in list) { val q = wake(s); if (q != null) { askAi(c, s, q); return } }
+        // 1.4.272: câu hay hỏi về cách dùng app trả lời ngay trên máy, khỏi tốn lượt AI (HoiDap.kt)
+        for (s in list) { val q = wake(s) ?: s; HoiDap.traLoi(q, BuildConfig.PLAY)?.let { Ai.note(q, it); answer(c, s, it); return } }
+        for (s in list) { val q = wake(s); if (q != null) {
+            // "SK ơi bật đèn": lệnh ngắn rõ ràng thì chạy trên máy trước; chưa nối hộp thì để AI trả lời như cũ
+            if (S.connected.value && HoiDap.lenhNgan(q)) { val m = run(q); if (m != null) { answer(c, s, m); return } }
+            askAi(c, s, q); return
+        } }
         if (ai && list.isNotEmpty()) { askAi(c, list[0], list[0]); return }
         // 1.4.207: đang trong hội thoại AI (10 phút) mà nói tiếp thì vẫn hỏi AI, không bắt gọi "SK ơi" lại. Câu hỏi / câu dài đi thẳng tới AI
         // (không để bộ nhận lệnh trên máy nuốt mất); câu ngắn kiểu lệnh ("bật đèn") vẫn chạy ngay trên máy, không chạy được thì mới hỏi AI.
