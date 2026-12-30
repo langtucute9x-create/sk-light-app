@@ -17,7 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
+import vn.sklight.app.res.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -26,12 +27,12 @@ import androidx.compose.ui.unit.dp
 // Số thứ tự mục được dùng ở Voice.kt (mục Giọng nói = 5). Đổi thứ tự thì sửa theo.
 
 private class Quick(
-    val title: String, val sub: String, val d: Int, val n: Int,
+    val title: String, val sub: String, val d: org.jetbrains.compose.resources.DrawableResource, val n: org.jetbrains.compose.resources.DrawableResource,
     val steps: List<String>, val note: String, val more: List<String>, val cmds: Boolean = false
 )
 
 private val QUICK = listOf(
-    Quick("Kết nối và kích hoạt", "Nối hộp tổng, bảo hành", R.drawable.cn_s3_d, R.drawable.cn_s3_n, listOf(
+    Quick("Kết nối và kích hoạt", "Nối hộp tổng, bảo hành", Res.drawable.cn_s3_d, Res.drawable.cn_s3_n, listOf(
         "Bật Bluetooth và mở SK Light; chọn hộp đèn trong danh sách.",
         "Trạng thái Đã kết nối là app đang điều khiển được hộp.",
         "Chọn lại để nối hộp khác; Ngắt kết nối để nhường cho máy khác.",
@@ -42,7 +43,7 @@ private val QUICK = listOf(
             "Không thấy hộp: kiểm tra hộp có điện, bật Bluetooth và vị trí, đứng gần xe, tắt app đèn trên máy khác.",
             "Kích hoạt gắn với hộp, không gắn với máy: hộp đã kích hoạt thì máy nào nối vào cũng dùng được.",
             "Xóa app rồi cài lại hoặc đổi máy: chỉ cần nối lại hộp khi có mạng.")),
-    Quick("Cấp quyền và dẫn đường", "Quyền lần đầu, báo rẽ", R.drawable.cn_s2_d, R.drawable.cn_s2_n, listOfNotNull(      // 1.4.263: bản CH Play không có bước Hỗ trợ tiếp cận của SK Light
+    Quick("Cấp quyền và dẫn đường", "Quyền lần đầu, báo rẽ", Res.drawable.cn_s2_d, Res.drawable.cn_s2_n, listOfNotNull(      // 1.4.263: bản CH Play không có bước Hỗ trợ tiếp cận của SK Light
         "Bấm Mở trang Truy cập thông báo, bật cho SK Light rồi quay lại.",
         if (BuildConfig.PLAY) null else "Bấm Mở trang Hỗ trợ tiếp cận, bật cho SK Light rồi quay lại.",
         if (BuildConfig.PLAY) null else "Nút bật bị mờ: Mở Thông tin ứng dụng › dấu ⋮ › Cho phép cài đặt bị hạn chế.",
@@ -53,7 +54,7 @@ private val QUICK = listOf(
             "Rẽ trái mà đèn chạy sang phải: đổi hướng chạy ở mục Hướng chạy.",
             "Nháy đỏ khi quá tốc độ chỉ hoạt động khi app bản đồ hiện biển giới hạn tốc độ.",
             "Để báo được khi app không mở trên màn hình, app phải chạy nền: màn hình xe hoặc Android box nên bật Luôn chạy nền.")),
-    Quick("Đèn và bối cảnh", "Khu, độ sáng, màu, chế độ", R.drawable.cn_s5_d, R.drawable.cn_s5_n, listOf(
+    Quick("Đèn và bối cảnh", "Khu, độ sáng, màu, chế độ", Res.drawable.cn_s5_d, Res.drawable.cn_s5_n, listOf(
         "Bấm Thêm để lưu cài đặt đang dùng thành Bối cảnh; chạm để gọi lại.",
         "Chọn khu: Đồng nhất, Khu vực 1 hoặc Khu vực 2.",
         "Kéo thanh để chỉnh độ sáng.",
@@ -64,7 +65,7 @@ private val QUICK = listOf(
             "Chế độ của tôi: bấm ô dấu cộng, chọn 2 đến 12 màu, kiểu chuyển, đặt tên rồi Lưu và chạy.",
             "Thẻ Hiệu ứng chỉnh tốc độ và độ nhạy nhịp điệu.",
             "Các chế độ do app vẽ chỉ chạy khi app đang mở và nối hộp.")),
-    Quick("Ghép cửa với hộp đèn", "Sơ đồ xe: gán cửa, số LED, hướng chạy", R.drawable.cn_s4_d, R.drawable.cn_s4_n, listOf(
+    Quick("Ghép cửa với hộp đèn", "Sơ đồ xe: gán cửa, số LED, hướng chạy", Res.drawable.cn_s4_d, Res.drawable.cn_s4_n, listOf(
         "Chạm hình xe đúng cửa đang nháy, rồi làm tiếp các hộp còn lại.",
         "Chỉnh số LED và hướng chạy.",
         "Thử hiệu ứng chào."),
@@ -73,7 +74,7 @@ private val QUICK = listOf(
             "Hiệu ứng chào: chọn kiểu 1 đến 6 hoặc Tùy chỉnh. Tùy chỉnh có bảng màu tròn: tắt Chào xung quanh xe có 1 bảng, bật thì có 2 bảng (chiều thuận, chiều ngược).",
             "Khôi phục cài đặt gốc xóa hết cài đặt của hộp và không hoàn tác được.",
             "Nâng cấp phần mềm hộp (Cài đặt nhà máy): đỗ xe, giữ app mở và không tắt máy xe. Mất Bluetooth giữa chừng thì bật lại, app tự nạp tiếp. Nạp xong chờ khoảng 15 giây để app nối lại và đặt lại loại xe, công tắc chức năng xe.")),
-    Quick("Khi lái xe", "Màn hình chờ, dịu đèn, mô phỏng", R.drawable.cn_s6_d, R.drawable.cn_s6_n, listOf(
+    Quick("Khi lái xe", "Màn hình chờ, dịu đèn, mô phỏng", Res.drawable.cn_s6_d, Res.drawable.cn_s6_n, listOf(
         "Bật Tự kết nối khi khởi động máy để app tự nối hộp khi xe bật.",
         "Chọn một mức tốc độ ở trang Khoảng cách: xe phía trước tự lại gần rồi ra xa.",
         "Bấm Bắt đầu mô phỏng để xem An toàn, Gần, Quá gần."),
@@ -83,14 +84,14 @@ private val QUICK = listOf(
             "Màn hình chờ tự mở khi xe chạy từ 10 km/h và 10 giây không chạm; chạm màn hình để quay lại.",
             "Nút nổi SK: bật tắt, chỉnh sáng, đổi bối cảnh trên app khác; kéo xuống dấu X để tắt.",
             "Điện thoại: app ngừng chạy nền khi mất hộp quá 1 phút; màn hình xe nên bật Luôn chạy nền.")),
-    Quick("Giọng nói", "Ra lệnh bằng micro", R.drawable.man_mic, R.drawable.man_mic, listOf(
+    Quick("Giọng nói", "Ra lệnh bằng micro", Res.drawable.man_mic, Res.drawable.man_mic, listOf(
         "Bấm nút micro rồi nói câu lệnh.",
         "Ví dụ: \"bật đèn\", \"màu đỏ\", \"sáng hơn\", \"khu vực 2 màu xanh\".",
         "Nói tên bối cảnh để gọi lại, ví dụ \"thư giãn\".",
         "Nói \"chế độ\" kèm số ở góc ô để chạy chế độ đó."),
         "Cần để app tiếng Việt, có mạng và app Google. Trả lời bằng tiếng nói cần giọng đọc tiếng Việt.",
         listOf("Cài đặt › Trợ lý SK Light (AI): bật tắt trả lời bằng tiếng nói."), cmds = true),
-    Quick("Giao diện và cập nhật", "Sáng tối, ngôn ngữ, bản mới", R.drawable.man_ung_dung, R.drawable.man_ung_dung, listOfNotNull(      // 1.4.263: bản CH Play cập nhật qua CH Play, không nhắc tệp cài ngoài
+    Quick("Giao diện và cập nhật", "Sáng tối, ngôn ngữ, bản mới", Res.drawable.man_ung_dung, Res.drawable.man_ung_dung, listOfNotNull(      // 1.4.263: bản CH Play cập nhật qua CH Play, không nhắc tệp cài ngoài
         "Cài đặt › Cài đặt giao diện: chọn Sáng, Tối hoặc Tự động, màu và cỡ chữ.",
         "Cài đặt ngôn ngữ: Việt, Anh, Nhật, Hàn, Thái, Khmer, Lào.",
         if (BuildConfig.PLAY) "Có bản mới: cập nhật SK Light trong CH Play." else "Có bản mới: chạm thanh màu ở đầu màn hình, bấm Cập nhật rồi Cài đặt.",
@@ -99,7 +100,7 @@ private val QUICK = listOf(
         if (BuildConfig.PLAY) emptyList() else listOf(
             "Lần đầu máy hỏi cho phép cài từ nguồn này: bật cho SK Light; Play Protect cảnh báo thì chọn Vẫn cài đặt.",
             "Kiểm tra bằng tay: Cài đặt › Kiểm tra cập nhật.")),
-    Quick("Sự cố thường gặp", "Ghép lại hộp phụ, khi nào ra gara", R.drawable.cn_s7_d, R.drawable.cn_s7_n, listOf(
+    Quick("Sự cố thường gặp", "Ghép lại hộp phụ, khi nào ra gara", Res.drawable.cn_s7_d, Res.drawable.cn_s7_n, listOf(
         "Cả một cửa không sáng: bật nguồn xe, bấm Bắt đầu ghép nối. Đèn hộp phụ nháy trắng đỏ là đang ghép.",
         "Đèn hộp phụ thôi nháy là đã ghép; Trạng thái báo Ghép xong và app tự thôi chờ.",
         "Số lượng hộp phụ chọn đúng số hộp xe đang có: xe 4 cửa đặt 4, xe MPV 6 cửa đặt 6.",

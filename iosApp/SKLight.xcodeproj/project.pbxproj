@@ -12,10 +12,11 @@
 		5C0000000000000000000005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		5C0000000000000000000006 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		5C0000000000000000000007 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5C0000000000000000000010 /* Resources from shared */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); name = "Chep phong chu, anh, bang dich"; runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "set -e\nif [ \"$PLATFORM_NAME\" = iphonesimulator ]; then T=iosSimulatorArm64; else T=iosArm64; fi\nD=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/compose-resources\"\nrm -rf \"$D\"; mkdir -p \"$D\"\ncp -R \"$SRCROOT/../shared/build/kotlin-multiplatform-resources/aggregated-resources/$T/\" \"$D/\"\n[ -f \"$D/composeResources/vn.sklight.app.res/files/lang.tsv\" ]\n"; };
 		5C0000000000000000000008 /* SKLight */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5C000000000000000000000A;
-			buildPhases = (5C0000000000000000000005, 5C0000000000000000000006, 5C0000000000000000000007);
+			buildPhases = (5C0000000000000000000005, 5C0000000000000000000006, 5C0000000000000000000007, 5C0000000000000000000010);
 			buildRules = ();
 			dependencies = ();
 			fileSystemSynchronizedGroups = (5C0000000000000000000002);
@@ -42,9 +43,9 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../iosUi/build/bin/iosArm64/debugFramework";
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../iosUi/build/bin/iosSimulatorArm64/debugFramework";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../shared/build/bin/iosArm64/debugFramework";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -65,9 +66,9 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../iosUi/build/bin/iosArm64/releaseFramework";
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../iosUi/build/bin/iosSimulatorArm64/releaseFramework";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/releaseFramework";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;

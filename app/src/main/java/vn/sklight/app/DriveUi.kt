@@ -54,7 +54,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
+import vn.sklight.app.res.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -614,7 +615,7 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
 @Composable
 fun LogoFooter() {
     Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.sk_logo), "SK Ambient Light", Modifier.height(34.dp).alpha(0.95f).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { Group.toggleStrip() }, contentScale = ContentScale.Fit)
+        Image(painterResource(Res.drawable.sk_logo), "SK Ambient Light", Modifier.height(34.dp).alpha(0.95f).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { Group.toggleStrip() }, contentScale = ContentScale.Fit)
     }
 }
 

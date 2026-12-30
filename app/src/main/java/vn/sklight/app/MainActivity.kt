@@ -309,8 +309,7 @@ fun StatusRow(onPick: () -> Unit) {
     }
 }
 
-val TAB_ITEMS: List<Pair<String, ImageVector>> =
-    listOf("Đèn" to Icons.Outlined.Lightbulb, "Chào mừng" to Icons.Filled.PanTool, "Dẫn đường" to Icons.Filled.Navigation, "Cài đặt" to Icons.Filled.Settings, "Khoảng cách" to Icons.Filled.DirectionsCar)
+
 
 /** Trang cài đặt con ở màn ngang: dùng hết chiều ngang, các thẻ tự xếp thành hai cột. */
 /** Một trang đơn (nhập mã, thông tin bảo hành): một cột, căn giữa, không chia hai nửa như WideSub. */

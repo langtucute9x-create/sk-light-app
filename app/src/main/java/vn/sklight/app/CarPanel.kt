@@ -53,9 +53,9 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rf = RectF()
     private val path = Path()
-    private val fReg: Typeface = font(R.font.bevietnam_500, Typeface.DEFAULT)
-    private val fBold: Typeface = font(R.font.bevietnam_700, Typeface.DEFAULT_BOLD)
-    private fun font(id: Int, def: Typeface) = try { ResourcesCompat.getFont(cc, id) ?: def } catch (_: Exception) { def }
+    private val fReg: Typeface = font("bevietnam_500", Typeface.DEFAULT)
+    private val fBold: Typeface = font("bevietnam_700", Typeface.DEFAULT_BOLD)
+    private fun font(ten: String, def: Typeface) = try { Typeface.createFromAsset(cc.assets, "${TAI_NGUYEN}font/$ten.ttf") } catch (_: Exception) { def }
 
     private companion object {
         const val PINK = 0xFFE5007E.toInt()

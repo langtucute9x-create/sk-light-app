@@ -195,7 +195,6 @@ object S {
     val idleClock = mutableIntStateOf(0)                  // kiểu đồng hồ số trên màn hình chờ (IDLE_CLOCKS)
     val idleBg = mutableIntStateOf(0)                     // hình nền màn hình chờ (IDLE_BGS)
     val goTab = mutableIntStateOf(-1)                     // yêu cầu chuyển trang từ lệnh giọng nói: 0 Đèn, 1 Chào mừng, 2 Dẫn đường, 3 Cài đặt; -1 = không
-    var splashDone = false                                // màn mở app (logo neon) đã hiện trong lần chạy này
     val floatMascot = mutableIntStateOf(4)                // nhân vật trên nút nổi: 0 = logo SK, 1..5 = Mascot.IDS
     val floatStyle = mutableIntStateOf(5)                 // kiểu nút nổi + màn hình nổi (FloatButton.STYLES)
     val pickNow = mutableStateOf(false)                  // yêu cầu mở hộp chọn hộp đèn (từ thẻ mất kết nối)
@@ -308,7 +307,7 @@ object S {
         lat = (sp.getString("lat", "") ?: "").toDoubleOrNull() ?: Double.NaN
         lon = (sp.getString("lon", "") ?: "").toDoubleOrNull() ?: Double.NaN
         Scenes.load(if (sp.contains("scenes2")) sp.getString("scenes2", "") ?: "" else null)
-        L.init(app); L.set(sp.getInt("lang", 0))
+        L.init(); L.set(sp.getInt("lang", 0))
         Theme.mode.intValue = sp.getInt("themeMode2", 2).coerceIn(0, 2)
         Theme.accent.intValue = sp.getInt("themeAccent", 0).coerceIn(0, Theme.ACCENTS.size - 1)
         Theme.font.intValue = sp.getInt("themeFont2", 3).coerceIn(0, Theme.FONTS.size - 1)

@@ -26,7 +26,7 @@ class ChupTrangTest {
         val thu = File(ctx.getExternalFilesDir(null), ten).apply { deleteRecursively(); mkdirs() }
         val ghi = java.util.concurrent.Executors.newFixedThreadPool(4)
         ins.runOnMainSync {
-            S.init(ctx); Setup.markAsked(ctx); S.splashDone = true
+            S.init(ctx); Setup.markAsked(ctx); splashDone = true
             S.savedMac = "00:00:00:00:00:01"                 // có hộp đã nhớ thì app không bật bảng Tìm hộp đèn che trang
             Theme.fx.value = InstrumentationRegistry.getArguments().getString("hieuung") == "1"                           // tắt nền chuyển động để hai lần chụp giống nhau
             S.on.value = true; S.mode.intValue = 0; S.speed.intValue = 5; S.sceneSel.intValue = -1; S.customs.clear(); S.pins.clear()

@@ -149,4 +149,4 @@ class IosBleLink : BleLink {
 private fun ByteArray.nsData(): NSData = if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun NSData.toBytes(): ByteArray { val n = length.toInt(); val src = bytes; val out = ByteArray(n); if (n > 0 && src != null) out.usePinned { memcpy(it.addressOf(0), src, length) }; return out }
+internal fun NSData.toBytes(): ByteArray { val n = length.toInt(); val src = bytes; val out = ByteArray(n); if (n > 0 && src != null) out.usePinned { memcpy(it.addressOf(0), src, length) }; return out }

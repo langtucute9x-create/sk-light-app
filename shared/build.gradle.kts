@@ -16,7 +16,7 @@ kotlin {
     }
     jvm()                                   // để chạy kiểm thử phần chung ngay trên máy tính Windows
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
-        it.binaries.framework { baseName = "Shared"; isStatic = true }
+        it.binaries.framework { baseName = "SKLightUi"; isStatic = true; binaryOption("bundleId", "vn.sklight.ui") }
     }
     sourceSets {
         commonMain.dependencies {
@@ -31,3 +31,5 @@ kotlin {
         commonTest.dependencies { implementation(kotlin("test")); implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2") }
     }
 }
+
+compose.resources { publicResClass = true; packageOfResClass = "vn.sklight.app.res"; generateResClass = always }
