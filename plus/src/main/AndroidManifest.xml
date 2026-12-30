@@ -42,16 +42,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Hiện trong Cài đặt > Ứng dụng mặc định > Trợ lý (nếu màn hình xe có mục này) -->
-        <service android:name=".MicService" android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION">
-            <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction_service" />
-            <intent-filter>
-                <action android:name="android.service.voice.VoiceInteractionService" />
-            </intent-filter>
-        </service>
-        <service android:name=".MicSessionService" android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- 1.2.2: bỏ VoiceInteractionService. Thiếu RecognitionService thì Android 11 trở xuống có thể khởi động lặp khi chọn Plus làm trợ lý.
+             Phím trợ lý / NAV vẫn mở được mic qua lệnh ASSIST / VOICE_COMMAND của biểu tượng ở trên. -->
 
         <!-- Cổng cho SK Light nối vào. Mọi tin nhắn đều kiểm tra app gửi theo chứng chỉ ký (PlusTrust): app khác gọi vào bị bỏ qua. -->
         <service android:name=".PlusService" android:exported="true" />
