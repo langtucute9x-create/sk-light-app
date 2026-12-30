@@ -182,10 +182,11 @@ object Voice {
                     if (m != null) answer(c, heard, m) else { log(true, heard); log(false, o.err, "AI chuyên sâu"); show(6, msg = o.err); Speaker.say(c, o.err) }
                     return@post
                 }
-                if (o.command.isNotEmpty()) try { run(o.command) } catch (_: Exception) {}
-                show(7, heard, o.reply)
-                val hold = 6000L + if (S.voiceReply.value) 0L else o.reply.length * 60L
-                Speaker.say(c, o.reply, then = { h.postDelayed({ if (my == gen && S.voiceState.intValue == 7) S.voiceState.intValue = 0 }, hold) })
+                val lam = if (o.command.isNotEmpty()) try { run(o.command) } catch (_: Exception) { null } else null
+                val dap = if (lam != null && KHONG_CO in lam) KHONG_CO else o.reply          // AI không biết bản này thiếu gì: đừng nói "đã bật" thứ không có
+                show(7, heard, dap)
+                val hold = 6000L + if (S.voiceReply.value) 0L else dap.length * 60L
+                Speaker.say(c, dap, then = { h.postDelayed({ if (my == gen && S.voiceState.intValue == 7) S.voiceState.intValue = 0 }, hold) })
             }
         }.start()
     }
@@ -193,7 +194,8 @@ object Voice {
     private fun results(c: Context, list: List<String>) {
         val ai = System.currentTimeMillis() < aiUntil; aiUntil = 0L
         // câu hỏi / lệnh về tính năng bản này không có: trả lời thẳng, không để AI hướng dẫn mục không có. Câu ghép nhiều lệnh thì xét từng lệnh ở appCmd
-        for (s in list) { val q = wake(s) ?: s; if (!cauDungDuoc(q) && !NOI.containsMatchIn(q.lowercase())) { Ai.note(q, KHONG_CO); answer(c, s, KHONG_CO); return } }
+        // chỉ xét câu nghe đúng nhất, câu đoán thêm hay lẫn chữ
+        list.firstOrNull()?.let { s -> val q = wake(s) ?: s; if (!cauDungDuoc(q) && !NOI.containsMatchIn(q.lowercase())) { Ai.note(q, KHONG_CO); answer(c, s, KHONG_CO); return } }
         // 15/12/2026: hội thoại cảnh báo / giới thiệu tính năng chạy trên máy, không cần Chuyên sâu (Hoi.kt). Đi trước AI để câu trả lời "kiểu 2" không bị gửi lên AI.
         Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(c, list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
         // 1.4.272: câu hay hỏi về cách dùng app trả lời ngay trên máy, khỏi tốn lượt AI (HoiDap.kt)
@@ -624,25 +626,25 @@ object Voice {
             }
             if (sw != null && (fc("diu", "giu den", "giam den") || has(t, "tự"))) { S.nightOn.value = sw; S.saveSettings(); Night.tick(); return "Em đã ${st(sw)} tự dịu đèn ban đêm rồi" }
         }
+        if (fc("thoi tiet")) { Weather.speak(SA.app, true); return "Em xem thời tiết ngay đây" }
         if (sw == null) return null
         // ----- cảnh báo khi lái -----
-        fun alert(name: String, set: (Boolean) -> Unit): String { set(sw); S.saveSettings(); SA.syncService(); return "Em đã ${st(sw)} $name rồi" }
+        fun alert(name: String, can: TinhNang? = null, set: (Boolean) -> Unit): String { if (can != null && !co(can)) return KHONG_CO; set(sw); S.saveSettings(); SA.syncService(); return "Em đã ${st(sw)} $name rồi" }
         if (fc("canh bao") && fc("het", "tat ca", "toan bo", "moi canh bao")) return alert("tất cả cảnh báo") {
             S.warnOn.value = it; S.speedWarn.value = it; S.camWarn.value = it; S.redCamWarn.value = it; S.banWarn.value = it; S.limitChgWarn.value = it; boPhanThieu()
         }
         if (fc("bao re", "bao queo", "canh bao re")) return alert("báo rẽ") { S.warnOn.value = it }
-        if (fc("qua toc do", "vuot toc do")) return alert("báo quá tốc độ") { S.speedWarn.value = it }
-        if (fc("den do") && fc("camera", "ca me ra", "vuot", "bao")) return alert("báo camera vượt đèn đỏ") { S.redCamWarn.value = it }
-        if (fc("camera", "ca me ra", "phat nguoi")) return alert("báo camera") { S.camWarn.value = it }
-        if (fc("bien cam", "cam vuot")) return alert("báo biển cấm") { S.banWarn.value = it }
-        if (fc("gioi han") && fc("bao", "giam")) return alert("báo giới hạn tốc độ giảm") { S.limitChgWarn.value = it }
+        if (fc("qua toc do", "vuot toc do")) return if (!co(TinhNang.QUA_TOC_DO_BIEN)) Hoi.handle(listOf(t))?.second /* bản điện thoại chỉ có quá tốc độ theo xe */ else alert("báo quá tốc độ") { S.speedWarn.value = it }
+        if (fc("den do") && fc("camera", "ca me ra", "vuot", "bao")) return alert("báo camera vượt đèn đỏ", TinhNang.CAMERA_DEN_DO) { S.redCamWarn.value = it }
+        if (fc("camera", "ca me ra", "phat nguoi")) return alert("báo camera", TinhNang.CAMERA_PHAT_NGUOI) { S.camWarn.value = it }
+        if (fc("bien cam", "cam vuot")) return alert("báo biển cấm", TinhNang.BIEN_CAM) { S.banWarn.value = it }
+        if (fc("gioi han") && fc("bao", "giam")) return alert("báo giới hạn tốc độ giảm", TinhNang.GIOI_HAN_GIAM) { S.limitChgWarn.value = it }
         // ----- nút nổi -----
         if (fc("nut noi", "nut no ", "nut loi")) {
             if (sw && !(try { android.provider.Settings.canDrawOverlays(SA.app) } catch (e: Exception) { false })) return "Cần cấp quyền hiện trên ứng dụng khác trong Cài đặt trước ạ"
             SA.floatOn.value = sw; S.saveSettings(); SA.syncService(); FloatButton.sync(SA.app)
             return "Em đã ${st(sw)} nút nổi rồi"
         }
-        if (fc("thoi tiet")) { Weather.speak(SA.app, true); return "Em xem thời tiết ngay đây" }
         return null
     }
 

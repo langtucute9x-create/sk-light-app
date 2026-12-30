@@ -74,8 +74,13 @@ jobs:
         if: github.ref == 'refs/heads/sk-light'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          # may khach cu con dung SK Light Plus: giu lai dung tep dang co tren trang phat hanh cho toi khi anh Son bao go.
-          # Khong lay duoc thi dung, khong xoa trang phat hanh.
-          gh release download sk-light-latest -p sk-light-plus.apk
-          gh release delete sk-light-latest --yes --cleanup-tag || true
-          gh release create sk-light-latest sk-light.apk sk-light-plus.apk sk-light-play.aab version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+          # Trang phat hanh da co thi thay tung tep, khong xoa trang: may khach cu con lay sk-light-plus.apk o do (giu toi khi anh Son bao go).
+          # version.json day sau cung, de may khach chi thay ban moi khi APK da len xong.
+          if gh release view sk-light-latest >/dev/null 2>&1; then
+            gh release upload sk-light-latest sk-light.apk sk-light-play.aab --clobber
+            gh release upload sk-light-latest version.json --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/sk-light-latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit sk-light-latest --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+          else
+            gh release create sk-light-latest sk-light.apk sk-light-play.aab version.json --target "$GITHUB_SHA" --prerelease --title "SK Light (ban moi nhat)" --notes "Build tu commit ${GITHUB_SHA::7}"
+          fi

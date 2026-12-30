@@ -257,7 +257,8 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
 
     // ---- tra giới hạn tốc độ theo vị trí (cách 2), luôn ở cuối màn hình dẫn đường ----
     Card {
-        SwitchRow("Tra giới hạn tốc độ theo vị trí", "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); SA.syncService(); if (!it) Limit.clearOsm() }
+        SwitchRow("Tra giới hạn tốc độ theo vị trí", if (co(TinhNang.DOC_MAN_HINH)) "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu."
+            else "Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); SA.syncService(); if (!it) Limit.clearOsm() }
         if (S.limitOsm.value) {
             T(if (S.limitNote.value.isEmpty()) "Chưa tra lần nào (cần xe chạy trên 5 km/h và có GPS)." else S.limitNote.value, 11, color = Grey)
             if (S.uiStarted && Limit.source == 2) T("Biển nổi OSM đang bị ẩn vì SK Light đang hiện trên màn hình (kể cả khi chia đôi màn hình).", 11, color = Grey)

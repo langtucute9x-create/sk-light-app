@@ -49,7 +49,7 @@ class BleLed(private val ctx: Context) : HopChung() {
                     val lostMac = gatt?.device?.address ?: wantMac
                     try { gatt?.close() } catch (_: Exception) {}
                     gatt = null; wch = null; disc = false
-                    if (S.connected.value) S.lostAt = System.currentTimeMillis()
+                    if (S.connected.value) { S.lostAt = System.currentTimeMillis(); BaoNoi.ngat() }
                     // 23/12/2026 thử trên máy thật: tắt Bluetooth giữa lúc nạp CAN đi qua nhánh này (không qua onConnectionStateChange), nên cũng phải hẹn nạp tiếp ở đây
                     if (S.connected.value && lostMac != null) flashLost(lostMac)
                     S.connected.value = false; S.scanning.value = false
@@ -205,7 +205,7 @@ class BleLed(private val ctx: Context) : HopChung() {
         return true
     }
 
-    override fun disconnect() { if (Demo.on.value) { Demo.stop(false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); if (was) BaoNoi.ngat(true); S.conn.value = "Chưa kết nối" }
+    override fun disconnect() { if (Demo.on.value) { Demo.stop(false); return }; rawNext = false; rawHold = false; Group.stop(); val was = S.connected.value; wantMac = null; closeGatt(); S.connected.value = false; if (was && !S.quiet()) Greet.onLost(ctx); BaoNoi.ngat(true); S.conn.value = "Chưa kết nối" }
 
     private fun closeGatt() {
         hang.xoa(); wch = null

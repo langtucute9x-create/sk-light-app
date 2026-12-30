@@ -5,8 +5,8 @@ const val KHONG_CO = "Bản trên điện thoại không có tính năng này, t
 private val NHAC = listOf(
     listOf("man hinh cho") to TinhNang.MAN_HINH_CHO, listOf("nut noi", "nut no", "nut loi") to TinhNang.NUT_NOI, listOf("chia doi", "chia man hinh") to TinhNang.CHIA_DOI,
     listOf("sk driver") to TinhNang.SK_DRIVER, listOf("canh bao khoang cach", "bao khoang cach", "trang khoang cach") to TinhNang.KHOANG_CACH,
-    listOf("camera vuot den do", "camera den do", "bao vuot den do") to TinhNang.CAMERA_DEN_DO, listOf("bao camera", "phat nguoi") to TinhNang.CAMERA_PHAT_NGUOI,
-    listOf("bien cam", "cam vuot") to TinhNang.BIEN_CAM, listOf("bao gioi han toc do", "bao gioi han giam", "gioi han toc do giam") to TinhNang.GIOI_HAN_GIAM,
+    listOf("camera vuot den do", "camera den do", "bao vuot den do", "bao den do") to TinhNang.CAMERA_DEN_DO, listOf("bao camera", "bat camera", "tat camera", "mo camera", "camera phat nguoi", "bao phat nguoi") to TinhNang.CAMERA_PHAT_NGUOI,
+    listOf("bien cam", "cam vuot") to TinhNang.BIEN_CAM, listOf("bao gioi han toc do", "bao gioi han giam", "bat bao gioi han", "tat bao gioi han", "gioi han toc do giam") to TinhNang.GIOI_HAN_GIAM,
     listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do", "qua toc do theo bien") to TinhNang.QUA_TOC_DO_BIEN,
     listOf("tu mo app", "tu mo ung dung") to TinhNang.TU_MO_APP, listOf("luon chay nen") to TinhNang.CHAY_NEN_BAT_MAY)
 
