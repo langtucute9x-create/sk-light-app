@@ -219,7 +219,7 @@ fun PowerBtn(size: Int = 46) {
     val src = remember { MutableInteractionSource() }
     val tick = rememberTick()
     Box(
-        Modifier.size(size.dp).then(pressScale(src)).orb(on).clickable(src, LocalIndication.current) { tick(); S.setPower(!on) },
+        Modifier.size(size.dp).then(pressScale(src)).orb(on).clickable(src, LocalIndication.current) { tick(); if (Act.canControl() || !S.connected.value) S.setPower(!on) },
         contentAlignment = Alignment.Center
     ) { Icon(Icons.Filled.PowerSettingsNew, if (on) "Tắt đèn" else "Bật đèn", tint = if (on) Color.White else Grey, modifier = Modifier.size((size / 2).dp)) }
 }

@@ -12,6 +12,11 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.window.Dialog
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -80,11 +86,25 @@ private fun DaysRing(left: Int, size: Int = 92) {
 /** Thẻ Bảo hành ở trang Cài đặt: ngày kích hoạt và số ngày còn bảo hành. Chưa kích hoạt thì có nút nhập mã. */
 @Composable
 fun WarrantyCard() {
+    LaunchedEffect(S.connected.value) { if (S.connected.value) Act.refreshOnce() }
     Card {
         GroupTitle(Icons.Filled.VerifiedUser, "Bảo hành", 16)
         Spacer(Modifier.height(10.dp))
         if (!S.connected.value) {
             T("Nối hộp đèn để xem bảo hành của hộp.", 13, color = SubTxt)
+        } else if (Act.master.value.isNotEmpty()) {
+            // 1.4.263: máy đang dùng mã đại lý thì không cho hiện mã (khách đọc lại được), và có lối vào trang gỡ mã
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("Đang dùng mã đại lý", 14, FontWeight.Bold); T(Act.master.value, 12, color = Grey)
+                    if (Act.masterLeft.longValue >= 0) T("Còn ${(Act.masterLeft.longValue + 59_999L) / 60_000L} phút", 13, FontWeight.Bold, AccentText)
+                }
+                OutlineBtn("Quản lý", Modifier.width(96.dp)) { S.subPage.intValue = 13 }
+            }
+        } else if (Act.trial.value) {
+            T("Bảo hành chưa bắt đầu. Điền thông tin để được bảo hành nhanh, không cần giấy tờ.", 13, color = SubTxt)
+            Spacer(Modifier.height(10.dp))
+            FillBtn("Điền thông tin bảo hành", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth()) { S.subPage.intValue = 13 }
         } else if (Act.ok.value) {
             val left = Act.daysLeft()
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,11 +120,6 @@ fun WarrantyCard() {
             }
             // mã kích hoạt đang dùng: mặc định ẩn, bấm nút mới hiện
             Spacer(Modifier.height(10.dp))
-            // 1.4.263: máy đang dùng mã đại lý thì không cho hiện mã (khách đọc lại được), và có lối vào trang gỡ mã
-            if (Act.master.value.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { T("Đang dùng mã đại lý", 13, FontWeight.Bold); T(Act.master.value, 12, color = Grey) }
-                OutlineBtn("Quản lý", Modifier.width(96.dp)) { S.subPage.intValue = 13 }
-            } else {
             var showCode by remember { mutableStateOf(false) }
             val cd = Act.code.value
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -115,12 +130,11 @@ fun WarrantyCard() {
                 }
                 if (cd.isNotEmpty()) OutlineBtn(if (showCode) "Ẩn mã" else "Hiện mã", Modifier.width(96.dp)) { showCode = !showCode }
             }
-            }
             if (Act.needCust.value) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(Color(0x1AFFA000)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.ErrorOutline, null, tint = Color(0xFFFFA000), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    T("Hộp này chưa có thông tin bảo hành của khách. Cần điền để được bảo hành.", 13, FontWeight.SemiBold, Txt, modifier = Modifier.weight(1f))
+                    T(if (Act.needPlate.value) "Hồ sơ bảo hành còn thiếu biển số xe." else "Hộp này chưa có thông tin bảo hành của khách. Cần điền để được bảo hành.", 13, FontWeight.SemiBold, Txt, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 FillBtn("Điền thông tin bảo hành", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth()) { S.subPage.intValue = 13 }
@@ -181,6 +195,7 @@ private fun MasterCard() {
             Spacer(Modifier.height(4.dp))
             T(Act.master.value, 15, FontWeight.Bold, AccentText, align = TextAlign.Center)
             if (Act.masterUntil.value.isNotEmpty()) { Spacer(Modifier.height(4.dp)); T(L.tr("Dùng đến") + ": " + Act.vn(Act.masterUntil.value), 13, color = SubTxt, align = TextAlign.Center) }
+            if (Act.masterLeft.longValue >= 0) { Spacer(Modifier.height(4.dp)); T("Còn ${(Act.masterLeft.longValue + 59_999L) / 60_000L} phút", 15, FontWeight.Bold, align = TextAlign.Center) }
             Spacer(Modifier.height(8.dp))
             T("Dùng được app với mọi hộp đèn, không cần điền thông tin khách.", 13, color = SubTxt, align = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
@@ -189,28 +204,40 @@ private fun MasterCard() {
     }
 }
 
-/** Ô nhập mã 4 ký tự (chữ và số) kiểu từng ô riêng. */
+/** Ô gõ mã, biển số: bảo bàn phím đừng bỏ dấu. Bàn phím tiếng Việt (Telex, VNI) tự ghép "AX" thành "Ã", "DD" thành "Đ"
+ *  nên mã bị mất chữ. TYPE_NULL: bàn phím gửi thẳng từng phím. Không dùng kiểu mật khẩu vì máy OPPO che đen màn khi chụp. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit) {
+private fun RawKeys(content: @Composable () -> Unit) = InterceptPlatformTextInput({ req, next ->
+    next.startInputMethod(object : PlatformTextInputMethodRequest {
+        override fun createInputConnection(outAttributes: EditorInfo): InputConnection = req.createInputConnection(outAttributes).also {
+            outAttributes.inputType = InputType.TYPE_NULL
+        }
+    })
+}, content)
+
+/** Ô nhập mã 6 ký tự (chữ và số) kiểu từng ô riêng. */
+@Composable
+private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit) = RawKeys {
     val fr = remember { FocusRequester() }
     val a = Pink
     BasicTextField(
-        value = code, onValueChange = { v -> onChange(v.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }.take(4)) },
+        value = code, onValueChange = { v -> onChange(v.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }.take(6)) },
         enabled = enabled, singleLine = true, cursorBrush = SolidColor(Color.Transparent), textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
         modifier = Modifier.fillMaxWidth().focusRequester(fr),
         decorationBox = { inner ->
             Box {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-                    for (i in 0 until 4) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                    for (i in 0 until 6) {
                         val ch = code.getOrNull(i)?.toString() ?: ""
-                        val cur = enabled && i == code.length.coerceAtMost(3)
+                        val cur = enabled && i == code.length.coerceAtMost(5)
                         val sh = RoundedCornerShape(Theme.r(12))
                         Box(
-                            Modifier.size(58.dp, 66.dp).clip(sh).background(if (ch.isNotEmpty()) mix(a, 0.08f) else ChipBg)
+                            Modifier.weight(1f, fill = false).widthIn(max = 54.dp).fillMaxWidth().height(60.dp).clip(sh).background(if (ch.isNotEmpty()) mix(a, 0.08f) else ChipBg)
                                 .border(if (cur) 2.dp else 1.dp, if (cur) a else if (ch.isNotEmpty()) mix(a, 0.45f) else Bd, sh).clickable(enabled) { fr.requestFocus() },
                             contentAlignment = Alignment.Center
-                        ) { T(ch, 28, FontWeight.ExtraBold, if (enabled) Txt else Grey) }
+                        ) { T(ch, 26, FontWeight.ExtraBold, if (enabled) Txt else Grey) }
                     }
                 }
                 Box(Modifier.size(1.dp)) { inner() }
@@ -223,6 +250,12 @@ private fun CodeBoxes(code: String, enabled: Boolean, onChange: (String) -> Unit
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, label: String, icon: ImageVector, modifier: Modifier = Modifier.fillMaxWidth(),
                   hint: String = "", kb: KeyboardOptions = KeyboardOptions.Default) {
+    if (kb.keyboardType == KeyboardType.Ascii) RawKeys { FieldBox(value, onChange, label, icon, modifier, hint, kb) }
+    else FieldBox(value, onChange, label, icon, modifier, hint, kb)
+}
+
+@Composable
+private fun FieldBox(value: String, onChange: (String) -> Unit, label: String, icon: ImageVector, modifier: Modifier, hint: String, kb: KeyboardOptions) {
     OutlinedTextField(
         value, onChange, singleLine = true, modifier = modifier,
         label = { T(label, 12, color = Grey) },
@@ -318,7 +351,7 @@ private fun CarPicker(onModel: (String) -> Unit, onYear: (String) -> Unit) {
     }
 }
 
-/** Khai thông tin khách cho hộp đã gắn mã (Lệnh 434). Bắt buộc để có hồ sơ bảo hành, nhưng không khóa điều khiển: thợ có thể để khách điền sau. */
+/** Thông tin khách của hộp. Lệnh 724: 5 lần đầu có nút Bỏ qua, hết thì phải điền; khách cũ và hồ sơ thiếu biển số thì chỉ nhắc. */
 @Composable
 private fun CustomerForm() {
     val ctx = LocalContext.current
@@ -329,19 +362,30 @@ private fun CustomerForm() {
     var inst by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
     var hot by remember { mutableStateOf(false) }
+    var noPlate by remember { mutableStateOf(false) }
+    var agree by remember { mutableStateOf(false) }
+    val onlyPlate = Act.needPlate.value          // hồ sơ đã có, chỉ thiếu biển số
+    val g = Act.gate.value
     LaunchedEffect(err) { if (err.isNotEmpty()) Speaker.err(ctx, err) }
     val save: () -> Unit = save@{
+        if (onlyPlate) {
+            if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
+        } else {
         if (phone.filter { it.isDigit() }.length < 10) { err = L.tr("Số điện thoại chưa đúng."); return@save }
-        if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
+        if (!noPlate && plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
         if (model.isBlank()) { err = L.tr("Chưa chọn hãng xe và dòng xe."); return@save }
         if (year.length != 4) { err = L.tr("Chưa chọn đời xe."); return@save }
         if (inst.isBlank()) { err = L.tr("Chưa nhập đơn vị lắp đặt."); return@save }
+        if (!agree) { err = L.tr("Hãy đánh dấu ô đồng ý trước khi lưu."); return@save }
+        }
         err = ""; hot = false
-        val cust = JSONObject().put("phone", phone).put("plate", plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
-        Act.setCustomer(cust) { r ->
+        val cust = JSONObject().put("phone", phone).put("plate", if (noPlate) "" else plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
+        Act.setCustomer(cust, noPlate) { r ->
             when {
-                r == "ok" -> Notice.show(ctx, L.tr("Đã lưu thông tin bảo hành."), true)
-                r == "phone_used" -> { err = L.tr("Số điện thoại này đã kích hoạt bảo hành cho một bộ sản phẩm khác."); hot = true }
+                r == "ok" -> {
+                    Notice.show(ctx, if (Act.until.value.isEmpty()) L.tr("Đã lưu thông tin bảo hành.") else L.tr("Đã lưu thông tin. Bảo hành đến ") + Act.vn(Act.until.value), true)
+                    if (S.subPage.intValue == 13) S.subPage.intValue = 0
+                }
                 r == "not_activated" -> { err = L.tr("Hộp này chưa gắn mã kích hoạt."); hot = true }
                 r == "invalid_input:phone" -> err = L.tr("Số điện thoại chưa đúng.")
                 r == "invalid_input:plate" -> err = L.tr("Biển số xe chưa đúng.")
@@ -361,19 +405,25 @@ private fun CustomerForm() {
             Spacer(Modifier.height(12.dp))
             T("Thông tin bảo hành", 20, FontWeight.ExtraBold, align = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            T("Hộp đã gắn mã, bảo hành đã bắt đầu tính. Điền thông tin xe và khách để có hồ sơ bảo hành. Thợ lắp có thể điền hộ, hoặc để khách tự điền sau.", 13, color = SubTxt, align = TextAlign.Center)
+            T(when {
+                onlyPlate -> "Xe đã có biển số thì điền vào đây để đủ hồ sơ bảo hành."
+                g == Gate.FORCE_INFO -> "Đã hết 5 lần bỏ qua. Điền thông tin để dùng tiếp và bắt đầu tính bảo hành."
+                else -> "Điền thông tin để được bảo hành nhanh, không cần giấy tờ. Thợ lắp có thể điền hộ khách."
+            }, 13, color = SubTxt, align = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field(phone, { v -> phone = v.filter { it.isDigit() || it == '+' }.take(14); err = "" }, "Số điện thoại khách", Icons.Filled.Phone, Modifier.weight(1f), kb = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                Field(plate, { v -> plate = v.uppercase().take(20); err = "" }, "Biển số xe", Icons.Filled.Badge, Modifier.weight(1f), hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
-            } else {
-                Field(phone, { v -> phone = v.filter { it.isDigit() || it == '+' }.take(14); err = "" }, "Số điện thoại khách", Icons.Filled.Phone, kb = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                Field(plate, { v -> plate = v.uppercase().take(20); err = "" }, "Biển số xe", Icons.Filled.Badge, hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+            val fPhone: @Composable (Modifier) -> Unit = { m -> Field(phone, { v -> phone = v.filter { it.isDigit() || it == '+' }.take(14); err = "" }, "Số điện thoại khách", Icons.Filled.Phone, m, kb = KeyboardOptions(keyboardType = KeyboardType.Phone)) }
+            val fPlate: @Composable (Modifier) -> Unit = { m -> Box(m.alpha(if (noPlate) 0.45f else 1f)) { Field(if (noPlate) "" else plate, { v -> if (!noPlate) { plate = v.uppercase().take(20); err = "" } }, "Biển số xe", Icons.Filled.Badge, hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii)) } }
+            if (onlyPlate) fPlate(Modifier.fillMaxWidth())
+            else {
+                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { fPhone(Modifier.weight(1f)); fPlate(Modifier.weight(1f)) }
+                else { fPhone(Modifier.fillMaxWidth()); fPlate(Modifier.fillMaxWidth()) }
+                Tick("Xe chưa có biển số", noPlate) { noPlate = it; err = "" }
+                CarPicker({ model = it; err = "" }, { year = it; err = "" })
+                Field(inst, { inst = it.take(100); err = "" }, "Đơn vị lắp đặt", Icons.Filled.Storefront, hint = "ABC Auto", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Tick("Đồng ý gửi thông tin này cho SK. SK chỉ dùng để bảo hành và hỗ trợ anh/chị.", agree) { agree = it; err = "" }
             }
-            CarPicker({ model = it; err = "" }, { year = it; err = "" })
-            Field(inst, { inst = it.take(100); err = "" }, "Đơn vị lắp đặt", Icons.Filled.Storefront, hint = "ABC Auto", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         }
         AnimatedVisibility(err.isNotEmpty()) {
             Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(Color(0x1AF44336)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -383,42 +433,52 @@ private fun CustomerForm() {
         }
         Spacer(Modifier.height(16.dp))
         FillBtn(if (Act.busy.value) "Đang lưu…" else "Lưu thông tin bảo hành", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), save)
-        if (hot) {
+        if (hot || g == Gate.FORCE_INFO) {
             Spacer(Modifier.height(10.dp))
             FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }
         }
-        Spacer(Modifier.height(10.dp))
-        OutlineBtn("Điền thông tin sau", Modifier.fillMaxWidth()) { S.subPage.intValue = 0 }
-        Spacer(Modifier.height(4.dp))
-        Hint("Chưa điền thì app vẫn dùng bình thường. Thông tin điền sau ở Cài đặt → Bảo hành.", 11)
+        if (g == Gate.ASK_INFO) {
+            val n = Act.skipsLeft.intValue
+            Spacer(Modifier.height(10.dp))
+            OutlineBtn("Bỏ qua, còn $n lần", Modifier.fillMaxWidth()) { Act.skip(); if (S.subPage.intValue == 13) S.subPage.intValue = 0 }
+            if (n == 1) { Spacer(Modifier.height(6.dp)); T("Lần sau phải điền thông tin mới dùng tiếp được.", 13, FontWeight.Bold, Color(0xFFD32F2F), align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+        } else if (g != Gate.FORCE_INFO) {
+            Spacer(Modifier.height(10.dp))
+            OutlineBtn("Điền thông tin sau", Modifier.fillMaxWidth()) { S.subPage.intValue = 0 }
+        }
     }
     } }
 }
 
-/** Trang nhập mã. [locked] = đang hiện thay cho trang điều khiển vì đã nối hộp đèn mà máy chưa kích hoạt. */
+/** Ô đánh dấu kèm chữ, bấm vào chữ cũng được. */
+@Composable
+private fun Tick(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(8))).clickable { onChange(!on) }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Checkbox(on, null, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Pink, uncheckedColor = Grey))
+        Spacer(Modifier.width(10.dp)); T(text, 13, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Trang nhập mã. [locked] = đang hiện thay cho trang điều khiển vì đã nối hộp đèn mà chưa dùng được. */
 @Composable
 fun ActivationPage(locked: Boolean) {
     val ctx = LocalContext.current
     var code by remember { mutableStateOf("") }
-    var long by remember { mutableStateOf(false) }      // nhập mã 12 ký tự cũ (Lệnh 421)
-    // 2 = mã giới thiệu 4 chữ: số điện thoại, biển số, dòng xe, đời xe, đơn vị lắp đặt. 1 = mã 12 ký tự cũ: tên, số điện thoại, nơi lắp đặt.
-    var need by remember { mutableIntStateOf(0) }
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf("") }
-    var plate by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var inst by remember { mutableStateOf("") }
+    var long by remember { mutableStateOf(false) }      // nhập mã đại lý 8 ký tự
     var err by remember { mutableStateOf("") }
     var hot by remember { mutableStateOf(false) }
     LaunchedEffect(err) { if (err.isNotEmpty()) Speaker.err(ctx, err) }
     if (!locked) BackRow(0, "Cài đặt")
-    if (Act.master.value.isNotEmpty()) { MasterCard(); return }
-    if (S.connected.value && Act.ok.value) { if (Act.needCust.value) CustomerForm() else WarrantyCard(); return }
-    // chưa nối hộp, hoặc đang hỏi SK Core, hoặc lần đầu nối hộp này mà không có mạng
     val ck = Act.checking.intValue
-    if (!S.connected.value || ck == 1 || ck == 2) {
+    val g = Act.gate.value
+    if (Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L) { MasterCard(); return }
+    if (S.connected.value && Act.master.value.isEmpty()) {
+        if (g == Gate.ASK_INFO || g == Gate.FORCE_INFO || (Act.ok.value && Act.needCust.value)) { CustomerForm(); return }
+        if (Act.ok.value) { WarrantyCard(); return }
+    }
+    // chưa nối hộp, hoặc đang hỏi SK Core, hoặc cần mạng mà chưa có
+    if (!S.connected.value || g == Gate.NEED_NET || ck == 1 || ck == 2) {
+        val over = Act.trial.value               // đã nhập mã, hết 5 lần bỏ qua
         Card {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Hero(Icons.Filled.Key)
@@ -428,114 +488,65 @@ fun ActivationPage(locked: Boolean) {
                 T(when {
                     !S.connected.value -> "Kích hoạt gắn với hộp đèn. Nối hộp đèn trước, app sẽ tự kiểm tra hộp đã kích hoạt chưa."
                     ck == 1 -> "App đang hỏi máy chủ SK xem hộp này đã kích hoạt chưa."
+                    Act.master.value.isNotEmpty() -> "Máy vừa khởi động lại nên cần có mạng để kiểm tra mã đại lý còn giờ không."
+                    over -> "Đã hết 5 lần bỏ qua. Cần có mạng để gửi thông tin bảo hành. Bật Wi-Fi hoặc dữ liệu di động rồi thử lại."
                     else -> "Lần đầu nối hộp này trên máy này cần có mạng để kiểm tra kích hoạt. Bật Wi-Fi hoặc dữ liệu di động rồi thử lại."
                 }, 13, color = SubTxt, align = TextAlign.Center)
-                if (S.connected.value && ck == 2) {
+                if (S.connected.value && ck != 1) {
                     Spacer(Modifier.height(14.dp))
                     FillBtn("Thử lại", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { Act.recheck() }
                     Spacer(Modifier.height(8.dp))
                     FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }      // 1.4.263: máy có mạng mà máy chủ lỗi thì có lối hỏi SK
                 }
+                if (Act.master.value.isNotEmpty()) { Spacer(Modifier.height(8.dp)); OutlineBtn("Gỡ mã đại lý khỏi máy này", Modifier.fillMaxWidth()) { Act.clearMaster() } }
             }
         }
         return
     }
 
     val go: () -> Unit = go@{
-        val raw = code.filter { it.isLetterOrDigit() }.uppercase()
-        val short = raw.length == 4 && raw.all { it in 'A'..'Z' || it in '0'..'9' }
-        if (!short && raw.length < 8) { err = L.tr(if (long) "Mã kích hoạt chưa đủ ký tự." else "Mã kích hoạt là 4 ký tự (chữ và số) in trên tem."); return@go }
-        if (need == 1) {
-            if (name.isBlank()) { err = L.tr("Chưa nhập tên khách hàng."); return@go }
-            if (phone.filter { it.isDigit() }.length < 10) { err = L.tr("Số điện thoại chưa đúng."); return@go }
-            if (place.isBlank()) { err = L.tr("Chưa nhập nơi lắp đặt."); return@go }
+        when (ActRule.kind(code)) {
+            CodeKind.NEED00 -> { err = L.tr("Tem cũ 4 ký tự thì thêm 00 ở đầu, ví dụ 00K7M2."); return@go }
+            CodeKind.BAD -> { err = L.tr(if (long) "Mã đại lý gồm 8 ký tự." else "Mã chưa đúng. Kiểm tra lại 6 ký tự trên tem."); return@go }
+            else -> {}
         }
-        if (need == 2) {
-            if (phone.filter { it.isDigit() }.length < 10) { err = L.tr("Số điện thoại chưa đúng."); return@go }
-            if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@go }
-            if (model.isBlank()) { err = L.tr("Chưa chọn hãng xe và dòng xe."); return@go }
-            if (year.length != 4) { err = L.tr("Chưa chọn đời xe."); return@go }
-            if (inst.isBlank()) { err = L.tr("Chưa nhập đơn vị lắp đặt."); return@go }
-        }
-        err = ""; hot = false
-        val cust = when (need) {
-            1 -> JSONObject().put("name", name.trim()).put("phone", phone).put("place", place.trim())
-            2 -> JSONObject().put("phone", phone).put("plate", plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
-            else -> null
-        }
-        Act.activate(ctx, raw, cust, defer = short) { r ->
+        err = ""; hot = false; Act.timeUp.value = false
+        Act.activate(ctx, code) { r ->
             when {
-                r == "ok" -> {
-                    Notice.show(ctx, L.tr(if (Act.needCust.value) "Đã gắn mã vào hộp. Bảo hành đến " else "Đã kích hoạt. Bảo hành đến ") + Act.vn(Act.until.value), true)
-                    if (Act.needCust.value) S.subPage.intValue = 13       // sang ngay trang điền thông tin bảo hành
-                }
-                r == "need_customer" -> need = if (short) 2 else 1
+                r == "ok" -> code = ""           // trạng thái mới tự đưa sang bảng thông tin hoặc trang điều khiển
                 r == "invalid_code" -> err = L.tr("Mã kích hoạt không đúng. Kiểm tra lại mã trên tem.")
-                r == "code_used" -> { err = L.tr("Mã này đã kích hoạt cho một hộp đèn khác."); hot = true }
-                r == "phone_used" -> { err = L.tr("Số điện thoại này đã kích hoạt bảo hành cho một bộ sản phẩm khác."); hot = true }
-                r == "limit_reached" -> { err = L.tr("Mã đã hết lượt kích hoạt."); hot = true }
+                r == "old_code_unused" -> { err = L.tr("Mã cũ này chưa từng kích hoạt. Hãy liên hệ SK để được cấp mã mới."); hot = true }
+                r == "limit_reached" -> { err = L.tr("Mã này đã chuyển sang hộp khác quá số lần cho phép."); hot = true }
+                r == "master_limit" -> { err = L.tr("Mã đại lý đã hết lượt. Hãy xin lại mã đại lý mới."); hot = true }
                 r == "locked" -> { err = L.tr("Mã này đang bị khóa."); hot = true }
                 r == "expired" -> { err = L.tr("Mã đại lý đã hết hạn."); hot = true }
-                r == "too_many" -> err = L.tr("Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.")
-                r == "invalid_input:phone" -> err = L.tr("Số điện thoại chưa đúng.")
-                r == "invalid_input:name" -> err = L.tr("Chưa nhập tên khách hàng.")
-                r == "invalid_input:place" -> err = L.tr("Chưa nhập nơi lắp đặt.")
-                r == "invalid_input:plate" -> err = L.tr("Biển số xe chưa đúng.")
-                r == "invalid_input:model" -> err = L.tr("Chưa chọn hãng xe và dòng xe.")
-                r == "invalid_input:year" -> err = L.tr("Chưa chọn đời xe.")
-                r == "invalid_input:installer" -> err = L.tr("Chưa nhập đơn vị lắp đặt.")
+                r == "too_many" -> { err = L.tr("Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút."); hot = true }
                 r == "network" -> err = L.tr("Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.")
                 else -> { err = L.tr("Máy chủ đang bận. Hãy thử lại sau ít phút."); hot = true }
             }
         }
     }
 
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 640.dp)) {
     Card {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Hero(if (need == 0) Icons.Filled.Key else Icons.Filled.VerifiedUser)
+            Hero(Icons.Filled.Key)
             Spacer(Modifier.height(12.dp))
-            T(if (need == 0) "Kích hoạt SK Light" else "Đăng ký bảo hành 24 tháng", 20, FontWeight.ExtraBold, align = TextAlign.Center)
+            T("Kích hoạt SK Light", 20, FontWeight.ExtraBold, align = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            T(when {
-                need > 0 -> "Mã này kích hoạt lần đầu. Điền thông tin xe để đăng ký bảo hành."
-                locked -> "Hộp đèn này chưa kích hoạt. Nhập mã trên tem một lần; sau đó mọi điện thoại, màn hình xe nối vào hộp đều tự dùng được."
-                else -> "Nhập mã trên tem để dùng app điều khiển đèn trên máy này."
-            }, 13, color = SubTxt, align = TextAlign.Center)
+            T(if (Act.timeUp.value) Act.TIME_UP else "Nhập mã trên tem dán ở vỏ hộp. Máy này chỉ phải nhập một lần cho hộp này.", 13, color = SubTxt, align = TextAlign.Center)
             Spacer(Modifier.height(14.dp))
-            Steps(if (need == 0) 0 else 1)
+            Steps(0)
             Spacer(Modifier.height(16.dp))
         }
-
-        if (need == 0) {
-            if (!long) {
-                CodeBoxes(code, !Act.busy.value) { code = it; err = ""; hot = false; if (it.length == 4 && !Act.busy.value) go() }
-                Spacer(Modifier.height(8.dp))
-                T("Mã giới thiệu 4 ký tự (chữ và số) in trên tem dán ở vỏ hộp sản phẩm.", 12, color = Grey, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            } else {
-                Field(code, { v -> code = v.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(20); err = ""; hot = false }, "Mã kích hoạt", Icons.Filled.Key,
-                    kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii))
-            }
+        if (!long) {
+            CodeBoxes(code, !Act.busy.value) { code = it; err = ""; hot = false; if (it.length == 6 && !Act.busy.value) go() }
+            Spacer(Modifier.height(8.dp))
+            T("Mã 6 ký tự trên tem dán ở vỏ hộp. Tem cũ 4 ký tự: thêm 00 ở đầu, ví dụ 00K7M2.", 12, color = Grey, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         } else {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(ChipBg).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Key, null, tint = Pink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                T(code, 15, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Row(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable(!Act.busy.value) { need = 0; err = ""; code = ""; model = ""; year = "" }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.ArrowBack, null, tint = SubTxt, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); T("Đổi mã", 12, FontWeight.SemiBold, SubTxt)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (need == 1) Field(name, { name = it.take(80); err = "" }, "Tên khách hàng", Icons.Filled.Badge, kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-                Field(phone, { v -> phone = v.filter { it.isDigit() || it == '+' }.take(14); err = "" }, "Số điện thoại", Icons.Filled.Phone, kb = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                if (need == 2) {
-                    Field(plate, { v -> plate = v.uppercase().take(20); err = "" }, "Biển số xe", Icons.Filled.Badge, hint = "30A-123.45", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
-                    CarPicker({ model = it; err = "" }, { year = it; err = "" })
-                    Field(inst, { inst = it.take(100); err = "" }, "Đơn vị lắp đặt", Icons.Filled.Storefront, hint = "ABC Auto", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-                }
-                if (need == 1) Field(place, { place = it.take(200); err = "" }, "Nơi lắp đặt", Icons.Filled.Storefront, hint = "Tên cửa hàng hoặc địa chỉ lắp đèn")
-            }
+            Field(code, { v -> code = v.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(12); err = ""; hot = false }, "Mã đại lý", Icons.Filled.Key,
+                kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii))
         }
-
         AnimatedVisibility(err.isNotEmpty()) {
             Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(Color(0x1AF44336)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.ErrorOutline, null, tint = Color(0xFFF44336), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
@@ -543,17 +554,15 @@ fun ActivationPage(locked: Boolean) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        FillBtn(if (Act.busy.value) "Đang kiểm tra…" else if (need > 0) "Kích hoạt bảo hành" else "Kích hoạt", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), go)
+        FillBtn(if (Act.busy.value) "Đang kiểm tra…" else "Tiếp tục", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), go)
         if (hot) {
             Spacer(Modifier.height(10.dp))
             FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }
         }
-        if (need == 0) {
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable { long = !long; code = ""; err = "" }.padding(8.dp)) {
-                    T(if (long) "Nhập mã 4 chữ trên tem" else "Mã của tôi dài hơn 4 ký tự (mã đại lý)", 12, FontWeight.SemiBold, AccentText)
-                }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable { long = !long; code = ""; err = "" }.padding(8.dp)) {
+                T(if (long) "Nhập mã 6 ký tự trên tem" else "Tôi có mã đại lý (8 ký tự)", 12, FontWeight.SemiBold, AccentText)
             }
         }
     }
@@ -562,4 +571,54 @@ fun ActivationPage(locked: Boolean) {
         Box(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable { Act.call(ctx) }.padding(4.dp)) { T("Gọi 0868 055 555", 12, FontWeight.Bold, AccentText) }
     }
     if (locked) T("Trang Cài đặt vẫn dùng được khi chưa kích hoạt.", 11, color = Grey, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    } }
+}
+
+/** Lệnh 724: xóa kích hoạt của hộp đang nối (hộp trả lại, hộp trưng bày bán đi). Chỉ máy dùng mã chủ mới thấy. */
+@Composable
+fun ResetBoxRow() {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    if (!Act.owner() || !S.connected.value || Demo.on.value) return
+    Feature(Icons.Filled.Refresh, "Xóa kích hoạt hộp này", "Hộp và mã tem trở lại như mới") { open = true }
+    if (!open) return
+    var info by remember { mutableStateOf<JSONObject?>(null) }
+    var ask by remember { mutableStateOf(false) }         // SK Core không biết địa chỉ hộp: hỏi mã tem
+    var ref by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    val failed: (String) -> Unit = { r ->
+        err = L.tr(when (r) {
+            "not_found" -> { ask = true; if (ref.isEmpty()) "Không thấy hộp này trong SK Core. Nhập mã trên tem của hộp." else "Không thấy mã này trong SK Core." }
+            "not_owner" -> "Mã chủ không còn hiệu lực."
+            "locked" -> "Mã này đang bị khóa."
+            "too_many" -> "Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút."
+            "network" -> "Chưa xóa được. Kiểm tra mạng rồi thử lại."
+            else -> "Chưa xóa được. Hãy thử lại sau ít phút."
+        })
+    }
+    val look: () -> Unit = { err = ""; Act.resetBox(ref, false) { r, j -> if (r == "ok") info = j else failed(r) } }
+    LaunchedEffect(Unit) { look() }
+    Dialog(onDismissRequest = { if (!Act.busy.value) open = false }) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(16))).background(CardBg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            T("Xóa kích hoạt hộp này", 18, FontWeight.ExtraBold)
+            val j = info
+            if (j != null) {
+                fun v(k: String) = if (j.isNull(k)) "" else j.optString(k)
+                T(L.tr("Mã tem") + ": " + v("referral"), 15, FontWeight.Bold)
+                T(L.tr("Biển số xe") + ": " + v("plate").ifEmpty { "—" }, 14)
+                T(L.tr("Kích hoạt") + ": " + (if (v("activated_at").isEmpty()) "—" else Act.vn(v("activated_at"))), 14)
+                T("Thông tin khách và ngày bảo hành của hộp sẽ bị xóa. Mã tem dùng lại được từ đầu. SK Core vẫn giữ lịch sử.", 13, color = SubTxt)
+            } else if (ask) {
+                Field(ref, { r -> ref = ActRule.clean(r).take(6); err = "" }, "Mã trên tem", Icons.Filled.Key, kb = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii))
+            } else if (err.isEmpty()) T("Đang kiểm tra…", 13, color = SubTxt)
+            if (err.isNotEmpty()) T(err, 13, FontWeight.SemiBold, Color(0xFFD32F2F))
+            if (j != null) FillBtn(if (Act.busy.value) "Đang xóa…" else "Xóa", Icons.Filled.ErrorOutline, Color(0xFFD32F2F), Modifier.fillMaxWidth()) {
+                err = ""
+                Act.resetBox(if (j.isNull("referral")) ref else j.optString("referral"), true) { r, _ ->
+                    if (r == "ok") { open = false; Notice.show(ctx, L.tr("Đã xóa kích hoạt. Hộp trở lại như mới."), true) } else failed(r)
+                }
+            } else if (ask || err.isNotEmpty()) FillBtn(if (Act.busy.value) "Đang kiểm tra…" else "Kiểm tra", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { look() }
+            OutlineBtn("Đóng", Modifier.fillMaxWidth()) { if (!Act.busy.value) open = false }
+        }
+    }
 }

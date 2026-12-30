@@ -1369,3 +1369,46 @@ Sáng nửa thanh, nháy loạn màu, lúc sáng lúc không là lỗi phần c�
 Đèn không báo rẽ: kiểm tra đủ quyền ở trang Dẫn đường và app bản đồ đang dẫn đường.	Lights do not signal turns: check that all permissions on the Navigation page are granted and the map app is navigating.	ライトが右左折を知らせない: ナビのページで権限がすべて許可されているか、地図アプリが案内中かを確認してください。	조명이 회전을 알리지 않을 때: 내비게이션 페이지의 권한이 모두 허용되었는지, 지도 앱이 길 안내 중인지 확인하세요.	ไฟไม่เตือนเลี้ยว: ตรวจสอบว่าให้สิทธิ์ครบในหน้านำทาง และแอปแผนที่กำลังนำทางอยู่	ភ្លើងមិនជូនដំណឹងពេលបត់៖ ពិនិត្យថាបានផ្តល់សិទ្ធិគ្រប់នៅទំព័រនាំផ្លូវ ហើយកម្មវិធីផែនទីកំពុងនាំផ្លូវ។	ໄຟບໍ່ເຕືອນລ້ຽວ: ກວດວ່າໃຫ້ສິດຄົບໃນໜ້ານຳທາງ ແລະ ແອັບແຜນທີ່ກຳລັງນຳທາງຢູ່.
 Giọng nói không nhận lệnh: kiểm tra mạng, quyền micro của SK Light và app Google.	Voice does not pick up commands: check the internet, the microphone permission of SK Light, and the Google app.	音声コマンドを認識しない: ネットワーク、SK Light のマイク権限、Google アプリを確認してください。	음성 명령이 인식되지 않을 때: 네트워크, SK Light의 마이크 권한, Google 앱을 확인하세요.	เสียงไม่รับคำสั่ง: ตรวจสอบอินเทอร์เน็ต สิทธิ์ไมโครโฟนของ SK Light และแอป Google	សំឡេងមិនទទួលពាក្យបញ្ជា៖ ពិនិត្យអ៊ីនធឺណិត សិទ្ធិមីក្រូហ្វូនរបស់ SK Light និងកម្មវិធី Google។	ສຽງບໍ່ຮັບຄຳສັ່ງ: ກວດອິນເຕີເນັດ ສິດໄມໂຄຣໂຟນຂອງ SK Light ແລະ ແອັບ Google.
 Màn hình chờ không tự mở: bật công tắc ở Khi lái xe và xe phải chạy từ 10 km/h.	The Standby screen does not open by itself: turn on the switch under While driving, and the car must be going 10 km/h or faster.	待機画面が自動で開かない: 「運転中」のスイッチをオンにし、車が 10 km/h 以上で走行している必要があります。	대기 화면이 자동으로 열리지 않을 때: '운전 중'의 스위치를 켜고 차량이 10 km/h 이상으로 달려야 합니다.	หน้าจอพักไม่เปิดเอง: เปิดสวิตช์ที่ "ขณะขับรถ" และรถต้องวิ่งตั้งแต่ 10 km/h	អេក្រង់រង់ចាំមិនបើកដោយខ្លួនឯង៖ បើកកុងតាក់នៅ "ពេលបើកបរ" ហើយឡានត្រូវរត់ចាប់ពី 10 km/h។	ໜ້າຈໍພັກບໍ່ເປີດເອງ: ເປີດສະວິດທີ່ "ຕອນຂັບລົດ" ແລະ ລົດຕ້ອງແລ່ນຕັ້ງແຕ່ 10 km/h.
+Mã đại lý còn 5 phút.	The dealer code has 5 minutes left.					
+Đã hết 30 phút dùng thử. Hãy nhập mã trên tem hoặc xin mã đại lý mới.	The 30-minute trial has ended. Enter the code on the label or ask for a new dealer code.					
+Bảo hành chưa bắt đầu. Điền thông tin để được bảo hành nhanh, không cần giấy tờ.	The warranty has not started. Fill in the details for quick, paperless warranty service.					
+Hồ sơ bảo hành còn thiếu biển số xe.	The warranty record is missing the license plate.					
+Còn # phút	# min left					
+Hãy đánh dấu ô đồng ý trước khi lưu.	Tick the consent box before saving.					
+Đã lưu thông tin. Bảo hành đến 	Details saved. Warranty until 					
+Xe đã có biển số thì điền vào đây để đủ hồ sơ bảo hành.	Once the car has a license plate, enter it here to complete the warranty record.					
+Đã hết 5 lần bỏ qua. Điền thông tin để dùng tiếp và bắt đầu tính bảo hành.	All 5 skips are used. Fill in the details to continue and start the warranty.					
+Điền thông tin để được bảo hành nhanh, không cần giấy tờ. Thợ lắp có thể điền hộ khách.	Fill in the details for quick, paperless warranty service. The installer can do this for the customer.					
+Xe chưa có biển số	The car has no license plate yet					
+Đồng ý gửi thông tin này cho SK. SK chỉ dùng để bảo hành và hỗ trợ anh/chị.	I agree to send these details to SK. SK uses them only for warranty and support.					
+Bỏ qua, còn # lần	Skip (# left)					
+Lần sau phải điền thông tin mới dùng tiếp được.	Next time you must fill in the details to continue.					
+Máy vừa khởi động lại nên cần có mạng để kiểm tra mã đại lý còn giờ không.	This device was restarted, so internet is needed to check the time left on the dealer code.					
+Đã hết 5 lần bỏ qua. Cần có mạng để gửi thông tin bảo hành. Bật Wi-Fi hoặc dữ liệu di động rồi thử lại.	All 5 skips are used. Internet is needed to send the warranty details. Turn on Wi-Fi or mobile data and try again.					
+Tem cũ 4 ký tự thì thêm 00 ở đầu, ví dụ 00K7M2.	For an old 4-character label, add 00 in front, e.g. 00K7M2.					
+Mã đại lý gồm 8 ký tự.	A dealer code has 8 characters.					
+Mã chưa đúng. Kiểm tra lại 6 ký tự trên tem.	Wrong code. Check the 6 characters on the label.					
+Mã cũ này chưa từng kích hoạt. Hãy liên hệ SK để được cấp mã mới.	This old code was never activated. Contact SK for a new code.					
+Mã này đã chuyển sang hộp khác quá số lần cho phép.	This code has been moved between boxes too many times.					
+Mã đại lý đã hết lượt. Hãy xin lại mã đại lý mới.	The dealer code has no uses left. Ask for a new dealer code.					
+Nhập mã trên tem dán ở vỏ hộp. Máy này chỉ phải nhập một lần cho hộp này.	Enter the code on the box label. This device only needs it once for this box.					
+Mã 6 ký tự trên tem dán ở vỏ hộp. Tem cũ 4 ký tự: thêm 00 ở đầu, ví dụ 00K7M2.	The 6-character code is on the box label. Old 4-character label: add 00 in front, e.g. 00K7M2.					
+Mã đại lý	Dealer code					
+Nhập mã 6 ký tự trên tem	Enter the 6-character label code					
+Tôi có mã đại lý (8 ký tự)	I have a dealer code (8 characters)					
+Xóa kích hoạt hộp này	Reset this box's activation					
+Hộp và mã tem trở lại như mới	The box and label code become new again					
+Không thấy hộp này trong SK Core. Nhập mã trên tem của hộp.	This box is not in SK Core. Enter the code on its label.					
+Không thấy mã này trong SK Core.	This code is not in SK Core.					
+Mã chủ không còn hiệu lực.	The owner code is no longer valid.					
+Chưa xóa được. Kiểm tra mạng rồi thử lại.	Not reset. Check the connection and try again.					
+Chưa xóa được. Hãy thử lại sau ít phút.	Not reset. Try again in a few minutes.					
+Mã tem	Label code					
+Mã trên tem	Code on the label					
+Thông tin khách và ngày bảo hành của hộp sẽ bị xóa. Mã tem dùng lại được từ đầu. SK Core vẫn giữ lịch sử.	The customer details and warranty dates of this box will be removed. The label code can be used again from the start. SK Core keeps the history.					
+Mở SK Light trên điện thoại để điền.	Open SK Light on the phone to fill them in.					
+Chờ thông tin bảo hành	Waiting for warranty details					
+Hộp này chờ điền thông tin bảo hành.	This box is waiting for warranty details.					
+Hộp này chờ điền thông tin bảo hành. Mở SK Light trên điện thoại để điền.	This box is waiting for warranty details. Open SK Light on the phone to fill them in.					
+Đang xóa…	Removing…					
+Đã xóa kích hoạt. Hộp trở lại như mới.	Activation reset. The box is like new.					
