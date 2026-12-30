@@ -45,7 +45,6 @@ val CHUA_LAM: Map<Ban, Set<String>> = mapOf(Ban.IPHONE to setOf(
     "Nâng cấp phần mềm hộp (nạp CAN)",
     "Báo có firmware CAN mới",
     "Nâng cấp phần mềm RF của hộp (tệp .ufw)",
-    "Nói \"Đã kết nối\", \"Đã ngắt kết nối\"",
     "Mô phỏng cảnh báo",
     "Cảnh báo quá tốc độ theo GPS + OpenStreetMap",
     "Trợ lý giọng nói (lệnh đèn, hỏi tính năng)",

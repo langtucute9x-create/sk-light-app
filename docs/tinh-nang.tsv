@@ -1,7 +1,7 @@
 Tính năng	CH Play	App Store	APK	Còn phải làm
 Kết nối hộp đèn qua Bluetooth	Có	Có	Có	
-Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	iPhone: hiệu ứng do app chạy có thể đứng khi app ở nền, phải thử máy thật. CH Play: bỏ tự chạy khi bật máy
-Tự mở app khi khởi động xe	Không	Không	Có	CH Play: ẩn đi
+Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	iPhone: hiệu ứng do app chạy có thể đứng khi app ở nền, phải thử máy thật.
+Tự mở app khi khởi động xe	Không	Không	Có	
 Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có	
 Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: chưa có
 Chọn loại xe	Có	Có	Có	
@@ -16,9 +16,9 @@ Hướng ánh sáng chạy, hiệu ứng đuổi	Có	Có	Có
 Tự trả đèn về cũ khi mất tín hiệu	Có	Có	Có	
 Chế độ Demo (dùng thử không cần hộp)	Có	Có	Có	
 Hiệu ứng chào mừng khi mở cửa lái	Có	Có	Có	
-Lời chào khi lên xe	Không	Không	Có	CH Play: ẩn đi
-Tự báo thời tiết khi lên xe	Không	Không	Có	CH Play: ẩn đi
-Nói "Đã kết nối", "Đã ngắt kết nối"	Có	Có	Có	CH Play: thêm câu ngắt kết nối. iPhone: chưa có
+Lời chào khi lên xe	Không	Không	Có	
+Tự báo thời tiết khi lên xe	Không	Không	Có	
+Nói "Đã kết nối", "Đã ngắt kết nối"	Có	Có	Có	iPhone: đã làm, phải thử máy thật
 ACC (bật / tắt máy)	Có	Có	Có	
 Tốc độ xe (km/h)	Có	Có	Có	
 Số xe P / R / N / D	Có	Có	Có	
@@ -30,9 +30,9 @@ Dây an toàn ghế lái / ghế phụ	Có	Có	Có
 Đèn xe: đèn vị trí, cos, pha	Có	Có	Có	
 Vòng tua máy, ODO	Có	Có	Có	
 Điều hoà: nhiệt độ, mức quạt	Có	Có	Có	
-Mô-đun đang chạy, dữ liệu thô từ hộp	Không	Không	Có	CH Play: ẩn đi
-Ghi lịch sử xe	Không	Không	Có	CH Play: ẩn đi
-Xe 3D, sơ đồ xe, màn hình chờ xe	Một phần	Một phần	Có	CH Play: bỏ xe 3D
+Mô-đun đang chạy, dữ liệu thô từ hộp	Không	Không	Có	
+Ghi lịch sử xe	Không	Không	Có	
+Xe 3D, sơ đồ xe, màn hình chờ xe	Một phần	Một phần	Có	
 Cảnh báo xi nhan	Có	Có	Có	
 Cảnh báo điểm mù	Có	Có	Có	
 Cảnh báo cửa (mở cửa)	Có	Có	Có	
@@ -48,23 +48,23 @@ Chế độ khí hậu	Có	Có	Có
 Chức năng xe (cài qua hộp CAN)	Có	Có	Có	
 Báo rẽ theo Google Maps, Vietmap (thông báo)	Có	Không	Có	
 Cảnh báo báo rẽ	Có	Không	Có	
-Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	CH Play: bỏ phần nối với SK Light Plus
-Cảnh báo quá tốc độ (theo biển)	Không	Không	Có	CH Play: ẩn đi
-Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	CH Play: ẩn đi
-Cảnh báo camera vượt đèn đỏ	Không	Không	Có	CH Play: ẩn đi
-Cảnh báo biển cấm (cấm vượt...)	Không	Không	Có	CH Play: ẩn đi
-Cảnh báo giới hạn tốc độ giảm	Không	Không	Có	CH Play: ẩn đi
-Chụp mẫu màn hình bản đồ (gửi người sửa)	Không	Không	Có	CH Play: ẩn đi
+Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	
+Cảnh báo quá tốc độ (theo biển)	Không	Không	Có	
+Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	
+Cảnh báo camera vượt đèn đỏ	Không	Không	Có	
+Cảnh báo biển cấm (cấm vượt...)	Không	Không	Có	
+Cảnh báo giới hạn tốc độ giảm	Không	Không	Có	
+Chụp mẫu màn hình bản đồ (gửi người sửa)	Không	Không	Có	
 Mô phỏng cảnh báo	Có	Có	Có	iPhone: chưa có
 Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Một phần	Có	iPhone: chưa có
-Liên kết SK Driver	Không	Không	Có	CH Play: ẩn đi
-Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	CH Play: ẩn đi
-Nút nổi và màn hình nổi	Không	Không	Có	CH Play: ẩn đi
-Chia đôi màn hình với app đang mở	Không	Không	Có	CH Play: ẩn đi
-Màn hình chờ khi xe chạy	Không	Không	Có	CH Play: ẩn đi
+Liên kết SK Driver	Không	Không	Có	
+Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	
+Nút nổi và màn hình nổi	Không	Không	Có	
+Chia đôi màn hình với app đang mở	Không	Không	Có	
+Màn hình chờ khi xe chạy	Không	Không	Có	
 Biểu tượng SK Light Mic (phím NAV / trợ lý)	Không	Không	Có	APK: đã làm từ 1.4.272, chưa phát hành
-Giao diện, ngôn ngữ, vị trí menu	Có	Có	Có	CH Play: ẩn mục nút nổi, màn hình chờ
-Cẩm nang sử dụng, bảo hành	Có	Có	Có	CH Play: viết lại cho điện thoại
+Giao diện, ngôn ngữ, vị trí menu	Có	Có	Có	
+Cẩm nang sử dụng, bảo hành	Có	Có	Có	
 Trợ lý giọng nói (lệnh đèn, hỏi tính năng)	Có	Có	Có	iPhone: chưa có
 Trợ lý AI "Chuyên sâu"	Có	Có	Có	iPhone: chưa có
 Trả lời bằng tiếng nói	Có	Có	Có	iPhone: chưa có
@@ -72,7 +72,7 @@ Gọi "SK ơi"	Có	Có	Có	iPhone: chưa có
 Android Auto	Có	Không	Có	
 CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời tên công ty
 Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: chưa có
-Khu kiểm tra, chế độ nghiên cứu	Không	Không	Có	CH Play: ẩn đi
+Khu kiểm tra, chế độ nghiên cứu	Không	Không	Có	
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
 Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
 Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
