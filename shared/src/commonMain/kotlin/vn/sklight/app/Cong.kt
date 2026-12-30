@@ -48,5 +48,6 @@ object Cong {
     var daKichHoat: () -> Boolean = { true }
     /** So mật khẩu chế độ nghiên cứu. null = bản này không có chế độ nghiên cứu. */
     var dungMatKhau: ((String) -> Boolean)? = null
-    var banPlay = false
+    /** Bản đang chạy, xem [TinhNang]. */
+    var ban = Ban.IPHONE
 }

@@ -148,7 +148,7 @@ object SA {
         Cong.coTrang = { true }
         Cong.daKichHoat = { Act.ok.value }
         Cong.dungMatKhau = { Upg.pwOk(it, BuildConfig.DEV_HASH) }
-        Cong.banPlay = BuildConfig.PLAY
+        Cong.ban = if (BuildConfig.PLAY) Ban.CH_PLAY else Ban.APK
         ganDongRieng()
         Cong.nguonGioiHan = { Limit.source }
         XeHinh.co3D = true; XeHinh.dat3D = { car3dSet(app, it) }; car3dLoad(app)
