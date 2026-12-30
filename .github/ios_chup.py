@@ -17,6 +17,7 @@ sim('privacy', I, 'grant', 'bluetooth', 'vn.sklight.app', check=False)
 sim('install', I, 'SKLight.app')
 sim('io', I, 'screenshot', 'nha.png'); nho = lambda f: Image.open(f).convert('RGB').resize((24, 48)).tobytes(); NHA = nho('nha.png')
 def o_nha(f): return sum(abs(x - y) for x, y in zip(nho(f), NHA)) / len(NHA) < 12      # chup trung man hinh chinh cua iPhone
+def trang(f): b = nho(f)[24 * 3 * 8:]; return max(b) - min(b) < 6      # man hinh mo app, chua ve gi
 hong = []; ims = []
 for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip() and l[0] != '#'):
     t, c, demo = re.match(r'([\d:]+)(?:@(\d+))?(!?)$', d).groups()
@@ -24,11 +25,10 @@ for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip(
     pid = sim('launch', '--terminate-running-process', I, 'vn.sklight.app', env=v).split()[-1]
     time.sleep(9 if k == 0 else 4.5)
     f = 'anh/%02d-%s.png' % (k, re.sub(r'\W', '_', d)); sim('io', I, 'screenshot', f)
-    for _ in range(3):
-        if not o_nha(f): break
-        time.sleep(5); sim('io', I, 'screenshot', f)
-    else:
-        if o_nha(f): hong.append(d + ' (khong len man hinh)')
+    t0 = time.time()
+    while (o_nha(f) or trang(f)) and time.time() - t0 < 30: time.sleep(2); sim('io', I, 'screenshot', f)
+    if time.time() - t0 > 2: print('::notice title=cham::%s hien sau %.0f giay' % (d, 4.5 + time.time() - t0))
+    if o_nha(f) or trang(f): hong.append(d + ' (30 giay khong len hinh)')
     if subprocess.run(['ps', '-p', pid], capture_output=True).returncode: hong.append(d)
     im = Image.open(f).convert('RGB')
     if E.get('NGANG') and im.width < im.height: im = im.rotate(90, expand=True)
