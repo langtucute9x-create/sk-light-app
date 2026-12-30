@@ -205,14 +205,13 @@ private fun MasterCard() {
 }
 
 /** Ô gõ mã, biển số: bảo bàn phím đừng bỏ dấu. Bàn phím tiếng Việt (Telex, VNI) tự ghép "AX" thành "Ã", "DD" thành "Đ"
- *  nên mã bị mất chữ. Dùng kiểu ô "mật khẩu nhìn thấy được", chữ vẫn hiện như thường. */
+ *  nên mã bị mất chữ. TYPE_NULL: bàn phím gửi thẳng từng phím. Không dùng kiểu mật khẩu vì máy OPPO che đen màn khi chụp. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun RawKeys(content: @Composable () -> Unit) = InterceptPlatformTextInput({ req, next ->
     next.startInputMethod(object : PlatformTextInputMethodRequest {
         override fun createInputConnection(outAttributes: EditorInfo): InputConnection = req.createInputConnection(outAttributes).also {
-            outAttributes.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            outAttributes.inputType = InputType.TYPE_NULL
         }
     })
 }, content)
