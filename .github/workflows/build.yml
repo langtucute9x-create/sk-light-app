@@ -42,14 +42,14 @@ jobs:
         run: gradle --no-daemon :app:assembleFullRelease :app:bundlePlayRelease :app:assemblePlayRelease
       - run: cp app/build/outputs/apk/full/release/app-full-release.apk sk-light.apk
       - run: cp app/build/outputs/bundle/playRelease/app-play-release.aab sk-light-play.aab
-      - run: cp app/build/outputs/apk/play/release/app-play-release.apk sk-light-play.apk
+      - run: cp app/build/outputs/apk/play/release/app-play-release.apk sk-light-chplay.apk
       - name: Kiem tra manifest ban play
         run: |
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
-          { $AAPT dump badging sk-light-play.apk | grep -E "package:|targetSdk|uses-permission"; echo "ScreenReader=$($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -c ScreenReader)"; echo "car-category: $($AAPT dump xmltree sk-light-play.apk AndroidManifest.xml | grep -o 'androidx.car.app.category.[A-Z]*' | sort -u | tr '\n' ' ')"; } > manifest-play.txt || true
+          { $AAPT dump badging sk-light-chplay.apk | grep -E "package:|targetSdk|uses-permission"; echo "ScreenReader=$($AAPT dump xmltree sk-light-chplay.apk AndroidManifest.xml | grep -c ScreenReader)"; echo "car-category: $($AAPT dump xmltree sk-light-chplay.apk AndroidManifest.xml | grep -o 'androidx.car.app.category.[A-Z]*' | sort -u | tr '\n' ' ')"; } > manifest-play.txt || true
           cat manifest-play.txt
       - name: Hai ban dung bang tinh nang
-        run: python3 .github/kiem_ban.py sk-light.apk sk-light-play.apk "$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)"
+        run: python3 .github/kiem_ban.py sk-light.apk sk-light-chplay.apk "$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)"
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -57,7 +57,7 @@ jobs:
           path: |
             sk-light.apk
             sk-light-play.aab
-            sk-light-play.apk
+            sk-light-chplay.apk
             manifest-play.txt
       - name: Tao version.json cho tinh nang bao cap nhat
         if: github.ref == 'refs/heads/sk-light'
