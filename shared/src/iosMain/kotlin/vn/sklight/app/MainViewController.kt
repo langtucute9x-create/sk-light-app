@@ -39,7 +39,7 @@ fun khoiDong() {
     if (daMo) return
     daMo = true
     may = MayIos(); S.nap()
-    link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) { ChayNen.khoiPhuc(); ChayNen.vao() } } }
+    link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) ChayNen.vao() } }
     ChayNen.xinThem = ::xinThemGio
     nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
     nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }

@@ -28,7 +28,6 @@ object ChayNen {
         if (!oNen) return
         if (nhipTruoc > 0) ghiKhoang()
         oNen = false; nhip.huy()
-        may.kho("chaynen").ghi { xoa("main") }
         if (chay > 0) may.kho("chaynen").ghi { dat("luc", vaoLuc); dat("chay", chay); dat("lau", lauNhat); dat("lan", soLan) }
     }
 
@@ -43,7 +42,6 @@ object ChayNen {
         if (!oNen) return
         if (nhipTruoc > 0) ghiKhoang()
         nhipTruoc = 0L
-        may.kho("chaynen").ghi { dat("main", Auto.main.intValue); dat("nho", gio()) }
         if (canGiuThuc()) {
             nhipTruoc = gio()
             S.ble.doSong(); S.ble.send(Protocol.query(0x00), 91)
@@ -51,12 +49,6 @@ object ChayNen {
             if (chay > 0) may.kho("chaynen").ghi { dat("luc", vaoLuc); dat("chay", chay); dat("lau", lauNhat); dat("lan", soLan) }
         }
         nhip.sau(NHIP)
-    }
-
-    /** iOS tắt app vì thiếu bộ nhớ rồi tự bật lại ở nền: chạy tiếp hiệu ứng đang dở. Quá 12 giờ thì thôi, xe đã nghỉ. */
-    fun khoiPhuc() {
-        val k = may.kho("chaynen"); val m = k.so("main")
-        if (m != 0 && Auto.main.intValue == 0 && gio() - k.soLon("nho") < 12 * 3_600_000L) S.pickAuto(m)
     }
 
     /** Kết quả lần chạy nền gần nhất, rỗng khi chưa đo lần nào. */

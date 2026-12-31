@@ -50,11 +50,6 @@ class ChayNenTest {
         S.connected.value = false; assertFalse(ChayNen.canGiuThuc()); ChayNen.ra()
         S.connected.value = true; assertFalse(ChayNen.canGiuThuc(), "app đang mở thì không cần")
     }
-    @Test fun mayTuBatLaiAppThiChayTiep() {
-        batDauVe(); ChayNen.vao(); g.qua(4_000); Auto.leave()              // app bị tắt ngang: không có lần gọi ra()
-        ChayNen.khoiPhuc(); assertEquals(101, Auto.main.intValue)
-        ChayNen.ra(); Auto.leave(); ChayNen.khoiPhuc(); assertEquals(0, Auto.main.intValue, "người dùng đã mở lại app thì không tự chạy")
-    }
     @Test fun doDuocLucDenDung() {
         batDauVe(); ChayNen.vao(); g.qua(10_000); g.ngu(30_000); g.qua(10_000); ChayNen.ra()
         assertEquals("0 phút 50 giây, đứng quá 2 giây 1 lần, lâu nhất 28 giây", ChayNen.ketQua())

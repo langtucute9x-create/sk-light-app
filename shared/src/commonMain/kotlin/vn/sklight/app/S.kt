@@ -257,6 +257,7 @@ object S {
         czone.intValue = kho.so("czone", 0).coerceIn(0, 2)
         Auto.z2.intValue = kho.so("autoZ2", 0).coerceIn(0, Auto.Z2_NAMES.size)
         Seqs.load(kho.chuoi("seqs"))
+        Auto.khoiPhuc()
         X.loadSnaps(kho.chuoi("snaps"))
     }
     /** Bắt đầu làm việc với hộp đèn, sau [nap]. */
@@ -444,7 +445,7 @@ object S {
 
     private val saveCol = Viec { kho.ghi { dat("col", col.joinToString(",")); dat("czone", czone.intValue) } }
     /** Nhớ màu đang chọn (ghi sau nửa giây để kéo bánh xe màu không ghi liên tục). */
-    private fun saveColSoon() { saveCol.sau(500) }
+    internal fun saveColSoon() { saveCol.sau(500) }
 
     fun setColorZone(z: Int) { czone.intValue = z; saveColSoon(); if (!Auto.running()) ble.send(colorFrame(), 2, true) }
 
@@ -491,7 +492,7 @@ object S {
         sendBright()
         ble.send(colorFrame(), 2, true)
         sendEffect()
-        saveSettings()
+        saveColSoon(); saveSettings()
     }
 
     // ---------- khi lái xe ----------
@@ -503,7 +504,7 @@ object S {
     }
 
     // chế độ tự tạo (id >= 100) đọc tốc độ trực tiếp, không cần gửi lại lệnh hiệu ứng
-    fun setSpeed(v: Int) { if (v != speed.intValue) { speed.intValue = v; if (mode.intValue < 100) sendEffect() } }
+    fun setSpeed(v: Int) { if (v != speed.intValue) { speed.intValue = v; if (mode.intValue < 100) sendEffect() else Auto.nho() } }
     fun setSens(v: Int) { if (v != sens.intValue) { sens.intValue = v; if (mode.intValue < 100) sendEffect() } }
 
     /** Chế độ màu vùng 2: đọc-sửa-ghi khối 0D, chỉ đổi bit 3-4 của b1. Trả về false nếu chưa đọc được khối từ hộp (không gửi mò). */
