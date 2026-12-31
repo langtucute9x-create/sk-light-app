@@ -505,7 +505,7 @@ object S {
 
     // chế độ tự tạo (id >= 100) đọc tốc độ trực tiếp, không cần gửi lại lệnh hiệu ứng
     fun setSpeed(v: Int) { if (v != speed.intValue) { speed.intValue = v; if (mode.intValue < 100) sendEffect() else Auto.nho() } }
-    fun setSens(v: Int) { if (v != sens.intValue) { sens.intValue = v; if (mode.intValue < 100) sendEffect() } }
+    fun setSens(v: Int) { if (v != sens.intValue) { sens.intValue = v; if (mode.intValue < 100) sendEffect() else Auto.nho() } }
 
     /** Chế độ màu vùng 2: đọc-sửa-ghi khối 0D, chỉ đổi bit 3-4 của b1. Trả về false nếu chưa đọc được khối từ hộp (không gửi mò). */
     fun setZ2(v: Int): Boolean {

@@ -14,7 +14,7 @@ class NhoCheDoTest {
         g.qua(2_000); S.saveSettings()
         val mac = S.savedMac
         Auto.main.intValue = 0; S.mode.intValue = 0; for (i in 0..2) S.col[i] = 0x123456
-        S.connected.value = false; S.customs.clear(); S.pins.clear(); S.docCaiDat(); S.savedMac = mac; Auto.resume(); g.qua(1_000)
+        S.sens.intValue = 6; S.speed.intValue = 5; S.connected.value = false; S.customs.clear(); S.pins.clear(); S.docCaiDat(); S.savedMac = mac; Auto.resume(); g.qua(1_000)
         hop.daGui.clear(); hop.batDau(mac); g.qua(1_000)
         hop.ve("2E7C0801481101031101" + "0308"); g.qua(8_000)          // hộp báo màu đang giữ: nhịp tối 17,1,3
     }
@@ -30,6 +30,12 @@ class NhoCheDoTest {
         noi(); S.setColor(0xFF0000); g.qua(1_000)
         S.applyScene(Scene("Thử", true, 0x00FF00, 0x00FF00, 101, 0, 5, 80, 0)); moLai()
         assertEquals(101, Auto.main.intValue); assertEquals(0x00FF00, S.col[0])
+    }
+    @Test fun giuTocDoVaDoNhay() {
+        noi(); S.sens.intValue = 3; S.pickAuto(109); S.setSpeed(8); moLai()
+        assertEquals(8, S.speed.intValue); assertEquals(3, S.sens.intValue)
+        val fx = hop.daGui.filter { it.startsWith("2E8D0502") }
+        assertTrue(fx.isNotEmpty() && fx.all { it.startsWith("2E8D050230") }, "không ghi độ nhạy mặc định đè lên hộp: $fx")
     }
     @Test fun daRoiCheDoThiKhongChayLai() {
         noi(); S.pickAuto(109); g.qua(1_000); S.setColor(0x00A0FF); moLai()

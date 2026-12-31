@@ -61,10 +61,10 @@ object Auto {
     /** Gọi lúc mở app: kiểu vùng 2 đã nhớ thì chạy lại (tự chờ tới khi kết nối xong). */
     fun resume() { if (running()) kick() }
 
-    /** Ghi chế độ đang chạy: id, tốc độ, hộp. Không ghi lúc xem thử chuỗi màu đang soạn và chế độ demo. */
+    /** Ghi chế độ đang chạy: id, tốc độ, hộp, độ nhạy. Không ghi lúc xem thử chuỗi màu đang soạn và chế độ demo. */
     fun nho() {
         val m = main.intValue
-        val t = if (m == 0 || m == SEQ_BASE + 99 || Demo.on.value) "" else "$m|${S.speed.intValue}|${S.savedMac}"
+        val t = if (m == 0 || m == SEQ_BASE + 99 || Demo.on.value) "" else "$m|${S.speed.intValue}|${S.savedMac}|${S.sens.intValue}"
         if (t != daNho) { daNho = t; may.kho("autochay").ghi { dat("main", t) } }
     }
     private var daNho: String? = null
@@ -80,6 +80,7 @@ object Auto {
         if (m >= SEQ_BASE) { if (Seqs.list.getOrNull(m - SEQ_BASE) == null) return } else if (m !in 100..117) return
         main.intValue = m; S.mode.intValue = m
         p[1].toIntOrNull()?.let { if (it in 1..10) S.speed.intValue = it }
+        p.getOrNull(3)?.toIntOrNull()?.let { if (it in 0..7) S.sens.intValue = it }      // lệnh gửi hộp có kèm độ nhạy, không nhớ thì mức mặc định đè lên hộp
     }
 
     private fun kick() { t0 = gio(); wasConn = S.connected.value; tick.sau(0) }
