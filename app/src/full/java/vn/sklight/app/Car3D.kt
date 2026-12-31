@@ -96,8 +96,12 @@ class Car3D(ctx: Context) {
         lite = car3dWeak(ctx)
         val vw = viewer.view
         vw.bloomOptions = vw.bloomOptions.apply { enabled = !lite; strength = 0.22f }
-        // máy vẽ không kịp thì Filament tự hạ độ phân giải (xuống tới một nửa) thay vì tụt khung hình
-        vw.dynamicResolutionOptions = vw.dynamicResolutionOptions.apply { enabled = true; minScale = 0.5f; maxScale = 1f; quality = if (lite) View.QualityLevel.LOW else View.QualityLevel.MEDIUM }
+        // 1.4.274: nền trong suốt quanh xe bị nhiễu hạt (OPPO, Adreno 830, Android 17), đo bằng cách vẽ thử trên chính máy đó:
+        // rải hạt (dithering) chấm hạt lên chỗ trong suốt; khử răng cưa FXAA và tự hạ độ phân giải vẽ qua một ảnh trung gian, ảnh đó lúc mới mở còn rác của lần trước.
+        // Máy mạnh ghi thẳng ra màn hình (đã có khử răng cưa nhiều mẫu nên không cần FXAA). Máy yếu vẫn tự hạ độ phân giải cho khỏi giật.
+        vw.dithering = View.Dithering.NONE
+        if (!lite) vw.antiAliasing = View.AntiAliasing.NONE
+        vw.dynamicResolutionOptions = vw.dynamicResolutionOptions.apply { enabled = lite; minScale = 0.5f; maxScale = 1f; quality = View.QualityLevel.LOW }
         if (lite) {
             vw.renderQuality = vw.renderQuality.apply { hdrColorBuffer = View.QualityLevel.LOW }
             vw.multiSampleAntiAliasingOptions = vw.multiSampleAntiAliasingOptions.apply { enabled = false }
