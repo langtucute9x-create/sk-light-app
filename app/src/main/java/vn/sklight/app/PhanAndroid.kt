@@ -74,7 +74,7 @@ fun phanAndroid(ban: Ban = Cong.ban) = PhanRieng(
         else if (p == 4) WideSub { VoicePage() }
         else if (p == 3) WideSub { CustomTestPage() }
         else if (p == 2) WideSub { LanguagePage() }
-        else if (p == 1) TwoCol(w, { AppearanceTheme() }, { AppearanceIdle(); AppearanceMenu() })
+        else if (p == 1) TwoCol(w, { AppearanceTheme() }, { AppearanceMenu() })
         else TwoCol(w, { SettingsDevice(pick); MyBoxesCard(); if (S.connected.value || S.dev.value) WarrantyCard(); if (!gated) DriveCard() }, { if (S.txt.value && S.connected.value && Act.ok.value) { TxCarCard(); TxBoxCard() }; SettingsFeatures() })
     }),
     nutMic = { MicBtn(it) }, nutChiaDoi = if (co(TinhNang.CHIA_DOI, ban)) { { SplitBtn(it) } } else null, manCho = if (co(TinhNang.MAN_HINH_CHO, ban)) { { IdleScreen(it) } } else null,
@@ -89,7 +89,6 @@ fun ganDongRieng() {
     // bản không có Khu kiểm tra: nút xóa kích hoạt (chỉ máy dùng mã chủ thấy) nằm ở thẻ Ứng dụng
     DongRieng.ungDung = { RunModeRow(); MicIconRow(); if (!co(TinhNang.KHU_KIEM_TRA)) ResetBoxRow() }
     DongRieng.nghienCuu = { ResetBoxRow() }
-    DongRieng.giaoDien = { AppearanceIdle() }
     DongRieng.cauLenh = { CmdList() }
     DongRieng.capNhat = { TheCapNhat() }
 }

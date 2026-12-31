@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AppearancePage() {
     // 1.4.208: trang gọn lại: mỗi mục chỉ hiện dòng tên + lựa chọn đang dùng; chạm vào mới mở bảng chọn (mở mục này thì mục kia đóng)
-    AppearanceTheme(); DongRieng.giaoDien(); AppearanceMenu()
+    AppearanceTheme(); AppearanceMenu()
 }
 
 /** Mục đang mở trên trang Cài đặt giao diện (dùng chung cho cả hai cột khi màn hình ngang). */

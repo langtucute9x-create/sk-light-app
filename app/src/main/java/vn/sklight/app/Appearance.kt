@@ -127,15 +127,12 @@ fun IdleSettingsCard(withPreview: Boolean = true) {
     }
 }
 
-/** Nút nổi và màn hình nổi. (Màn hình chờ đã tách sang trang riêng, xem [IdleSettingsPage].) */
+/** Phần chỉnh nút nổi và màn hình nổi. 1.4.276 (chủ dự án): nằm ngay dưới công tắc Nút nổi ở thẻ Khi lái xe, chỉ hiện khi đang bật; không còn trong Cài đặt giao diện. */
 @Composable
-fun AppearanceIdle() {
-    if (!co(TinhNang.NUT_NOI)) return
+fun NutNoiChinh() {
     val open = appearOpen
     val ctx = LocalContext.current
-    Card {
-        GroupTitle(Icons.Filled.Wallpaper, "Nút nổi và màn hình nổi", 16)
-        Spacer(Modifier.height(12.dp))
+    Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
         FloatPreview(SA.floatStyle.intValue)
         Spacer(Modifier.height(8.dp))
         Fold(open, "fIcon", "Biểu tượng nút nổi", Mascot.NAMES[SA.floatMascot.intValue.coerceIn(0, Mascot.NAMES.size - 1)]) {

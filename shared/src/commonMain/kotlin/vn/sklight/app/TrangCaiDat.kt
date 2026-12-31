@@ -37,8 +37,6 @@ object DongRieng {
     var nghienCuu: @Composable () -> Unit = {}
     /** Thẻ kiểm tra bản mới. */
     var capNhat: @Composable () -> Unit = {}
-    /** Thẻ thêm trong Cài đặt giao diện: nút nổi. */
-    var giaoDien: @Composable () -> Unit = {}
     /** Danh sách câu lệnh giọng nói trong Cẩm nang. */
     var cauLenh: @Composable () -> Unit = {}
 }

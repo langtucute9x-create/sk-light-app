@@ -44,6 +44,7 @@ object SA {
     val micLearn = mutableStateOf(false)                      // đang chờ người dùng bấm phím để học
     var pendingMic = false                                // bấm mic ở màn hình nổi: mở app rồi nghe ngay
     val floatOn = mutableStateOf(false)                   // nút nổi trên ứng dụng khác
+    val bienNoi = mutableStateOf(true)                    // biển giới hạn tốc độ nổi trên app khác (LimitSign), kéo xuống dấu X là tắt
     private fun detectCar(c: Context) {
         try {
             val b = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -105,7 +106,7 @@ object SA {
         // bản cũ: đã chọn Màn hình xe (2) hoặc chưa chọn (0) thì giữ chạy nền liên tục; chọn Điện thoại (1) hoặc cài mới thì tắt
         alwaysBg.value = if (kho.coKhoa("alwaysBg")) kho.co("alwaysBg", false) else (kho.coKhoa("runMode") && kho.so("runMode", 0) != 1)
         floatSize.intValue = kho.so("floatSize", 150).coerceIn(50, 250); floatMascot.intValue = kho.so("floatMascot", 4).let { if (it == 1 || it == 5) it else 4 };      // 1.4.106: bỏ Logo SK, Tia Sáng, Mimi
-        floatOn.value = kho.co("floatOn", false)
+        floatOn.value = kho.co("floatOn", false); bienNoi.value = kho.co("bienNoi", true)
         floatStyle.intValue = kho.so("floatStyle2", 5).coerceIn(1, 5)     // bỏ Kiểu gốc (24/11), mặc định Cột neon
         if (!kho.co("floatDef2", false)) {      // một lần: mặc định mới của nút nổi (25/11) = Robo SK tròn, 150%, Cột neon
             floatMascot.intValue = 4; floatSize.intValue = 150; floatStyle.intValue = 5
@@ -117,7 +118,7 @@ object SA {
     private fun luu(g: GhiKho) = g.run {
         dat("screenAuto2", screenAuto.value); dat("alwaysBg", alwaysBg.value); dat("autoBoot", autoBoot.value)
         dat("autoOpen", autoOpen.value); dat("floatSize", floatSize.intValue); dat("floatMascot", floatMascot.intValue)
-        dat("floatOn", floatOn.value); dat("floatStyle2", floatStyle.intValue); dat("micKey", micKey.intValue)
+        dat("floatOn", floatOn.value); dat("bienNoi", bienNoi.value); dat("floatStyle2", floatStyle.intValue); dat("micKey", micKey.intValue)
     }
 
     private fun u(d: ByteArray, i: Int) = d[i].toInt() and 0xFF

@@ -150,6 +150,7 @@ fun DriveCard() {
                 try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
             }
         }
+        if (SA.floatOn.value) NutNoiChinh()
         }
     }
 }

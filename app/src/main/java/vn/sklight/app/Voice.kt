@@ -1302,7 +1302,7 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-/** Nhân vật 3D đang chọn (Cài đặt giao diện > nút nổi): nghe thì phồng theo tiếng, xử lý thì lắc đầu, xong thì nhảy lên. */
+/** Nhân vật 3D đang chọn (Cài đặt > Khi lái xe > nút nổi): nghe thì phồng theo tiếng, xử lý thì lắc đầu, xong thì nhảy lên. */
 @Composable
 private fun VMascot(size: Dp, st: Int, ph: Int, lvl: Float, still: Boolean) {
     val mk = SA.floatMascot.intValue

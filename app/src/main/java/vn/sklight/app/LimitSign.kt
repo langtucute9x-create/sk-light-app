@@ -17,12 +17,13 @@ import kotlin.math.abs
 /**
  * Biển giới hạn tốc độ nổi trên ứng dụng khác. Chỉ hiện khi giới hạn đang lấy từ bản đồ mở (OpenStreetMap), tức là không có app bản đồ nào
  * đang hiện biển (không mở bản đồ, hoặc Google Maps không có biển), để thay cho biển của app bản đồ. Trong SK Light thì hình Mô phỏng đã có biển.
- * Chỉ để tham khảo nên không đổi màu khi chạy quá (1.4.268). SK Driver đang mở thì ẩn vì SK Driver đã có biển riêng. Kéo được sang chỗ khác. Cần quyền hiển thị trên ứng dụng khác (cùng quyền với nút nổi).
+ * Chỉ để tham khảo nên không đổi màu khi chạy quá (1.4.268). SK Driver đang mở thì ẩn vì SK Driver đã có biển riêng. Kéo được sang chỗ khác; kéo xuống ô dấu X rồi thả là tắt (1.4.276, bật lại ở thẻ Tra giới hạn tốc độ theo vị trí). Cần quyền hiển thị trên ứng dụng khác (cùng quyền với nút nổi).
  */
 @SuppressLint("StaticFieldLeak", "ClickableViewAccessibility")
 object LimitSign {
     private var view: SignView? = null
     private var lp: WindowManager.LayoutParams? = null
+    private var bin: ThungX? = null
     private var px = -1; private var py = -1          // vị trí người dùng đã kéo tới (giữ trong lần chạy này)
     /** Vùng biển đang chiếm trên màn hình: bộ quét biển của ScreenReader bỏ qua vùng này, kẻo đọc lại chính biển của app. */
     @Volatile var rect: Rect? = null
@@ -53,7 +54,7 @@ object LimitSign {
         try {
             val c = SA.app.applicationContext
             val lim = S.speedLimit.intValue
-            val want = S.limitOsm.value && ((Limit.source == 2 && lim > 0) || S.limitNoData.value) && !S.uiStarted && !DriverLink.showing() && Settings.canDrawOverlays(c)
+            val want = SA.bienNoi.value && S.limitOsm.value && ((Limit.source == 2 && lim > 0) || S.limitNoData.value) && !S.uiStarted && !DriverLink.showing() && Settings.canDrawOverlays(c)
             if (!want) { hide(); return }
             val v = view
             if (v != null) { if (v.n != lim) { v.n = lim; v.invalidate() }; return }
@@ -65,15 +66,22 @@ object LimitSign {
             l.gravity = Gravity.TOP or Gravity.START
             l.x = if (px >= 0) px else (16 * d).toInt(); l.y = if (py >= 0) py else (110 * d).toInt()
             val nv = SignView(c).apply { n = lim }
-            var dx = 0f; var dy = 0f; var sx = 0; var sy = 0
+            var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var moved = false
+            val x = ThungX(c); bin = x
             nv.setOnTouchListener { _, e ->
                 when (e.action) {
-                    MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = l.x; sy = l.y }
-                    MotionEvent.ACTION_MOVE -> if (abs(e.rawX - dx) > 6 || abs(e.rawY - dy) > 6) {
+                    MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = l.x; sy = l.y; moved = false }
+                    MotionEvent.ACTION_MOVE -> if (moved || abs(e.rawX - dx) > 8 * d || abs(e.rawY - dy) > 8 * d) {
+                        moved = true
                         l.x = sx + (e.rawX - dx).toInt(); l.y = sy + (e.rawY - dy).toInt(); px = l.x; py = l.y
                         try { wm.updateViewLayout(nv, l) } catch (_: Exception) {}
-                        mark(l, size)
+                        mark(l, size); x.keo(e.rawX, e.rawY)
                     }
+                    MotionEvent.ACTION_UP -> if (x.tha(e.rawX, e.rawY) && moved) {
+                        px = -1; py = -1; SA.bienNoi.value = false; S.saveSettings(); hide()
+                        Notice.show(c, L.tr("Đã tắt biển tốc độ nổi. Bật lại ở trang Dẫn đường."), true)
+                    }
+                    MotionEvent.ACTION_CANCEL -> x.cat()
                 }
                 true
             }
@@ -85,6 +93,7 @@ object LimitSign {
     private fun mark(l: WindowManager.LayoutParams, size: Int) { val m = size / 2; rect = Rect(l.x - m, l.y - m, l.x + size + m, l.y + size + m) }
 
     fun hide() {
+        bin?.cat(); bin = null
         val v = view ?: return
         try { (SA.app.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
         view = null; lp = null; rect = null

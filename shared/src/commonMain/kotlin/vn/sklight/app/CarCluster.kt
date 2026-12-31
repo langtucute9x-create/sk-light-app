@@ -81,18 +81,7 @@ private fun demoMore(t: Float): CarMore {
     return CarMore(w, floatArrayOf(2.50f, 2.48f, if (low) 1.72f else 2.42f, 2.52f), 62, -1, 410, intArrayOf(46, 36, 53, 38), have = 0xFF)   // vòng mẫu giả một xe xăng có đủ đèn báo (không có 2 đèn xe điện)
 }
 
-/** Thêm dữ liệu v5s (cốp, đèn, khóa, phanh chân, vòng tua, ODO) cho vòng mẫu để giao diện hiện đủ ô. */
-private fun demoView(t: Float): CarView {
-    val v = CarDemo.at(t); val s = t % 40f
-    var f = 0
-    if (s >= 37f) f = f or 1                                  // cốp mở cuối vòng
-    if (v.lights) f = f or (if (s in 14f..20f) 8 else 4)      // cos, có đoạn bật pha
-    if (s < 3f) f = f or 0x10                                 // đầu vòng xe còn khóa
-    if (s in 20f..27f || s in 30f..33f) f = f or 0x40         // đạp phanh lúc giảm tốc
-    val rpm = if (v.speed > 0) 900 + v.speed * 34 else 780
-    return CarView(v.acc, v.speed, v.gear, v.handbrake, v.turn, v.doors, v.belt, v.belt2, v.lights, v.mod, v.tempC, v.fan, src = "mẫu",
-        ext = intArrayOf(f, rpm / 64 * 64, 12480))
-}
+private fun demoView(t: Float): CarView = CarDemo.du(t)
 
 @Composable
 fun CarStatusPage(trongCaiDat: Boolean) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * 1.4.224 — BẢN DEMO giao diện "Trạng thái xe" để chủ dự án duyệt (chỉ ở chế độ nghiên cứu, Khu kiểm tra > Trạng thái xe trực tiếp).
@@ -33,6 +34,7 @@ class CarView(
     val doors: Int /* bit0 tài, bit1 phụ, bit2 sau trái, bit3 sau phải */, val belt: Boolean, val belt2: Boolean, val lights: Boolean,
     val mod: Int, val tempC: Float /* <0 = không rõ */, val fan: Int, val fxZone: Int = -1, val fxRgb: Int = 0, val fxHalf: Int = 0,
     val src: String,
+    val goc: Float? = null /* góc vô lăng (độ, dương = trái), null = hộp không báo */,
     val ext: IntArray? = null /* v5s: cờ (bit0 cốp, bit1 vị trí, bit2 cos, bit3 pha, bit4/5 khóa, bit6 phanh chân), vòng tua, ODO */,
 )
 
@@ -56,6 +58,20 @@ object CarDemo {
         }
     }
 
+    /** Vòng mẫu đủ mọi ô hộp v6c báo được: thêm cốp, đèn, khóa, phanh chân, vòng tua, ODO và góc vô lăng. */
+    fun du(t: Float): CarView {
+        val v = at(t); val s = t % 40f
+        var f = 0
+        if (s >= 37f) f = f or 1                                  // cốp mở cuối vòng
+        if (v.lights) f = f or (if (s in 14f..20f) 8 else 4)      // cos, có đoạn bật pha
+        if (s < 3f) f = f or 0x10                                 // đầu vòng xe còn khóa
+        if (s in 20f..27f || s in 30f..33f) f = f or 0x40         // đạp phanh lúc giảm tốc
+        val rpm = if (v.speed > 0) 900 + v.speed * 34 else 780
+        val goc = when { s in 14f..18f -> 20f; s in 22f..25f -> -90f; s in 27f..30f -> 180f; else -> 0f }
+        return CarView(v.acc, v.speed, v.gear, v.handbrake, v.turn, v.doors, v.belt, v.belt2, v.lights, v.mod, v.tempC, v.fan, v.fxZone, v.fxRgb, v.fxHalf, "mẫu",
+            goc, intArrayOf(f, rpm / 64 * 64, 12480))
+    }
+
     /** Từ dữ liệu hộp (CarLive.raw, thứ tự ô xem đầu Live.kt) + khung vẽ v5r (CarLive.fx). */
     fun fromBox(): CarView? {
         val r = CarLive.raw ?: return null
@@ -68,10 +84,20 @@ object CarDemo {
             tempC = if (r[11] >= 0x50) (r[11] - 0x50) / 2f + 15f else -1f, fan = if (r[12] > 0x50) r[12] - 0x50 else 0,
             fxZone = fx?.get(0) ?: -1, fxRgb = fx?.get(1) ?: 0, fxHalf = fx?.get(3) ?: 0,
             src = if (CarLive.fresh()) "hộp" else "hộp (cũ)",
+            goc = GocLai.gocMoi(),
             ext = CarLive.ext?.takeIf { gio() - CarLive.fxAt.longValue < 3000 },
         )
     }
 }
+
+/** Mức radar lùi suy từ màu hộp đang báo (xanh xa, vàng gần, đỏ sát). Hộp chỉ báo khi công tắc Cảnh báo radar bật và phía sau có vật. */
+internal fun mucRadar(mod: Int, rgb: Int): String {
+    val r = (rgb shr 16) and 0xFF; val g = (rgb shr 8) and 0xFF
+    return when { mod != 2 || rgb == 0 -> "Chưa báo vật"; g < 0x30 -> "Sát"; r < 0x30 -> "Xa"; else -> "Gần" }
+}
+
+/** Góc vô lăng thành chữ, lệch dưới 3 độ coi như thẳng. */
+internal fun chuGoc(g: Float?): String = when { g == null -> "—"; g > 3f -> "Trái ${g.roundToInt()}°"; g < -3f -> "Phải ${(-g).roundToInt()}°"; else -> "Thẳng" }
 
 private val Amber = Color(0xFFFFA31A)
 private val Bad = Color(0xFFFF4D4F)
@@ -82,8 +108,8 @@ fun CarDashCard() {
     var demo by remember { mutableStateOf(CarLive.raw == null) }
     var t by remember { mutableFloatStateOf(0f) }
     var blink by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { var n = 0; while (true) { delay(100); n++; if (demo) t += 0.1f; if (n % 4 == 0) blink = !blink } }
-    val v = if (demo) CarDemo.at(t) else CarDemo.fromBox()
+    LaunchedEffect(Unit) { var n = 0; while (true) { delay(100); n++; if (demo) t += 0.1f else if (n % 5 == 0) GocLai.xem(); if (n % 4 == 0) blink = !blink } }
+    val v = if (demo) CarDemo.du(t) else CarDemo.fromBox()
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Trạng thái xe", 17, FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -117,6 +143,12 @@ fun CarDashCard() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("Xi nhan", when (v.turn) { 1 -> "Trái"; 2 -> "Phải"; 3 -> "Khẩn cấp"; else -> "Tắt" }, if (v.turn != 0) Amber else Grey, Modifier.weight(1f))
             Pill("Cửa", doorText(v.doors), if (v.doors != 0) Amber else OkGreen, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val rd = mucRadar(v.mod, v.fxRgb)
+            Pill("Radar lùi", rd, when (rd) { "Sát" -> Bad; "Gần" -> Amber; "Xa" -> OkGreen; else -> Grey }, Modifier.weight(1f))
+            Pill("Vô lăng", chuGoc(v.goc), if (v.goc == null) Grey else Cyan, Modifier.weight(1f))
         }
         v.ext?.let { x ->
             fun f(bit: Int) = (x[0] shr bit) and 1 == 1
