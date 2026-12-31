@@ -64,11 +64,11 @@ import org.json.JSONObject
 
 // ===================== GIAO DIỆN KÍCH HOẠT + BẢO HÀNH (bản làm mới 24/11) =====================
 
-/** Vòng tròn số ngày còn bảo hành trên tổng 24 tháng. */
+/** Vòng tròn số ngày còn bảo hành trên tổng số ngày của mã (12 hoặc 24 tháng). */
 @Composable
-private fun DaysRing(left: Int, size: Int = 92) {
+private fun DaysRing(left: Int, total: Int, size: Int = 92) {
     val a = Pink
-    val frac = (left.coerceAtLeast(0) / 730f).coerceIn(0f, 1f)
+    val frac = (left.coerceAtLeast(0) / total.toFloat()).coerceIn(0f, 1f)
     Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 9.dp.toPx()
@@ -108,14 +108,15 @@ fun WarrantyCard() {
         } else if (Act.ok.value) {
             val left = Act.daysLeft()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (left != null) { DaysRing(left); Spacer(Modifier.width(16.dp)) }
+                if (left != null) { DaysRing(left, ActRule.totalDays(Act.at.value, Act.until.value)); Spacer(Modifier.width(16.dp)) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.CheckCircle, null, tint = OkGreen, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        T(if (left != null && left < 0) "Đã hết hạn" else "Đang bảo hành", 15, FontWeight.Bold, if (left != null && left < 0) Color(0xFFF44336) else Txt)
+                        T(if (Act.noWarranty.value) "Đã kích hoạt" else if (left != null && left < 0) "Đã hết hạn" else "Đang bảo hành", 15, FontWeight.Bold, if (left != null && left < 0) Color(0xFFF44336) else Txt)
                     }
                     T(L.tr("Kích hoạt") + ": " + (if (Act.at.value.isEmpty()) "—" else Act.vn(Act.at.value)), 13, color = SubTxt)
-                    T(L.tr("Hết hạn") + ": " + (if (Act.until.value.isEmpty()) "—" else Act.vn(Act.until.value)), 13, color = SubTxt)
+                    if (Act.noWarranty.value) T("Mã chuyển app, không kèm bảo hành.", 13, color = SubTxt)
+                    else T(L.tr("Hết hạn") + ": " + (if (Act.until.value.isEmpty()) "—" else Act.vn(Act.until.value)), 13, color = SubTxt)
                 }
             }
             // mã kích hoạt đang dùng: mặc định ẩn, bấm nút mới hiện

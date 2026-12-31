@@ -17,7 +17,7 @@ private fun mucAndroid(play: Boolean) = listOf(
         "Bật Bluetooth và mở SK Light; chọn hộp đèn trong danh sách.",
         "Trạng thái Đã kết nối là app đang điều khiển được hộp.",
         "Chọn lại để nối hộp khác; Ngắt kết nối để nhường cho máy khác.",
-        "Bảo hành: xem ngày kích hoạt và ngày hết hạn (24 tháng)."),
+        "Bảo hành: xem ngày kích hoạt và ngày hết hạn."),
         "Lần đầu nối hộp: bật mạng và nhập mã trên tem. Hộp chỉ nhận một kết nối một lúc.",
         listOf(
             "Từ lần sau app tự nối lại hộp đã chọn.",

@@ -64,6 +64,7 @@ object Act {
     val gate = mutableStateOf(Gate.OPEN)
     val skipsLeft = mutableIntStateOf(0)
     val needPlate = mutableStateOf(false)
+    val noWarranty = mutableStateOf(false)    // mã chuyển app: không kèm bảo hành
     val trial = mutableStateOf(false)         // đang trong 5 lần bỏ qua, bảo hành chưa tính
     /** Mã đại lý còn bao nhiêu mili giây; -1 = không giới hạn giờ. */
     val masterLeft = mutableLongStateOf(-1L)
@@ -210,7 +211,7 @@ object Act {
         val w = r.optLong("window_s") * 1000L
         return BoxSaved(if (done) "done" else "trial", str(r, "activated_at"), str(r, "warranty_until"), r.optBoolean("need_customer"), r.optBoolean("need_plate"),
             r.optInt("skips_left"), if (w > 0) System.currentTimeMillis() + w else 0L, 0L, emptyList(),
-            if (w > 0) SystemClock.elapsedRealtime() + w else 0L, if (w > 0) bootCount() else 0)
+            if (w > 0) SystemClock.elapsedRealtime() + w else 0L, if (w > 0) bootCount() else 0, r.optBoolean("no_warranty"))
     }
 
     private fun keep(n: BoxSaved, old: BoxSaved?) = ActRule.keepWindow(n, old, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount())
@@ -219,7 +220,7 @@ object Act {
         gate.value = g; ok.value = isOpen(g)
         at.value = b?.at ?: ""; until.value = b?.until ?: ""; trial.value = b != null && b.state != "done"
         needCust.value = b != null && (b.needCust || b.needPlate); needPlate.value = b != null && !b.needCust && b.needPlate
-        skipsLeft.intValue = b?.skipsLeft ?: 0
+        skipsLeft.intValue = b?.skipsLeft ?: 0; noWarranty.value = b?.noWarranty == true
     }
 
     /** Tính lại bước của hộp đang nối. [first] = vừa nối; còn lại thì đang dùng được sẽ không bị khóa giữa chừng. */

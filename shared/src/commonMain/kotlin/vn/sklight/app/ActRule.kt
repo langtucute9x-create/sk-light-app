@@ -13,7 +13,9 @@ data class BoxSaved(
     val state: String, val at: String, val until: String, val needCust: Boolean, val needPlate: Boolean,
     val skipsLeft: Int, val windowEndMs: Long, val graceStartMs: Long, val pending: List<String>,
     /** Lúc hết 30 phút theo đồng hồ chạy liên tục, và lần bật máy lúc đó: vặn giờ máy không kéo dài được. */
-    val winEndEl: Long = 0L, val winBoot: Int = 0
+    val winEndEl: Long = 0L, val winBoot: Int = 0,
+    /** Mã chuyển app (Lệnh 748 SK Core): dùng luôn, không có bảo hành. */
+    val noWarranty: Boolean = false
 )
 
 /** Đếm số lần đổi trạng thái theo từng hộp: câu trả lời hỏi từ trước lần đổi thì bỏ, nhưng chỉ của đúng hộp đó. */
@@ -50,11 +52,24 @@ object ActRule {
         fun s(i: Int) = p.getOrElse(i) { "" }
         return BoxSaved(s(3).ifEmpty { "done" }, s(0), s(1), s(2) == "1", s(4) == "1", s(5).toIntOrNull() ?: 0,
             s(6).toLongOrNull() ?: 0L, s(7).toLongOrNull() ?: 0L, s(8).split(',').filter { it.isNotEmpty() },
-            s(9).toLongOrNull() ?: 0L, s(10).toIntOrNull() ?: 0)
+            s(9).toLongOrNull() ?: 0L, s(10).toIntOrNull() ?: 0, s(11) == "1")
     }
 
     fun format(b: BoxSaved): String = listOf(b.at, b.until, if (b.needCust) 1 else 0, b.state, if (b.needPlate) 1 else 0,
-        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(","), b.winEndEl, b.winBoot).joinToString("|")
+        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(","), b.winEndEl, b.winBoot, if (b.noWarranty) 1 else 0).joinToString("|")
+
+    /** Số ngày bảo hành của mã (12 hoặc 24 tháng), từ ngày kích hoạt tới ngày hết hạn dạng yyyy-MM-dd. Thiếu ngày thì coi là 24 tháng. */
+    fun totalDays(at: String, until: String): Int {
+        val a = dayNo(at); val b = dayNo(until)
+        return if (a == null || b == null || b <= a) 730 else b - a
+    }
+
+    private fun dayNo(d: String): Int? {
+        val p = d.split('-').map { it.toIntOrNull() ?: return null }
+        if (p.size != 3 || p[1] !in 1..12) return null
+        val y = if (p[1] <= 2) p[0] - 1 else p[0]
+        return 365 * y + y / 4 - y / 100 + y / 400 + (153 * ((p[1] + 9) % 12) + 2) / 5 + p[2]
+    }
 
     /** Cùng lần bật máy thì theo đồng hồ chạy liên tục [el]; máy đã khởi động lại (màn xe tắt bật theo khóa) thì theo giờ máy. */
     fun inWindow(b: BoxSaved, nowMs: Long, el: Long = 0L, boot: Int = 0) =

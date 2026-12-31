@@ -114,6 +114,22 @@ class ActRuleTest {
         assertTrue(ActRule.canControl(false, Gate.ASK_INFO, true))      // chế độ nghiên cứu
     }
 
+    /** Mã chuyển app: nhập là dùng luôn, không nhắc điền thông tin, không có ngày hết hạn. */
+    @Test fun maChuyenAppKhongBaoHanh() {
+        val b = BoxSaved("done", "2026-12-31", "", false, false, 0, 0, 0, emptyList(), noWarranty = true)
+        assertEquals(b, ActRule.parse(ActRule.format(b)))
+        assertEquals(Gate.OPEN, ActRule.gate(b, now, Net.OFFLINE)); assertFalse(ActRule.needAsk(b))
+        // dòng lưu của bản trước không có ô này: vẫn là mã có bảo hành
+        assertFalse(ActRule.parse("2026-01-05|2028-01-05|0|done|0|0|0|0||0|0")!!.noWarranty)
+    }
+
+    @Test fun vongTronTheoDungSoThang() {
+        assertEquals(365, ActRule.totalDays("2026-01-05", "2027-01-05"))
+        assertEquals(730, ActRule.totalDays("2026-01-05", "2028-01-05"))
+        assertEquals(366, ActRule.totalDays("2027-12-31", "2028-12-31"))   // năm nhuận
+        assertEquals(730, ActRule.totalDays("", "2028-01-05")); assertEquals(730, ActRule.totalDays("2026-01-05", "x"))
+    }
+
     @Test fun luuRoiDocLai() {
         for (b in listOf(trial(3, now, 5).copy(pending = listOf("a", "b"), winEndEl = 9, winBoot = 4), trial(0),
             BoxSaved("done", "2026-01-05", "2028-01-05", true, false, 0, 0, 0, emptyList()))) assertEquals(b, ActRule.parse(ActRule.format(b)))
