@@ -1,8 +1,8 @@
 package vn.sklight.app
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** 1.4.263: "toàn bộ", "tất nhiên" (bỏ dấu thành "toan bo", "tat nhien") không được hiểu thành lệnh tắt. */
 class HoiTest {
