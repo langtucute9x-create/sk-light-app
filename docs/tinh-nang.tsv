@@ -8,7 +8,7 @@ Chọn loại xe	Có	Có	Có
 Cài đặt nhà máy, khôi phục cài đặt gốc	Có	Có	Có	
 Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: phần nạp của app đã nạp đạt 3 lượt vào hộp bàn qua máy tính (2/1/2027), có một lượt ngắt giữa chừng; còn phải nạp thử bằng iPhone thật. CH Play và APK: sửa lỗi nạp xong không đọc lại trạng thái xe, chưa phát hành
 Báo có firmware CAN mới	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
-Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	Chưa phát hành ở bản nào, chưa thử trên hộp thật. iPhone: chưa có
+Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	CH Play và APK: đã ghép vào nhánh thử 2/1/2027, chỉ hiện trong chế độ nghiên cứu; CHƯA thử trên hộp thật, chưa phát hành. iPhone: chưa làm, hãng chip có thư viện chính thức
 Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	CH Play và APK: đã sửa ở nhánh thử, chưa phát hành. iPhone: đã có trong bản cài thử
 Chế độ tự tạo chạy bằng app	Có	Có	Có	iPhone: phải thử máy thật khi app ở nền
 Hướng ánh sáng chạy, hiệu ứng đuổi	Có	Có	Có	

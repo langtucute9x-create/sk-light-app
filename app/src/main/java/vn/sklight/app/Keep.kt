@@ -45,7 +45,7 @@ class KeepService : Service() {
             try { permNotice() } catch (_: Exception) {}
             val now = System.currentTimeMillis()
             if (swiped && Upg.stopOnSwipe(SA.bgAlways(), Iap.active())) { S.ble.disconnect(); stopSelf(); return }
-            if (S.connected.value || S.appVisible || SA.bgAlways()) lostSince = 0L
+            if (S.connected.value || S.appVisible || SA.bgAlways() || NapRf.busy) lostSince = 0L
             else {
                 if (lostSince == 0L) lostSince = now
                 // Không luôn chạy nền (điện thoại): mất kết nối hộp quá 1 phút thì bỏ cuộc, ngừng nối lại và ngừng chạy nền. Mở app thì nối lại.

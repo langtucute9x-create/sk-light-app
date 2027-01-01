@@ -128,7 +128,7 @@ object SA {
         Cong.duocGui = { d -> (Act.ok.value || S.dev.value) &&
             // mô phỏng khoảng cách ở chế độ chỉ xem trên hình: không gửi lệnh nào xuống hộp đèn
             !(DriverSim.on.value && !DriverSim.real.value && d.size > 1 && u(d, 1) == Protocol.T_WRITE) }
-        ganNap { ble }
+        NapRf.batDau = { Rf.start(app) }; ganNap { ble }
         Cong.duocDieuKhien = { Act.canControl() }
         ganNhom()
         Cong.noiKem = { mac, san, rot -> NoiKemAndroid(app, mac, san, rot) }

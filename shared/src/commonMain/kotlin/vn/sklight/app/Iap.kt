@@ -82,8 +82,12 @@ object Iap {
 
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
+    /** Tệp đang chọn, cho nâng cấp RF (NapRf). */
+    fun fileData(): ByteArray? = file
+    /** Ghi một dòng vào nhật ký nâng cấp từ nơi khác. Gọi trên luồng chính. */
+    fun note(s: String) = add(s)
     /** 1.4.263: đang trong một lượt nạp, tính cả lúc ngắt Bluetooth để nối lại (busy chưa bật). Dùng để giữ trang Nâng cấp và không ngắt hộp khi vuốt tắt app. */
-    fun active() = busy || duongNap.rawNext || duongNap.rawHold || gio() < doneUntil
+    fun active() = busy || NapRf.busy || duongNap.rawNext || duongNap.rawHold || gio() < doneUntil
     /** Vừa nạp xong, app sắp tự ngắt rồi nối lại hộp: giữ trang Nâng cấp tới lúc đó. */
     @Volatile private var doneUntil = 0L
     /** 1.4.263: lý do tệp đang chọn không nạp được vào hộp đang nối (null = được). Xem Upg.problem. */

@@ -22,11 +22,13 @@ var chonTep: @Composable ((String, ByteArray?) -> Unit) -> (() -> Unit) = { {} }
 /** Trang Nâng cấp phần mềm CAN (tệp .upg) cho hộp Pocket Link. 14/12/2026: chủ dự án cho đưa ra bản chính thức (Cài đặt > Lắp đặt). */
 @Composable
 fun UpgradePage() {
-    var kind by remember { mutableIntStateOf(0) }                 // 0 CAN, 1 RF
+    var kind by remember { mutableIntStateOf(if (NapRf.hopChiRf()) 1 else 0) }                 // 0 CAN, 1 RF
     var logOpen by remember { mutableStateOf(true) }
     var ask by remember { mutableStateOf(false) }
     var radarAsk by remember { mutableStateOf(false) }
-    DisposableEffect(Iap.busy) { may.giuManSang(Iap.busy); onDispose { may.giuManSang(false) } }
+    var rfAsk by remember { mutableStateOf(false) }
+    val dangNap = Iap.busy || NapRf.busy
+    DisposableEffect(dangNap) { may.giuManSang(dangNap); onDispose { may.giuManSang(false) } }
     // app chưa đọc được loại xe thì hỏi lại ngay khi mở trang, để nạp xong còn đặt lại được (thử máy thật 23/12/2026)
     LaunchedEffect(S.connected.value) { if (S.connected.value && X.carCur < 0 && !S.commonBox() && !S.txt.value && !Iap.active()) S.ble.send(Protocol.query(0x0F)) }
     val pick = chonTep { ten, data ->
@@ -41,8 +43,8 @@ fun UpgradePage() {
         T("Loại nâng cấp", 13, FontWeight.Bold, SubTxt)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (!S.commonBox()) Chip("Nâng cấp CAN", kind == 0, Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 0 }
-            if (S.dev.value || S.commonBox()) Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy) kind = 1 }
+            if (!S.commonBox()) Chip("Nâng cấp CAN", kind == 0, Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy && !NapRf.busy) kind = 0 }
+            if (S.dev.value || S.commonBox()) Chip("Nâng cấp RF", kind == 1 || S.commonBox(), Modifier.weight(1f), 44.dp, 13) { if (!Iap.busy && !NapRf.busy) kind = 1 }
         }
     }
     Card {
@@ -54,9 +56,10 @@ fun UpgradePage() {
     Card {
         GroupTitle(Icons.Filled.Folder, "Tệp nâng cấp", 16)
         Spacer(Modifier.height(10.dp))
-        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy) pick() }
+        FillBtn("Chọn tệp", Icons.Filled.Folder, Pink, Modifier.fillMaxWidth()) { if (!Iap.busy && !NapRf.busy) pick() }
         if (Iap.fileName.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Kv("Đã chọn", Iap.fileName) }
         if (can && Iap.fileName.isNotEmpty() && !upg) Hint("Nâng cấp CAN cần tệp đuôi .upg.", 11)
+        if (!can && Iap.fileName.isNotEmpty() && !NapRf.laUfw(Iap.fileName)) Hint("Nâng cấp RF cần tệp đuôi .ufw.", 11)
     }
     if (can) Card {
         GroupTitle(Icons.Filled.CloudDownload, "Firmware trên máy chủ", 16)
@@ -102,9 +105,20 @@ fun UpgradePage() {
             Spacer(Modifier.height(6.dp))
             Hint("Nạp xong app tự ngắt rồi nối lại hộp sau khoảng 15 giây. Không cần thoát trang hay nối lại Bluetooth bằng tay.", 11)
         } else {
-            Chip("Bắt đầu nâng cấp", false, Modifier.fillMaxWidth(), 48.dp, 14) { Notice.show(L.tr("Chưa làm được nâng cấp RF trong app này.")) }
+            if (!NapRf.busy) Chip("Bắt đầu nâng cấp", NapRf.chan() == null, Modifier.fillMaxWidth(), 48.dp, 14) { val p = NapRf.chan(); if (p != null) Notice.show(L.tr(p)) else rfAsk = true }
+            if (NapRf.progress.intValue >= 0) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(ChipBg)) {
+                    Box(Modifier.fillMaxWidth(NapRf.progress.intValue / 100f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Pink))
+                }
+            }
+            if (NapRf.status.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(NapRf.status, 13, FontWeight.SemiBold) }
             Spacer(Modifier.height(6.dp))
-            Hint("Nâng cấp RF (tệp .ufw của chip Bluetooth) cần bộ thư viện riêng của hãng chip, app này chưa có. Dùng app cũ cho việc này.", 11)
+            if (NapRf.batDau != null) {
+                Hint("Đang thử nghiệm, chưa nạp trên hộp thật. Chỉ nạp vào hộp dùng để thử.", 11)
+                Spacer(Modifier.height(6.dp))
+                Hint("Trong lúc nạp: giữ app mở, để điện thoại sát hộp, không tắt nguồn hộp, không tắt Bluetooth. Giữa chừng hộp tự khởi động lại một lần, app tự tìm lại hộp rồi nạp tiếp.", 11)
+            } else Hint("Nâng cấp RF (tệp .ufw của chip Bluetooth) cần bộ thư viện riêng của hãng chip, app này chưa có. Dùng app cũ cho việc này.", 11)
         }
     }
     Card {
@@ -120,7 +134,7 @@ fun UpgradePage() {
             }
             Spacer(Modifier.height(8.dp))
             OutlineBtn("Sao chép nhật ký", Modifier.fillMaxWidth()) {
-                may.saoChep("iap", "SK Light ${S.VER}, nâng cấp CAN (mới nhất ở trên):\n" + Iap.log.joinToString("\n"))
+                may.saoChep("iap", "SK Light ${S.VER}, nâng cấp (mới nhất ở trên):\n" + Iap.log.joinToString("\n"))
                 Notice.show(L.tr("Đã sao chép"))
             }
         }
@@ -137,6 +151,20 @@ fun UpgradePage() {
         },
         confirmButton = { TextButton(onClick = { radarAsk = false; S.subPage.intValue = 9 }) { T("Tới Đèn thích ứng môi trường", 14, FontWeight.Bold, color = Pink) } },
         dismissButton = { TextButton(onClick = { radarAsk = false; ask = true }) { T("Vẫn nạp", 14, color = Grey) } }
+    )
+    if (rfAsk) AlertDialog(
+        onDismissRequest = { rfAsk = false },
+        title = { T("Nạp phần mềm RF vào hộp?", 16, FontWeight.ExtraBold) },
+        text = {
+            Column {
+                T("Tệp: ${Iap.fileName}", 13, FontWeight.Bold)
+                if (X.rfModel.isNotEmpty()) T("Mã RF của hộp: ${X.rfModel}", 13)
+                Spacer(Modifier.height(8.dp))
+                T("Nạp sai tệp hoặc mất điện giữa chừng có thể làm hộp mất Bluetooth. Chỉ nạp khi chắc tệp đúng loại hộp, hộp đang được cấp điện ổn định và điện thoại để sát hộp.", 13, color = Grey)
+            }
+        },
+        confirmButton = { TextButton(onClick = { rfAsk = false; if (NapRf.chan() == null) NapRf.batDau?.invoke() }) { T("Nạp", 14, FontWeight.Bold, color = Pink) } },
+        dismissButton = { TextButton(onClick = { rfAsk = false }) { T("Hủy", 14, color = Grey) } }
     )
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },

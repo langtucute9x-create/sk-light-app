@@ -65,6 +65,8 @@ dependencies {
     implementation("androidx.car.app:app:1.4.0")       // Android Auto (CarUi.kt)
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.zxing:core:3.5.3")
+    // thư viện nạp chính hãng của chip Bluetooth JieLi (nâng cấp RF, tệp .ufw), github.com/Jieli-Tech/Android-JL_OTA, Apache-2.0
+    implementation(files("libs/jl_bt_ota_V1.11.0_11015-release.aar"))
     // 1.4.241: dựng xe 3D ở trang Trạng thái xe trực tiếp (Car3D.kt), chỉ bản APK cho màn hình xe
     "fullImplementation"("com.google.android.filament:filament-android:1.56.0")
     "fullImplementation"("com.google.android.filament:gltfio-android:1.56.0")
