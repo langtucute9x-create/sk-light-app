@@ -36,7 +36,7 @@ class TinhNangTest {
     }
 
     @Test fun phanChuaLamThiChuaCo() {
-        assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.CH_PLAY)); assertEquals(false, co(TinhNang.GIOI_HAN_OSM, Ban.IPHONE))
+        assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.CH_PLAY)); assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.IPHONE))
         assertTrue(co(TinhNang.CANH_BAO_RE, Ban.CH_PLAY)); assertEquals(false, co(TinhNang.NUT_NOI, Ban.CH_PLAY))
     }
 }

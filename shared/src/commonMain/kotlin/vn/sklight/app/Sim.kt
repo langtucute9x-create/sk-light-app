@@ -1,7 +1,5 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,21 +19,19 @@ object Sim {
     val sec = mutableFloatStateOf(0f)          // giây từ lúc bắt đầu
 
     const val LIMIT = 50
-    private val h = Handler(Looper.getMainLooper())
     private var t0 = 0L
     private var last = 0L
     private var turnAt = -1f
     private var startDist = 0f
 
-    private val step = object : Runnable {
-        override fun run() {
-            if (!running.value) return
-            val now = System.currentTimeMillis()
-            val dt = ((now - last) / 1000f).coerceIn(0f, 0.2f); last = now
-            sec.floatValue = (now - t0) / 1000f
-            when (kind.intValue) { 3 -> speedTick(dt); in 4..7 -> signTick(dt); else -> turnTick(dt) }
-            h.postDelayed(this, 40)
-        }
+    private val step: Viec = Viec { buoc() }
+    private fun buoc() {
+        if (!running.value) return
+        val now = gio()
+        val dt = ((now - last) / 1000f).coerceIn(0f, 0.2f); last = now
+        sec.floatValue = (now - t0) / 1000f
+        when (kind.intValue) { 3 -> speedTick(dt); in 4..7 -> signTick(dt); else -> turnTick(dt) }
+        step.sau(40)
     }
 
     private fun move(dt: Float, kmh: Float) { speed.floatValue = kmh; travelled.floatValue += kmh / 3.6f * dt }
@@ -47,8 +43,7 @@ object Sim {
             val v = if (d < 40f) 28f + (d / 40f) * 12f else 40f
             move(dt, v)
             dist.floatValue = d - v / 3.6f * dt
-            val s = NavState(); s.on = true; s.dir = if (kind.intValue == 1) 'L' else 'R'; s.distM = dist.floatValue.toInt().coerceAtLeast(0); s.street = "Đường mô phỏng"; s.time = System.currentTimeMillis()
-            AlertBridge.simNav(s)
+            AlertBridge.simNav(if (kind.intValue == 1) "L" else "R", dist.floatValue.toInt().coerceAtLeast(0), "Đường mô phỏng")
             if (dist.floatValue <= 0f) { dist.floatValue = 0f; turnAt = sec.floatValue; AlertBridge.simOff() }
         } else {
             val p = ((sec.floatValue - turnAt) / 2.2f).coerceIn(0f, 1f)
@@ -95,12 +90,12 @@ object Sim {
         startDist = (when (k) { 1, 2 -> S.alertDist.intValue; 4 -> S.camDist.intValue; 5 -> 150; else -> 100 } + 24).toFloat()
         dist.floatValue = startDist
         speed.floatValue = if (k == 3) 45f else 40f
-        t0 = System.currentTimeMillis(); last = t0
-        h.post(step)
+        t0 = gio(); last = t0
+        step.sau(0)
     }
 
     fun stop() {
-        h.removeCallbacks(step)
+        step.huy()
         if (!running.value) return
         val k = kind.intValue
         running.value = false

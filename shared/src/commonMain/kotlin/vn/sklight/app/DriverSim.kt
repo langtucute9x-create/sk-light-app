@@ -1,7 +1,5 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 /**
  * Mô phỏng cảnh báo khoảng cách ngay trong trang Khoảng cách: người dùng chọn một mức tốc độ của quy định, xe trước tự tiến lại gần rồi lùi xa, app tự tính mức như SK Driver
  * (mặc định của SK Driver: khoảng cách tối thiểu theo quy định, bắt đầu cảnh báo từ 40 km/h) rồi đưa vào đúng đường xử lý của tín hiệu thật
- * ([DriverLink.onSignal]) nên màu, khu nháy, kiểu nháy hiện đúng như cài đặt. Khi đang mô phỏng thì tín hiệu thật của SK Driver bị bỏ qua.
+ * (DriverLink.onSignal) nên màu, khu nháy, kiểu nháy hiện đúng như cài đặt. Khi đang mô phỏng thì tín hiệu thật của SK Driver bị bỏ qua.
  */
 object DriverSim {
     val on = mutableStateOf(false)
@@ -19,7 +17,9 @@ object DriverSim {
     const val GAP = 2f
     const val START = 40
 
-    private val h = Handler(Looper.getMainLooper())
+    /** Nơi nhận tín hiệu giả (Android: DriverLink): mức, khoảng cách, khoảng cách tối thiểu. */
+    var tinHieu: (Int, Float, Float) -> Unit = { _, _, _ -> }
+    var het: () -> Unit = {}
     private var last = 0L
     private var n = 0
     private var t = 0f
@@ -47,32 +47,31 @@ object DriverSim {
     /** Mức như SK Driver gửi: 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ. */
     fun level(): Int { val m = minD(); val d = dist.floatValue; return if (m < 0f) 4 else if (d < m) 3 else if (d < near()) 2 else 1 }
 
-    private val step = object : Runnable {
-        override fun run() {
-            if (!on.value) return
-            val now = System.currentTimeMillis()
-            val dt = ((now - last) / 1000f).coerceIn(0f, 0.2f); last = now
-            Sim.travelled.floatValue += speed.intValue / 3.6f * dt
-            // xe trước tự tiến lại gần rồi lùi xa (một vòng 12 giây) để lần lượt thấy An toàn, Gần, Quá gần
-            t += dt
-            val m = minD(); val hi = near() * 1.25f; val lo = m * 0.6f
-            dist.floatValue = lo + (hi - lo) * (0.5f + 0.5f * kotlin.math.cos(2.0 * Math.PI * t / 12.0).toFloat())
-            if (n++ % 4 == 0) DriverLink.onSignal(level(), dist.floatValue, 0L, 0L, true, minD())
-            h.postDelayed(this, 40)
-        }
+    private val step: Viec = Viec { buoc() }
+    private fun buoc() {
+        if (!on.value) return
+        val now = gio()
+        val dt = ((now - last) / 1000f).coerceIn(0f, 0.2f); last = now
+        Sim.travelled.floatValue += speed.intValue / 3.6f * dt
+        // xe trước tự tiến lại gần rồi lùi xa (một vòng 12 giây) để lần lượt thấy An toàn, Gần, Quá gần
+        t += dt
+        val m = minD(); val hi = near() * 1.25f; val lo = m * 0.6f
+        dist.floatValue = lo + (hi - lo) * (0.5f + 0.5f * kotlin.math.cos(2.0 * kotlin.math.PI * t / 12.0).toFloat())
+        if (n++ % 4 == 0) tinHieu(level(), dist.floatValue, minD())
+        step.sau(40)
     }
 
     fun start() {
         if (on.value) return
         Sim.stop()
-        on.value = true; last = System.currentTimeMillis(); n = 0; t = 0f
-        h.removeCallbacks(step); h.post(step)
+        on.value = true; last = gio(); n = 0; t = 0f
+        step.sau(0)
     }
 
     fun stop() {
         if (!on.value) return
         on.value = false
-        h.removeCallbacks(step)
-        DriverLink.endSim()
+        step.huy()
+        het()
     }
 }

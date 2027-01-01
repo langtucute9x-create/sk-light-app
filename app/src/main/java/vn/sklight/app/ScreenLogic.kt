@@ -229,12 +229,12 @@ object ScreenLogic {
     private fun pushNav(pkg: String, dist: Int, road: String) {
         val s = NavState()
         s.on = true; s.dir = dirNow; s.distM = dist; s.street = road; s.pkg = pkg; s.time = System.currentTimeMillis()
-        AlertBridge.onNav(s)
+        CauDanDuong.onNav(s)
     }
 
     private fun navLost() {
         Limit.clearScreen(); S.appSpeed.intValue = -1; dirNow = '?'; dirRoad = ""; lastRoad = ""
-        AlertBridge.onNavOff()
+        CauDanDuong.onNavOff()
     }
 
     private fun shoot(pkg: String, arrow: Rect?, sign: Rect?, road: String, dist: Int, seek: Boolean = false, arrow2: Rect? = null) {

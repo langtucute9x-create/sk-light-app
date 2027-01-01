@@ -2,6 +2,8 @@ package vn.sklight.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,13 +23,16 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
@@ -45,7 +50,7 @@ fun SimCard() {
         GroupTitle(Icons.Filled.DirectionsCar, "Mô phỏng", 16)
         Spacer(Modifier.height(10.dp))
         // khung cảnh: cao theo bề ngang, nhưng không quá 62% chiều cao màn hình (màn hình xe nằm ngang)
-        val maxH = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
+        val maxH = (LocalWindowInfo.current.containerDpSize.height.value * 0.62f).dp
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val hh = minOf(maxWidth * (DH / DW), maxH).coerceAtLeast(220.dp)
             Box(Modifier.fillMaxWidth().height(hh).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B0E14))) {
@@ -64,11 +69,12 @@ fun SimCard() {
                 6 -> "Xe chạy 45 km/h, gặp biển cấm (cấm vượt...): đèn nháy 2 giây."
                 else -> "Xe chạy 45 km/h, giới hạn tụt từ 60 xuống 40: đèn nháy 2 giây."
             }
+            else if (k == 3 && !co(TinhNang.QUA_TOC_DO_BIEN)) "Xe chạy 45 km/h rồi vượt giới hạn ${Sim.LIMIT} km/h: số tốc độ đổi sang đỏ. Đèn trong xe không nháy, vì giới hạn lấy từ bản đồ mở chỉ để tham khảo."
             else if (k == 3) "Xe chạy 45 km/h rồi vượt giới hạn ${Sim.LIMIT} km/h: khu được chọn nháy, về dưới giới hạn thì tắt."
             else "Xe chạy tới chỗ rẽ. Đèn báo bắt đầu khi còn ${S.alertDist.intValue} m, " + (if (maxS > 0) "chạy tối đa $maxS giây." else "chạy tới khi qua chỗ rẽ."),
             12, color = Grey
         )
-        if (!S.connected.value) T("Chưa kết nối hộp: chỉ mô phỏng trên màn hình, đèn thật không sáng.", 12, color = Grey)
+        if (!S.connected.value && co(TinhNang.CANH_BAO_RE)) T("Chưa kết nối hộp: chỉ mô phỏng trên màn hình, đèn thật không sáng.", 12, color = Grey)
         Spacer(Modifier.height(10.dp))
         Grid(loaiMoPhong(), 3) { (label, v), m -> Chip(label, run && k == v, m, 44.dp, 12) { Sim.start(v) } }
         if (run) { Spacer(Modifier.height(8.dp)); OutlineBtn("Dừng mô phỏng", Modifier.fillMaxWidth()) { Sim.stop() } }
@@ -84,9 +90,9 @@ private fun SimStatus() {
     val ak = S.alertKind.intValue
     // đếm giờ đèn báo: ghi lại lúc đèn bắt đầu chạy
     var lit0 by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(ak, run) { lit0 = if (run && ak != 0) System.currentTimeMillis() else 0L }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(run) { while (run) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(100) } }
+    LaunchedEffect(ak, run) { lit0 = if (run && ak != 0) gio() else 0L }
+    var now by remember { mutableLongStateOf(gio()) }
+    LaunchedEffect(run) { while (run) { now = gio(); kotlinx.coroutines.delay(100) } }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // trạng thái đèn
         val txt = when {
@@ -103,6 +109,7 @@ private fun SimStatus() {
             ak == 9 -> "GẦN XE TRƯỚC · ĐÈN NHÁY"
             !run && S.navOn.value -> "Đang dẫn đường · ${S.navApp.value}"
             !run -> "Chọn một tình huống bên dưới"
+            k == 3 && Sim.speed.floatValue.toInt() > Sim.LIMIT -> "Đang vượt giới hạn ${Sim.LIMIT} km/h"
             k == 3 || k >= 4 -> "Đang chạy trong giới hạn"
             Sim.turn.floatValue > 0f -> "Đã qua chỗ rẽ · đèn về như cũ"
             Sim.dist.floatValue > S.alertDist.intValue -> "Chưa tới điểm báo trước (${S.alertDist.intValue} m)"
@@ -180,7 +187,7 @@ private fun Scene(modifier: Modifier) {
     val ak = S.alertKind.intValue
     val phase = S.alertPhase.value
     var clock by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { while (true) { clock = (System.currentTimeMillis() % 100000L) / 1000f; kotlinx.coroutines.delay(40) } }
+    LaunchedEffect(Unit) { while (true) { clock = (gio() % 100000L) / 1000f; kotlinx.coroutines.delay(40) } }
     val trav = Sim.travelled.floatValue
     val dist = Sim.dist.floatValue
     val kind = Sim.kind.intValue
@@ -203,19 +210,18 @@ private fun Scene(modifier: Modifier) {
     val pA = remember { Path() }
     val pB = remember { Path() }
     val pS = remember { Path() }
-    val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; isFakeBoldText = true } }
+    val chuVe = rememberTextMeasurer()
     Canvas(modifier) {
         val sc = size.width / DW
         val vh = size.height / sc
         val oy = if (vh < DH) -(DH - vh) * 0.85f else 0f      // khung thấp: cắt chủ yếu phần trời, giữ nội thất
-        val nc = drawContext.canvas.nativeCanvas
         fun addQuad(p: Path, a: Offset, b: Offset, c: Offset, d: Offset) { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); p.lineTo(c.x, c.y); p.lineTo(d.x, d.y); p.close() }
         fun quad(a: Offset, b: Offset, c: Offset, d: Offset, col: Color) { path.reset(); addQuad(path, a, b, c, d); drawPath(path, col) }
         fun ln(a: Offset, b: Offset, w: Float, col: Color) = drawLine(col, a, b, w, StrokeCap.Round)
         fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, col: Color) = drawRoundRect(col, Offset(x, y), Size(w, h), CornerRadius(r))
-        fun text(t: String, x: Float, y: Float, sz: Float, col: Int, align: android.graphics.Paint.Align = android.graphics.Paint.Align.CENTER) {
-            paint.textSize = sz; paint.color = col; paint.textAlign = align
-            nc.drawText(t, x, y + sz * 0.35f, paint)
+        fun text(t: String, x: Float, y: Float, sz: Float, col: Color) {
+            val l = chuVe.measure(t, TextStyle(color = col, fontSize = (sz / (density * fontScale)).sp, fontWeight = FontWeight.Bold), softWrap = false)
+            drawText(l, topLeft = Offset(x - l.size.width / 2f, y + sz * 0.35f - l.firstBaseline))
         }
         val tsd = if (kind == 1) -1f else 1f
 
@@ -372,7 +378,7 @@ private fun Scene(modifier: Modifier) {
                 ln(pt(-6f, sz), pt(-6f, sz, 6.6f), lw, Color(0xFF5D6470)); ln(pt(6f, sz), pt(6f, sz, 6.6f), lw, Color(0xFF5D6470))
                 quad(pt(-6f, sz, 6.8f), pt(6f, sz, 6.8f), pt(6f, sz, 6.2f), pt(-6f, sz, 6.2f), Color(0xFF6D7482))
                 quad(pt(-2f, sz, 6.2f), pt(2f, sz, 6.2f), pt(2f, sz, 4.9f), pt(-2f, sz, 4.9f), Color(0xFF1E56C8))
-                if (0.7f * s1 > 8f) { val tp = pt(0f, sz, 5.55f); text(if (kind == 5) "ĐÈN ĐỎ" else "CAMERA", tp.x, tp.y, 0.7f * s1, android.graphics.Color.WHITE) }
+                if (0.7f * s1 > 8f) { val tp = pt(0f, sz, 5.55f); text(if (kind == 5) "ĐÈN ĐỎ" else "CAMERA", tp.x, tp.y, 0.7f * s1, Color.White) }
                 quad(pt(3f, sz, 6.2f), pt(4f, sz, 6.2f), pt(4f, sz, 5.5f), pt(3f, sz, 5.5f), Color(0xFF1F2430))
                 drawCircle(if (kind == 5) Color(0xFFFF3B30) else Color(0xFF66B0FF), max(1.5f, 0.22f * s1), pt(3.5f, sz, 5.85f))
             }
@@ -381,7 +387,7 @@ private fun Scene(modifier: Modifier) {
                 ln(pt(6.3f, sz), pt(6.3f, sz, 3f), max(2f, 0.14f * s2), Color(0xFF6B7385))
                 val c2 = pt(6.3f, sz, 3.4f); val r2 = max(5f, 0.85f * s2)
                 drawCircle(Color.White, r2, c2); drawCircle(Color(0xFFE53935), r2, c2, style = Stroke(r2 * 0.26f))
-                if (r2 > 7f) text(if (kind == 6) "✕" else if (dist < 60f) "40" else "60", c2.x, c2.y, r2 * 0.9f, android.graphics.Color.parseColor("#111111"))
+                if (r2 > 7f) text(if (kind == 6) "✕" else if (dist < 60f) "40" else "60", c2.x, c2.y, r2 * 0.9f, Color(0xFF111111))
             }
             if (hasSign) { if (d2 <= sz) veh(-3.5f, d2, false); if (d1 <= sz) veh(0f, d1, true) }
         }
@@ -503,7 +509,7 @@ private fun Scene(modifier: Modifier) {
             halo(400f, 392f, 300f, 0.3f, zl1, idle1, bf1, 0.28f); halo(880f, 392f, 300f, 0.7f, zl1, idle1, bf1, 0.28f)
             drawOval(Color(0xFF08090D), Offset(336f, 346f), Size(188f, 56f))
             for (gx in floatArrayOf(398f, 462f)) { drawCircle(Color(0xFF0D0D12), 17f, Offset(gx, 378f)); drawCircle(Color(0xFFFF7A1A), 17f, Offset(gx, 378f), style = Stroke(2.5f)) }
-            val na = Math.toRadians((150.0 + 240.0 * (speed / 160f).coerceIn(0f, 1f)))
+            val na = (150.0 + 240.0 * (speed / 160f).coerceIn(0f, 1f)) * PI / 180
             ln(Offset(398f, 378f), Offset(398f + (kotlin.math.cos(na) * 13).toFloat(), 378f + (sin(na) * 13).toFloat()), 2.5f, Color(0xFFFF3B30))
             ln(Offset(462f, 378f), Offset(472f, 366f), 2.5f, Color(0xFFFF3B30))
             rrect(760f, 372f, 240f, 20f, 6f, Color(0xFF23252E))
@@ -560,7 +566,7 @@ fun DriverSimCard() {
     Card {
         GroupTitle(Icons.Filled.DirectionsCar, "Mô phỏng", 16)
         Spacer(Modifier.height(10.dp))
-        val maxH = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+        val maxH = (LocalWindowInfo.current.containerDpSize.height.value * 0.5f).dp
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val hh = minOf(maxWidth * (DH / DW), maxH).coerceAtLeast(200.dp)
             Box(Modifier.fillMaxWidth().height(hh).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B0E14))) {
@@ -602,4 +608,37 @@ fun DriverSimCard() {
         else FillBtn("Bắt đầu mô phỏng", Icons.Filled.DirectionsCar, Pink, Modifier.fillMaxWidth()) { DriverSim.play(if (DriverSim.BANDS.any { it.first == DriverSim.speed.intValue }) DriverSim.speed.intValue else 80) }
     }
     DisposableEffect(Unit) { onDispose { DriverSim.stop() } }
+}
+
+/** Các tình huống mô phỏng được, chỉ gồm cảnh báo mà [ban] có. iPhone không đọc được app bản đồ nên chỉ xem được quá tốc độ. */
+fun loaiMoPhong(ban: Ban = Cong.ban): List<Pair<String, Int>> = listOf(
+    Triple("Rẽ trái", 1, TinhNang.CANH_BAO_RE), Triple("Rẽ phải", 2, TinhNang.CANH_BAO_RE), Triple("Quá tốc độ", 3, TinhNang.QUA_TOC_DO_BIEN),
+    Triple("Camera", 4, TinhNang.CAMERA_PHAT_NGUOI), Triple("Camera đèn đỏ", 5, TinhNang.CAMERA_DEN_DO),
+    Triple("Biển cấm", 6, TinhNang.BIEN_CAM), Triple("Giới hạn giảm", 7, TinhNang.GIOI_HAN_GIAM)
+).filter { co(it.third, ban) || (it.second == 3 && !co(TinhNang.CANH_BAO_RE, ban)) }.map { it.first to it.second }
+
+/** Chỗ biển giới hạn khi bản đồ mở chưa có số cho đoạn đang đi (1.4.182, chủ dự án yêu cầu: không để trống). */
+@Composable
+fun NoLimitTag(big: Boolean = false) {
+    Column(
+        Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xCC15161C)).border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(L.tr("Chưa có dữ liệu"), fontSize = (if (big) 14 else 11).sp, fontWeight = FontWeight.Bold, color = Color.White, fontFamily = Inter, maxLines = 1)
+        Text(L.tr("đoạn này"), fontSize = (if (big) 12 else 10).sp, color = Color(0xFFB8BCC6), fontFamily = Inter, maxLines = 1)
+    }
+}
+
+/** Thẻ tra giới hạn tốc độ theo vị trí, cuối trang Dẫn đường. */
+@Composable
+fun TheGioiHan(khiDoi: () -> Unit, them: @Composable () -> Unit = {}) {
+    Card {
+        SwitchRow("Tra giới hạn tốc độ theo vị trí", if (co(TinhNang.DOC_MAN_HINH)) "Dùng khi không đọc được biển từ app bản đồ. Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu."
+            else "Chỉ hiện biển, không nháy đèn vì có thể lấy nhầm đường bên cạnh. Cần mạng; gửi vị trí xe tới máy chủ Overpass của bên thứ ba (dữ liệu OpenStreetMap), nhiều đoạn đường chưa có dữ liệu.", S.limitOsm.value) { S.limitOsm.value = it; S.saveSettings(); khiDoi(); if (!it) Limit.clearOsm() }
+        if (S.limitOsm.value) {
+            them()
+            T(if (S.limitNote.value.isEmpty()) "Chưa tra lần nào (cần xe chạy trên 5 km/h và có GPS)." else S.limitNote.value, 11, color = Grey)
+            if (S.uiStarted && Limit.source == 2) T("Biển nổi OSM đang bị ẩn vì SK Light đang hiện trên màn hình (kể cả khi chia đôi màn hình).", 11, color = Grey)
+        }
+    }
 }

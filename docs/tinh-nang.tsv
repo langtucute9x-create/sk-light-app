@@ -55,8 +55,8 @@ Cảnh báo camera vượt đèn đỏ	Không	Không	Có
 Cảnh báo biển cấm (cấm vượt...)	Không	Không	Có	
 Cảnh báo giới hạn tốc độ giảm	Không	Không	Có	
 Chụp mẫu màn hình bản đồ (gửi người sửa)	Không	Không	Có	
-Mô phỏng cảnh báo	Có	Có	Có	iPhone: chưa có
-Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Một phần	Có	iPhone: chưa có
+Mô phỏng cảnh báo	Có	Có	Có	iPhone: chỉ có tình huống quá tốc độ, chưa thử máy thật
+Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Một phần	Có	iPhone: hiện tốc độ và biển, không nháy đèn; chưa thử trên xe
 Liên kết SK Driver	Không	Không	Có	
 Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	
 Nút nổi và màn hình nổi	Không	Không	Có	

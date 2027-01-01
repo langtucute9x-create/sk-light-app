@@ -24,13 +24,6 @@ fun coTrangAndroid(trang: Int, ban: Ban): Boolean = when (trang) {
     else -> true
 }
 
-/** Các tình huống mô phỏng được, chỉ gồm cảnh báo mà [ban] có. */
-fun loaiMoPhong(ban: Ban = Cong.ban): List<Pair<String, Int>> = listOf(
-    Triple("Rẽ trái", 1, TinhNang.CANH_BAO_RE), Triple("Rẽ phải", 2, TinhNang.CANH_BAO_RE), Triple("Quá tốc độ", 3, TinhNang.QUA_TOC_DO_BIEN),
-    Triple("Camera", 4, TinhNang.CAMERA_PHAT_NGUOI), Triple("Camera đèn đỏ", 5, TinhNang.CAMERA_DEN_DO),
-    Triple("Biển cấm", 6, TinhNang.BIEN_CAM), Triple("Giới hạn giảm", 7, TinhNang.GIOI_HAN_GIAM)
-).filter { co(it.third, ban) }.map { it.first to it.second }
-
 /** Tắt cài đặt của những tính năng [ban] không có. Cần khi bản CH Play cài đè lên bản cũ đã bật nút nổi, màn hình chờ, tự chạy... */
 fun boPhanThieu(ban: Ban = Cong.ban) {
     fun tat(t: TinhNang, vararg c: MutableState<Boolean>) { if (!co(t, ban)) c.forEach { it.value = false } }

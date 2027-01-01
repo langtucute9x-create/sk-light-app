@@ -132,13 +132,10 @@ object SA {
         Cong.duocDieuKhien = { Act.canControl() }
         ganNhom()
         Cong.noiKem = { mac, san, rot -> NoiKemAndroid(app, mac, san, rot) }
-        Cong.denBao = { AlertBridge.lit(it) }
-        Cong.mauBao = { AlertBridge.showOf(it) }
         Cong.khungRieng = { d -> khungRieng(d) }
         Cong.dangGhiXe = { GhiXe.on }
         Cong.thamSo9C = { GhiXe.askParam() }
         Cong.khiTrangThaiXe = { GhiXe.onStatus(it) }
-        Cong.dangMoPhong = { Sim.running.value }
         Cong.luuThem = { luu(it) }
         Cong.doiDemo = { on -> Act.demo(on) }
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
@@ -146,7 +143,9 @@ object SA {
         Cong.daKichHoat = { Act.ok.value }
         Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
         ganDongRieng()
-        Cong.nguonGioiHan = { Limit.source }
+        ganCanhBao(); Limit.goiOsm = ::goiOsmAndroid; Limit.khiDoi = { LimitSign.sync() }
+        AlertBridge.baoDriver = { DriverLink.kind() }
+        DriverSim.tinHieu = { lv, d, m -> DriverLink.onSignal(lv, d, 0L, 0L, true, m) }; DriverSim.het = { DriverLink.endSim() }
         ganPhanXe(app)
         (may as? MayAndroid)?.let { m -> m.doc = { Speaker.say(app, it, force = true) }; m.docLoi = { Speaker.err(app, it) } }
         phimTho = { PhimTho(it) }

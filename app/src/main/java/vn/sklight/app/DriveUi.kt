@@ -476,14 +476,3 @@ fun IdleScreen(wide: Boolean, preview: Boolean = false) {
     }
 }
 
-/** Chỗ biển giới hạn khi bản đồ mở chưa có số cho đoạn đang đi (1.4.182, chủ dự án yêu cầu: không để trống). */
-@Composable
-fun NoLimitTag(big: Boolean = false) {
-    Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xCC15161C)).border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(L.tr("Chưa có dữ liệu"), fontSize = (if (big) 14 else 11).sp, fontWeight = FontWeight.Bold, color = Color.White, fontFamily = Inter, maxLines = 1)
-        Text(L.tr("đoạn này"), fontSize = (if (big) 12 else 10).sp, color = Color(0xFFB8BCC6), fontFamily = Inter, maxLines = 1)
-    }
-}

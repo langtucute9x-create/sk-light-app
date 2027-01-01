@@ -40,13 +40,13 @@ fun khoiDong() {
     daMo = true
     may = MayIos(); TheoMang.chay(); ganKichHoat(); DongRieng.ungDung = { ResetBoxRow() }; S.nap(); Act.init()
     ganNhom(); Cong.noiKem = { ma, san, rot -> link.noiKem(ma, san, rot) }; Group.init()
-    duongNap = hop; ganNap { hop }; chonTep = { xong -> { moChonTep(xong) } }
+    ganCanhBao(); duongNap = hop; ganNap { hop }; chonTep = { xong -> { moChonTep(xong) } }
     Cong.coTrang = { it in TRANG_IPHONE }
     link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) ChayNen.vao() } }
     ChayNen.xinThem = ::xinThemGio
-    nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
+    nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); ViTri.bat(); S.autoConnect() }
     nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
-    nghe(UIApplicationDidEnterBackgroundNotification) { ChayNen.vao() }
+    nghe(UIApplicationDidEnterBackgroundNotification) { ViTri.tat(); ChayNen.vao() }
     nghe(UIApplicationWillEnterForegroundNotification) { ChayNen.ra(); traGio() }
     S.chay(hop)
 }
@@ -87,6 +87,7 @@ private fun nghe(ten: String?, viec: () -> Unit) { NSNotificationCenter.defaultC
 
 /** Phần cắm vào khung chung trên iPhone. Để trống phần nào thì phần đó ẩn hẳn. */
 fun phanIphone() = PhanRieng(
+    trangDanDuong = trangDanDuongIphone(),
     trangTrangThai = TrangRieng({ CarStatusPage(false) }, { _, _ ->
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 10.dp)) { CarStatusPage(false) }
     }),

@@ -1,9 +1,7 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
-import java.util.regex.Pattern
+import kotlin.math.roundToInt
+
 
 /**
  * Cảnh báo bằng đèn, chỉ dùng lệnh màu (01).
@@ -12,66 +10,39 @@ import java.util.regex.Pattern
  * 8 quá gần xe trước, 9 gần xe trước (hai loại này lấy từ app SK Driver, xem DriverLink).
  */
 object AlertBridge {
-    private val h = Handler(Looper.getMainLooper())
     private var kind = 0
     private var testUntil = 0L
     private var testKind = 0
-    private val SPEED = Pattern.compile("(\\d{2,3})\\s*km\\s*/\\s*h", Pattern.CASE_INSENSITIVE)
 
-    @JvmStatic fun onNav(s: NavState) { if (Sim.running.value) return; applyNav(s) }
+    /** Dữ liệu dẫn đường thật: hướng (L trái, R phải, U quay đầu...), khoảng cách mét, tên đường, mã app. Gọi được từ mọi luồng. */
+    fun nav(dir: String, dist: Int, street: String, app: String) { if (!Sim.running.value) applyNav(dir, dist, street, app) }
+    fun navOff() { if (!Sim.running.value) simOff() }
     /** Dữ liệu dẫn đường giả của trang Mô phỏng; đi qua đúng bộ cảnh báo thật. */
-    fun simNav(s: NavState) = applyNav(s)
-    fun simOff() { h.post { S.navOn.value = false; S.navDist.intValue = -1; evaluate() } }
+    fun simNav(dir: String, dist: Int, street: String) = applyNav(dir, dist, street, "")
+    fun simOff() { henGio.sau(0) { S.navOn.value = false; S.navDist.intValue = -1; evaluate() } }
 
-    private fun applyNav(s: NavState) {
-        h.post {
+    private fun applyNav(dir: String, dist: Int, street: String, app: String) {
+        henGio.sau(0) {
             S.navOn.value = true
-            S.navDir.value = s.dir.toString()
-            S.navDist.intValue = s.distM
-            S.navStreet.value = s.street ?: ""
-            S.navApp.value = s.pkg ?: ""
+            S.navDir.value = dir
+            S.navDist.intValue = dist
+            S.navStreet.value = street
+            S.navApp.value = app
             evaluate()
         }
     }
+    /** SK Driver đang cần báo gì: 8 quá gần, 9 gần, 0 không. Chỉ Android gán. */
+    var baoDriver: () -> Int = { 0 }
 
     /** Tính lại cảnh báo khi tốc độ hoặc giới hạn thay đổi. */
-    @JvmStatic fun refresh() { h.post { evaluate() } }
-
-    @JvmStatic fun onNavOff() { if (Sim.running.value) return; h.post { S.navOn.value = false; S.navDist.intValue = -1; evaluate() } }
-
-    /** Ghi lại thông báo thô của app dẫn đường để xem trong trang Dẫn đường. */
-    @JvmStatic fun onRaw(s: NavState) {
-        val parts = listOf(s.title, s.text, s.sub, s.big).map { it ?: "" }.filter { it.isNotEmpty() }
-        if (parts.isEmpty()) return
-        val body = parts.joinToString(" | ")
-        val line = (s.pkg ?: "") + ": " + body
-        val m = SPEED.matcher(body)
-        val kmh = if (m.find()) m.group(1)?.toIntOrNull() ?: 0 else 0
-        h.post {
-            if (SA.navLog.firstOrNull() != line) {
-                SA.navLog.add(0, line)
-                while (SA.navLog.size > 15) SA.navLog.removeAt(SA.navLog.size - 1)
-            }
-            if (kmh > 0) SA.signSeen.value = "$kmh km/h (${s.pkg})"
-        }
-    }
-
-    /** Ghi thông báo thô đủ trường (kể cả khi không có chữ tiêu đề/nội dung) để dò app dẫn đường như Vietmap S2OBU. */
-    @JvmStatic fun onDump(line: String) {
-        h.post {
-            if (SA.navDump.firstOrNull() != line) {
-                SA.navDump.add(0, line)
-                while (SA.navDump.size > 8) SA.navDump.removeAt(SA.navDump.size - 1)
-            }
-        }
-    }
+    fun refresh() { henGio.sau(0) { evaluate() } }
 
     /** Thử nháy trong 4 giây. */
     fun test(k: Int) {
         if (!S.connected.value) { toast("Chưa kết nối hộp đèn."); return }
-        testKind = k; testUntil = System.currentTimeMillis() + 4000
+        testKind = k; testUntil = gio() + 4000
         evaluate()
-        h.postDelayed({ evaluate() }, 4100)
+        henGio.sau(4100) { evaluate() }
     }
 
     /** Khu [zone] (1 hoặc 2) có đang nháy trong cảnh báo hiện tại không. */
@@ -101,27 +72,27 @@ object AlertBridge {
     private fun evOn(k: Int) = Sim.running.value && Sim.kind.intValue == k || when (k) {
         4 -> S.camWarn.value; 5 -> S.redCamWarn.value; 6 -> S.banWarn.value; 7 -> S.limitChgWarn.value; else -> false }
     /** Một biển cảnh báo vừa thấy. Bật công tắc tương ứng thì nháy đèn ngắn. */
-    @JvmStatic fun event(k: Int) {
+    fun event(k: Int) {
         val e = EV[k] ?: return
-        h.post {
-            val now = System.currentTimeMillis()
-            if (Sim.running.value && Sim.kind.intValue != k) return@post          // đang mô phỏng loại khác
-            if (!evOn(k) || now - evLast[k] < e[2] + e[3] || now < evUntil) return@post
+        henGio.sau(0) {
+            val now = gio()
+            if (Sim.running.value && Sim.kind.intValue != k) return@sau          // đang mô phỏng loại khác
+            if (!evOn(k) || now - evLast[k] < e[2] + e[3] || now < evUntil) return@sau
             evLast[k] = now; evKind = k; evUntil = now + e[2]
-            h.postDelayed({ evaluate() }, e[2] + 60)
+            henGio.sau(e[2] + 60) { evaluate() }
             evaluate()
         }
     }
     /** Dừng mô phỏng: xoá cảnh báo biển đang chạy và thời gian nghỉ. */
-    fun evClear() { h.post { evUntil = 0; evKind = 0; evLast.fill(0); evaluate() } }
+    fun evClear() { henGio.sau(0) { evUntil = 0; evKind = 0; evLast.fill(0); evaluate() } }
 
     private var expiredKind = 0                   // bên rẽ đã hết thời gian báo, không báo lại cho tới khi qua chỗ rẽ
-    private val expire = Runnable {
-        if (System.currentTimeMillis() >= testUntil && (kind == 1 || kind == 2)) { expiredKind = kind; evaluate() }
+    private val expire: Viec = Viec {
+        if (gio() >= testUntil && (kind == 1 || kind == 2)) { expiredKind = kind; evaluate() }
     }
 
     private fun wanted(): Int {
-        if (System.currentTimeMillis() < testUntil) return testKind
+        if (gio() < testUntil) return testKind
         val d = S.navDist.intValue
         var turn = 0
         // đang mô phỏng thì chỉ xét đúng loại đang mô phỏng: dữ liệu dẫn đường / tốc độ thật không được chen vào
@@ -133,12 +104,12 @@ object AlertBridge {
         }
         if (turn == 0) expiredKind = 0
         // SK Driver: Quá gần (8) chen trước mọi cảnh báo; Gần (9) nhường báo rẽ, biển và quá tốc độ khi bật "Nhường cảnh báo rẽ"
-        val dk = if (simK == 0) DriverLink.kind() else 0
+        val dk = if (simK == 0) baoDriver() else 0
         if (dk == 8 || (dk == 9 && !S.drvYield.value)) return dk
         if (turn != 0 && turn != expiredKind) return turn
-        if (System.currentTimeMillis() < evUntil) return evKind
+        if (gio() < evUntil) return evKind
         // Quá tốc độ: vượt giới hạn quá 3 km/h thì báo, xuống bằng giới hạn thì tắt
-        if (simK == 3) return if (Math.round(Sim.speed.floatValue) > (if (kind == 3) Sim.LIMIT else Sim.LIMIT + 3)) 3 else 0
+        if (simK == 3) return if (co(TinhNang.QUA_TOC_DO_BIEN) && Sim.speed.floatValue.roundToInt() > (if (kind == 3) Sim.LIMIT else Sim.LIMIT + 3)) 3 else 0
         val lim = S.speedLimit.intValue
         // 1.4.263: giới hạn lấy từ bản đồ mở (OpenStreetMap) chỉ hiện biển, không nháy đèn (xem Upg.speedAlert)
         if (simK == 0 && S.speedWarn.value && Upg.speedAlert(Limit.source, lim, S.carSpeed(), kind == 3)) return 3
@@ -157,14 +128,14 @@ object AlertBridge {
         // hoặc cả xe, giữ nguyên khi cảnh báo chỉ chạy ở khu vực 2. Cảnh báo xong trả về đúng mức đang đặt (xem stop()).
         // Chỉ gửi mức sáng tạm cho hộp, không đổi S.bri. Gửi lại hai lần sau khi hộp đã đổi sang hiệu ứng / màu cảnh báo.
         boost()
-        for (d in longArrayOf(250, 1100)) h.postDelayed({ if (kind == k) boost() }, d)
+        for (d in longArrayOf(250, 1100)) henGio.sau(d) { if (kind == k) boost() }
         // Không dùng lệnh cấu hình cửa (04) để nháy: nó làm lệch đồng bộ hộp với xe.
         if (S.txt.value) { txStart(k); return }
         if (k == 1 || k == 2) {
             // Sắp rẽ: chỉ dùng kiểu đèn chạy theo hướng rẽ (đã bỏ kiểu nháy vàng cả xe). Chưa đọc được hướng chạy từ hộp thì hỏi lại rồi thử tiếp.
             S.alertPhase.value = true
             tryFlow(k, 4)
-            if (S.alertMaxSec.intValue > 0 && System.currentTimeMillis() >= testUntil) h.postDelayed(expire, S.alertMaxSec.intValue * 1000L)
+            if (S.alertMaxSec.intValue > 0 && gio() >= testUntil) expire.sau(S.alertMaxSec.intValue * 1000L)
             return
         }
         // Nháy bằng lệnh màu. Cảnh báo có khu vực 1 thì đưa hộp về Đơn sắc trước. Cảnh báo CHỈ ở khu vực 2 mà hộp đang chạy hiệu ứng thường (1..99,
@@ -173,7 +144,7 @@ object AlertBridge {
         keptFx = zoneOf(k) == 2 && m in 1..99 && m !in CHASE
         if (m != 0 && !keptFx) S.ble.send(Protocol.effect(S.sens.intValue, S.m1, 0, 0, S.speed.intValue), 3)
         S.alertPhase.value = false
-        h.post(tick)
+        tick.sau(0)
     }
 
     // ---- kiểu "đèn chạy theo hướng rẽ": hiệu ứng Trôi đa sắc kiểu 3 (vàng) của hộp, tốc độ tối đa, đổi hướng chạy theo bên rẽ ----
@@ -188,7 +159,7 @@ object AlertBridge {
     private fun tryFlow(k: Int, left: Int) {
         if (kind != k || flow) return
         if (startFlow(k) || left <= 0) return
-        h.postDelayed({ tryFlow(k, left - 1) }, 700)
+        henGio.sau(700) { tryFlow(k, left - 1) }
     }
 
     /** Trả về false nếu chưa đọc được hướng chạy từ hộp (đã gửi lệnh hỏi lại). */
@@ -207,7 +178,7 @@ object AlertBridge {
         // Chủ dự án báo (23/11): Kiểu 2 chạy ra Cuộn đủ màu kiểu 1 thay vì kiểu 3. Phỏng đoán: khi vừa đổi sang chế độ khác, hộp bỏ qua
         // tham số kiểu con ở khung đầu và chỉ nhận ở khung sau (ở trang Đèn người dùng luôn chạm ô chế độ rồi mới chạm kiểu con, tức hai khung).
         // Vì vậy gửi lại đúng khung đó thêm hai lần.
-        for (d in longArrayOf(300, 900)) h.postDelayed({ if (flow && kind == k) S.ble.send(fr, 3, true) }, d)
+        for (d in longArrayOf(300, 900)) henGio.sau(d) { if (flow && kind == k) S.ble.send(fr, 3, true) }
         return true
     }
 
@@ -237,15 +208,15 @@ object AlertBridge {
     }
     private fun unboost() {
         try { if (S.connected.value && S.on.value) S.sendBright() } catch (_: Exception) {}
-        h.postDelayed({ try { if (kind == 0 && S.connected.value && S.on.value) S.sendBright() } catch (_: Exception) {} }, 500)
+        henGio.sau(500) { try { if (kind == 0 && S.connected.value && S.on.value) S.sendBright() } catch (_: Exception) {} }
     }
 
     /** Kết thúc cảnh báo đang chạy: trả đèn về như cũ. */
     private fun stop() {
         if (txOn) { txStop(); return }
         if (kind != 0) unboost()
-        h.removeCallbacks(tick)
-        h.removeCallbacks(expire)
+        tick.huy()
+        expire.huy()
         S.alertPhase.value = false
         if (flow) { stopFlow(); return }
         if (kind == 0) return
@@ -255,36 +226,35 @@ object AlertBridge {
 
     private var step = 0
     private fun dimRgb(c: Int, f: Float): Int = ((((c shr 16) and 255) * f).toInt() shl 16) or ((((c shr 8) and 255) * f).toInt() shl 8) or ((c and 255) * f).toInt()
-    private val tick = object : Runnable {
-        override fun run() {
-            if (kind < 3) return                       // rẽ chạy bằng hiệu ứng hộp; còn lại nháy bằng lệnh màu
-            // quá tốc độ: tự xét lại theo từng nhịp nháy, để GPS mất sóng (không còn số mới báo về) thì cảnh báo cũng tắt
-            // SK Driver (8, 9) cũng tự xét lại theo nhịp: mất tín hiệu hoặc đổi mức thì dừng / đổi ngay
-            if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
-            // kiểu Thở (chỉ loại 8, 9): màu sáng dần rồi tối dần theo 14 nấc, mỗi nấc 130 ms
-            val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
-            var f = 1f
-            if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
-            val on = if (breathe) f >= 0.5f else !S.alertPhase.value
-            S.alertPhase.value = on
-            // Quá tốc độ: khu được chọn nháy đỏ
-            val ev = EV[kind]
-            val v = if (breathe) dimRgb(colorOf(kind), f) else if (on) colorOf(kind) else 0x000000
-            val uni = S.czone.intValue == 0
-            val b1 = if (uni) S.col[0] else S.col[1]
-            val b2 = if (uni) S.col[0] else S.col[2]
-            val z = zoneOf(kind)
-            val c1 = if (z == 0 || z == 1) v else b1
-            val c2 = if (z == 0 || z == 2) v else b2
-            if (keptFx) {
-                // Hộp đang chạy hiệu ứng ở khu vực 1: chủ dự án thử 26/11 thấy khu vực 2 nhận màu cảnh báo nhưng KHÔNG nháy theo lệnh màu sáng / tắt.
-                // Nên giữ màu cảnh báo ở khu vực 2 và nháy bằng độ sáng khu vực 2 (tối đa <-> 0); khu vực 1 giữ mức đang đặt.
-                S.ble.send(Protocol.color(false, b1, colorOf(kind), S.invert.value), 2)
-                val k1 = if (S.zone.intValue == 0) S.bri[0] else S.bri[1]
-                S.ble.send(Protocol.bright(true, false, k1, if (breathe) (f * 100).toInt() else if (on) 100 else 0), 1, true)
-            } else S.ble.send(Protocol.color(z == 0, c1, c2, S.invert.value), 2)
-            h.postDelayed(this, if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
-        }
+    private val tick: Viec = Viec { tickChay() }
+    private fun tickChay() {
+        if (kind < 3) return                       // rẽ chạy bằng hiệu ứng hộp; còn lại nháy bằng lệnh màu
+        // quá tốc độ: tự xét lại theo từng nhịp nháy, để GPS mất sóng (không còn số mới báo về) thì cảnh báo cũng tắt
+        // SK Driver (8, 9) cũng tự xét lại theo nhịp: mất tín hiệu hoặc đổi mức thì dừng / đổi ngay
+        if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
+        // kiểu Thở (chỉ loại 8, 9): màu sáng dần rồi tối dần theo 14 nấc, mỗi nấc 130 ms
+        val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
+        var f = 1f
+        if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
+        val on = if (breathe) f >= 0.5f else !S.alertPhase.value
+        S.alertPhase.value = on
+        // Quá tốc độ: khu được chọn nháy đỏ
+        val ev = EV[kind]
+        val v = if (breathe) dimRgb(colorOf(kind), f) else if (on) colorOf(kind) else 0x000000
+        val uni = S.czone.intValue == 0
+        val b1 = if (uni) S.col[0] else S.col[1]
+        val b2 = if (uni) S.col[0] else S.col[2]
+        val z = zoneOf(kind)
+        val c1 = if (z == 0 || z == 1) v else b1
+        val c2 = if (z == 0 || z == 2) v else b2
+        if (keptFx) {
+            // Hộp đang chạy hiệu ứng ở khu vực 1: chủ dự án thử 26/11 thấy khu vực 2 nhận màu cảnh báo nhưng KHÔNG nháy theo lệnh màu sáng / tắt.
+            // Nên giữ màu cảnh báo ở khu vực 2 và nháy bằng độ sáng khu vực 2 (tối đa <-> 0); khu vực 1 giữ mức đang đặt.
+            S.ble.send(Protocol.color(false, b1, colorOf(kind), S.invert.value), 2)
+            val k1 = if (S.zone.intValue == 0) S.bri[0] else S.bri[1]
+            S.ble.send(Protocol.bright(true, false, k1, if (breathe) (f * 100).toInt() else if (on) 100 else 0), 1, true)
+        } else S.ble.send(Protocol.color(z == 0, c1, c2, S.invert.value), 2)
+        tick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
     }
 
     // ===== hộp ATW / RCH (lệnh chữ): cảnh báo bằng lệnh của Tx; nhóm đồng bộ nhận theo (Group.mirror) =====
@@ -293,7 +263,7 @@ object AlertBridge {
     // Hết cảnh báo: trả lại chế độ, màu, độ sáng, hướng và tốc độ chạy đang đặt trên app.
     private var txOn = false
     private fun tsend(s: String) = S.ble.sendText(s)
-    private fun hex6(c: Int) = "%06X".format(c and 0xFFFFFF)
+    private fun hex6(c: Int) = hex(c and 0xFFFFFF, 6)
 
     private fun txStart(k: Int) {
         txOn = true
@@ -301,40 +271,39 @@ object AlertBridge {
             S.alertPhase.value = true
             val rev = S.txTurnRev.value
             val dir = if ((k == 1) != rev) 0 else 1
-            for (d in longArrayOf(0, 400)) h.postDelayed({
-                if (kind != k || !txOn) return@postDelayed
+            for (d in longArrayOf(0, 400)) henGio.sau(d) {
+                if (kind != k || !txOn) return@sau
                 tsend("<1100>"); tsend("<06FFC800>"); tsend("<0C0$dir>"); tsend("<0B05>"); tsend("<020009>")
-            }, d)
-            if (S.alertMaxSec.intValue > 0 && System.currentTimeMillis() >= testUntil) h.postDelayed(expire, S.alertMaxSec.intValue * 1000L)
+            }
+            if (S.alertMaxSec.intValue > 0 && gio() >= testUntil) expire.sau(S.alertMaxSec.intValue * 1000L)
             return
         }
         S.alertPhase.value = false
         tsend("<0800>"); tsend("<020009>")
-        h.post(txTick)
+        txTick.sau(0)
     }
 
-    private val txTick = object : Runnable {
-        override fun run() {
-            if (!txOn || kind < 3) return
-            if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
-            val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
-            var f = 1f
-            if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
-            val on = if (breathe) f >= 0.5f else !S.alertPhase.value
-            S.alertPhase.value = on
-            val v = hex6(if (breathe) dimRgb(colorOf(kind), f) else if (on) colorOf(kind) else 0)
-            when (S.alertZone[kind.coerceIn(0, 9)]) {
-                1 -> tsend("<10$v>")
-                2 -> tsend("<09$v>")
-                else -> tsend("<06$v>")
-            }
-            h.postDelayed(this, if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
+    private val txTick: Viec = Viec { txTickChay() }
+    private fun txTickChay() {
+        if (!txOn || kind < 3) return
+        if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
+        val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
+        var f = 1f
+        if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
+        val on = if (breathe) f >= 0.5f else !S.alertPhase.value
+        S.alertPhase.value = on
+        val v = hex6(if (breathe) dimRgb(colorOf(kind), f) else if (on) colorOf(kind) else 0)
+        when (S.alertZone[kind.coerceIn(0, 9)]) {
+            1 -> tsend("<10$v>")
+            2 -> tsend("<09$v>")
+            else -> tsend("<06$v>")
         }
+        txTick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
     }
 
     private fun txStop() {
         txOn = false
-        h.removeCallbacks(txTick); h.removeCallbacks(expire)
+        txTick.huy(); expire.huy()
         S.alertPhase.value = false
         tsend("<0C0${Tx.flowDir.intValue}>")
         tsend("<0B0${Tx.flowSpeed.intValue.coerceIn(1, 5)}>")
@@ -343,5 +312,11 @@ object AlertBridge {
         else { tsend("<06${hex6(Tx.col[0])}>"); tsend("<02000${Tx.bri[0].coerceIn(1, 9)}>") }
     }
 
-    private fun toast(t: String) = Notice.show(SA.app, L.tr(t), true)
+    private fun toast(t: String) = Notice.show(L.tr(t), true)
+}
+
+/** Nối bộ cảnh báo vào phần chung; gọi một lần lúc mở app. */
+fun ganCanhBao() {
+    Cong.denBao = { AlertBridge.lit(it) }; Cong.mauBao = { AlertBridge.showOf(it) }
+    Cong.dangMoPhong = { Sim.running.value }; Cong.nguonGioiHan = { Limit.source }
 }

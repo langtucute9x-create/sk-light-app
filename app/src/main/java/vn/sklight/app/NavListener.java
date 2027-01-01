@@ -47,7 +47,7 @@ public class NavListener extends NotificationListenerService {
     @Override public void onListenerDisconnected() {
         connected = false;
         // 1.4.263: mất quyền đọc thông báo thì không giữ trạng thái dẫn đường cũ
-        try { if (navKey != null) { navKey = null; lastNav = new NavState(); AlertBridge.onNavOff(); } } catch (Throwable t) { Log.w(TAG, "disc", t); }
+        try { if (navKey != null) { navKey = null; lastNav = new NavState(); CauDanDuong.onNavOff(); } } catch (Throwable t) { Log.w(TAG, "disc", t); }
     }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
@@ -62,7 +62,7 @@ public class NavListener extends NotificationListenerService {
                 s.pkg = sbn.getPackageName();
                 s.time = System.currentTimeMillis();
                 lastNav = s;
-                AlertBridge.onNavOff();
+                CauDanDuong.onNavOff();
             }
         } catch (Throwable t) {
             Log.w(TAG, "removed", t);
@@ -76,14 +76,14 @@ public class NavListener extends NotificationListenerService {
         if (pkg == null || pkg.equals(getPackageName())) return;
         remember(pkg);
         if (!Prefs.allApps(this) && !isMapApp(pkg)) return;
-        AlertBridge.onDump(dump(pkg, sbn.getNotification()));
+        CauDanDuong.onDump(dump(pkg, sbn.getNotification()));
         NavState s = NavParser.parse(this, pkg, sbn.getNotification());
         lastRaw = s;
-        AlertBridge.onRaw(s);
+        CauDanDuong.onRaw(s);
         if (!s.on) return;
         navKey = sbn.getKey();
         lastNav = s;
-        AlertBridge.onNav(s);
+        CauDanDuong.onNav(s);
     }
 
     /** Gom mọi trường chữ của thông báo (kênh, loại, extras) thành một dòng để kiểm tra. */
