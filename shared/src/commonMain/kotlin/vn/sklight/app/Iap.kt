@@ -1,7 +1,6 @@
 package vn.sklight.app
 
-import android.os.Handler
-import android.os.Looper
+import kotlin.concurrent.Volatile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -21,12 +20,11 @@ import androidx.compose.runtime.setValue
  * Đã nạp thành công trên hộp thật (12/2026). Nạp giữa chừng mà mất kết nối thì theo app gốc hộp sẽ tự gửi lại loại 01 khi nối lại, nạp tiếp được.
  */
 object Iap {
-    private val h = Handler(Looper.getMainLooper())
     @Volatile var busy = false                     // đang nạp: BleLed chặn mọi lệnh khác
         set(v) {
             // 11/12/2026: app cũ LAMP&FRGN xin kết nối ưu tiên cao (requestConnectionPriority HIGH), nạp hết 3 phút; SK Light không xin, mất 13–15 phút.
             // Bật khi bắt đầu nạp, trả về cân bằng khi xong / dừng / lỗi.
-            if (field != v) { field = v; val ok = SA.ble.priority(v); if (v) add("Xin kết nối ưu tiên cao: " + if (ok) "được" else "máy không nhận") }
+            if (field != v) { field = v; val ok = duongNap.priority(v); if (v) add("Xin kết nối ưu tiên cao: " + if (ok) "được" else "máy không nhận") }
         }
     var status by mutableStateOf("")
     var iapVer by mutableStateOf("")
@@ -61,7 +59,7 @@ object Iap {
         val len = d[4].toInt() and 0xFF
         val off = ((d[5].toInt() and 0xFF) shl 16) or ((d[6].toInt() and 0xFF) shl 8) or (d[7].toInt() and 0xFF)
         if (len > S.ble.mtu - 3 - 8) return null
-        val now = System.currentTimeMillis()
+        val now = gio()
         lastRx = now
         if (fast && off == lastOff && now - lastOffMs < 150) { skipped++; return null }      // nạp nhanh: hộp đã được báo nhận nên chỉ bỏ khung hỏi trùng sát nhau
         lastOff = off; lastOffMs = now
@@ -72,13 +70,12 @@ object Iap {
         return Protocol.frame(0xD9, *out)
     }
 
-    private val tf = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
-    private fun add(s: String) { log.add(0, tf.format(java.util.Date()) + "  " + s); while (log.size > 300) log.removeAt(log.size - 1) }
-    private fun hex(b: ByteArray, n: Int = 12) = b.take(n).joinToString(" ") { "%02X".format(it) } + if (b.size > n) " …" else ""
+    private fun add(s: String) { log.add(0, gioMs() + "  " + s); while (log.size > 300) log.removeAt(log.size - 1) }
+    private fun hex(b: ByteArray, n: Int = 12) = b.take(n).joinToString(" ") { hex2(it.toInt()) } + if (b.size > n) " …" else ""
 
     /** Ghi khung thô hộp gửi về (mọi loại, không lọc) trong lúc nâng cấp và 30 giây sau khi hỏi phiên bản / bắt đầu. Gọi trên luồng chính. */
     @Volatile private var sniffUntil = 0L
-    fun sniffing() = busy || System.currentTimeMillis() < sniffUntil
+    fun sniffing() = busy || gio() < sniffUntil
     fun rawRx(d: ByteArray) { if (!busy && sniffing()) add("← " + hex(d, 40)) }      // đang nạp: không ghi từng khung (3 khung / đoạn làm nghẽn màn hình)
     /** Gửi một khung và ghi vào nhật ký (khung dữ liệu 83 chỉ ghi thưa, xem onFrame). */
     private fun tx(f: ByteArray, logIt: Boolean = true, key: Int = -1) { if (logIt) add("→ " + hex(f, 40)); S.ble.send(f, key) }
@@ -86,35 +83,35 @@ object Iap {
     fun setFile(name: String, data: ByteArray?) { fileName = name; file = data; if (data != null) add("Tệp: $name, ${data.size} byte") }
     fun hasFile() = (file?.size ?: 0) > 1024
     /** 1.4.263: đang trong một lượt nạp, tính cả lúc ngắt Bluetooth để nối lại (busy chưa bật). Dùng để giữ trang Nâng cấp và không ngắt hộp khi vuốt tắt app. */
-    fun active() = busy || SA.ble.rawNext || SA.ble.rawHold || System.currentTimeMillis() < doneUntil
+    fun active() = busy || duongNap.rawNext || duongNap.rawHold || gio() < doneUntil
     /** Vừa nạp xong, app sắp tự ngắt rồi nối lại hộp: giữ trang Nâng cấp tới lúc đó. */
     @Volatile private var doneUntil = 0L
     /** 1.4.263: lý do tệp đang chọn không nạp được vào hộp đang nối (null = được). Xem Upg.problem. */
     fun fileProblem(): String? = file?.let { Upg.problem(it, X.canModel) }
     /** sha256 của tệp đang chọn (chữ thường), rỗng nếu chưa có tệp. */
-    fun fileSha(): String = file?.let { f -> java.security.MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } } ?: ""
+    fun fileSha(): String = file?.let { f -> sha256Hex(f) } ?: ""
 
     /** Hỏi phiên bản bộ nạp và phiên bản phần mềm CAN (chỉ đọc). */
     fun askVersions() {
         if (!S.connected.value) return
-        sniffUntil = System.currentTimeMillis() + 30000
+        sniffUntil = gio() + 30000
         add("Hỏi phiên bản (06, 07)")
         tx(Protocol.frame(0xD9, 0x06)); tx(Protocol.frame(0xD9, 0x07))
     }
 
     private var resumeTries = 0
     private var resumed = false      // lượt nạp hiện tại là lượt tự nạp tiếp sau khi mất kết nối
-    private val giveUp = Runnable {
+    private val giveUp: Viec = Viec {
         // 23/12/2026 thử máy thật: Bluetooth tắt lâu hơn 90 giây. Không bỏ chế độ nối trần (bỏ thì lúc nối lại app gửi chuỗi lệnh thường vào hộp đang ở bộ nạp),
         // chỉ báo cho người dùng; nối lại được lúc nào thì nạp tiếp lúc đó. Bấm Ngắt kết nối hoặc chọn hộp khác mới thôi.
-        if (!busy && SA.ble.rawNext) { status = "Chưa nối lại được hộp. Bật Bluetooth và để điện thoại gần hộp, app sẽ tự nạp tiếp khi nối được."; add("Chưa nối lại sau 90 giây, vẫn chờ") }
+        if (!busy && duongNap.rawNext) { status = "Chưa nối lại được hộp. Bật Bluetooth và để điện thoại gần hộp, app sẽ tự nạp tiếp khi nối được."; add("Chưa nối lại sau 90 giây, vẫn chờ") }
     }
     /** BleLed gọi (luồng chính) khi mất kết nối. True = đang nạp dở: lần nối lại tới phải là kết nối trần, nối xong BleLed gọi begin() để nạp tiếp. Xem Upg.resumeAfterLoss. */
     fun onLost(): Boolean {
         if (!Upg.resumeAfterLoss(busy, hasFile(), resumeTries)) return false
-        resumeTries++; resumed = true; busy = false; h.removeCallbacks(watch)
+        resumeTries++; resumed = true; busy = false; watch.huy()
         status = "Mất kết nối khi đang nạp. Đang nối lại để nạp tiếp (lần $resumeTries)…"; add("Mất kết nối, tự nối lại để nạp tiếp (lần $resumeTries)")
-        h.removeCallbacks(giveUp); h.postDelayed(giveUp, 90000)
+        giveUp.sau(90000)
         return true
     }
 
@@ -125,46 +122,45 @@ object Iap {
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
         resumeTries = 0; resumed = false
         X.onIapStart()
-        if (!SA.ble.reconnectRaw()) { begin(); return }
+        if (!duongNap.reconnectRaw()) { begin(); return }
         status = "Đang nối lại hộp để nạp…"; add("Ngắt rồi nối lại Bluetooth (như app gốc)")
-        val seq = SA.ble.rawSeq
-        h.postDelayed({ if (SA.ble.rawNext && SA.ble.rawSeq == seq) { SA.ble.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }, 20000)
+        val seq = duongNap.rawSeq
+        henGio.sau(20000) { if (duongNap.rawNext && duongNap.rawSeq == seq) { duongNap.rawNext = false; status = "Không nối lại được hộp. Bấm Bắt đầu lần nữa." ; add("Nối lại quá 20 giây") } }
     }
 
     fun begin() {
         val f = file
         if (!S.connected.value) { status = "Chưa kết nối hộp đèn"; return }
         if (f == null || !hasFile()) { status = "Chưa chọn tệp .upg"; return }
-        SA.ble.rawHold = false; h.removeCallbacks(giveUp)
+        duongNap.rawHold = false; giveUp.huy()
         if (!S.dev.value) fast = true      // công tắc nạp kiểu cũ chỉ hiện ở chế độ nghiên cứu
-        busy = true; progress.intValue = 0; chunks = 0; skipped = 0; lastOff = -1; lastRx = System.currentTimeMillis(); startMs = lastRx
+        busy = true; progress.intValue = 0; chunks = 0; skipped = 0; lastOff = -1; lastRx = gio(); startMs = lastRx
         status = "Đã gửi yêu cầu nâng cấp, chờ hộp trả lời…"
-        val wp = SA.ble.wProps
-        add("Kênh ghi: thuộc tính 0x%02X, khi nạp ghi ".format(wp) + if (wp and 0x04 != 0) "không chờ xác nhận" else "có xác nhận")
+        val wp = duongNap.wProps
+        add("Kênh ghi: thuộc tính 0x${hex2(wp)}, khi nạp ghi " + if (wp and 0x04 != 0) "không chờ xác nhận" else "có xác nhận")
         add("Bắt đầu: $fileName (${f.size} byte), MTU ${S.ble.mtu}" + if (fast) ", nạp nhanh" else ", nạp kiểu cũ")
-        sniffUntil = System.currentTimeMillis() + 30000
+        sniffUntil = gio() + 30000
         // Đúng thứ tự app gốc LAMPFRGN 1.2.7 (IapUpgradeViewModel.startOtaByMcu, đối chiếu lại 09/12/2026 từ APK): hỏi 06, hỏi 07, rồi mới xin nâng cấp.
         // App gốc không có bước nào khác trước lệnh này: cùng dịch vụ AE30, ghi AE01, nghe AE02, cùng khung 2E D9.
         tx(Protocol.frame(0xD9, 0x06)); tx(Protocol.frame(0xD9, 0x07))
         tx(Protocol.frame(0xD9, 0x01, 0x5E, 0x6A, 0xEA, 0x87))
-        h.removeCallbacks(watch); h.postDelayed(watch, 3000)
+        watch.sau(3000)
     }
 
     fun cancel() {
         if (!busy) return
-        busy = false; h.removeCallbacks(watch)
+        busy = false; watch.huy()
         status = "Đã dừng gửi. Nếu hộp đang chờ dữ liệu, hộp sẽ báo lỗi hết giờ; nối lại rồi nạp lại từ đầu."
         add("Người dùng dừng")
     }
 
-    private val watch = object : Runnable {
-        override fun run() {
-            if (!busy) return
-            val idle = System.currentTimeMillis() - lastRx
-            if (!S.connected.value) { status = "Mất kết nối khi đang nạp. Nối lại hộp rồi bấm Bắt đầu để nạp tiếp."; add("Mất kết nối"); busy = false; return }
-            if (idle > 20000) { status = "Hộp không trả lời 20 giây. Đã dừng. Kiểm tra hộp có hỗ trợ nâng cấp CAN không."; add("Hết giờ chờ hộp"); busy = false; return }
-            h.postDelayed(this, 2000)
-        }
+    private val watch: Viec = Viec { canh() }
+    private fun canh() {
+        if (!busy) return
+        val idle = gio() - lastRx
+        if (!S.connected.value) { status = "Mất kết nối khi đang nạp. Nối lại hộp rồi bấm Bắt đầu để nạp tiếp."; add("Mất kết nối"); busy = false; return }
+        if (idle > 20000) { status = "Hộp không trả lời 20 giây. Đã dừng. Kiểm tra hộp có hỗ trợ nâng cấp CAN không."; add("Hết giờ chờ hộp"); busy = false; return }
+        watch.sau(2000)
     }
 
     private fun err(c: Int) = when (c) {
@@ -178,8 +174,8 @@ object Iap {
         val n = minOf((d[2].toInt() and 0xFF), d.size - 4)
         if (n < 1) return
         val p = IntArray(n) { d[3 + it].toInt() and 0xFF }
-        lastRx = System.currentTimeMillis()
-        fun text() = try { val raw = d.copyOfRange(4, 3 + n); String(raw, 0, raw.indexOf(0).let { if (it < 0) raw.size else it }, Charsets.UTF_8) } catch (_: Exception) { "" }
+        lastRx = gio()
+        fun text() = try { val raw = d.copyOfRange(4, 3 + n); raw.decodeToString(0, raw.indexOf(0).let { if (it < 0) raw.size else it }) } catch (_: Exception) { "" }
         when (p[0]) {
             0x86 -> { iapVer = text(); add("Phiên bản bộ nạp: $iapVer") }
             0x87 -> { appVer = text(); add("Phiên bản phần mềm CAN: $appVer") }
@@ -203,18 +199,55 @@ object Iap {
             0x84 -> {
                 val e0 = p.getOrElse(1) { 0 }
                 if (e0 == 0 || e0 == 15) { add("Hộp: 84 (không lỗi)"); return }
-                if (busy && Upg.staleTimeout(resumed, e0, System.currentTimeMillis() - startMs, resumeTries)) {
-                    resumeTries++; busy = false; h.removeCallbacks(watch)
+                if (busy && Upg.staleTimeout(resumed, e0, gio() - startMs, resumeTries)) {
+                    resumeTries++; busy = false; watch.huy()
                     status = "Hộp báo hết giờ của lượt nạp bị ngắt. Đang xin nạp lại (lần $resumeTries)…"; add("Hộp báo hết giờ của lượt trước (84 1), nối lại và xin nạp lại (lần $resumeTries)")
-                    h.postDelayed({ if (!busy && !SA.ble.rawNext && hasFile()) { if (!SA.ble.reconnectRaw()) begin() } }, 1500)
+                    henGio.sau(1500) { if (!busy && !duongNap.rawNext && hasFile()) { if (!duongNap.reconnectRaw()) begin() } }
                     return
                 }
                 status = "Nâng cấp lỗi: ${err(e0)} (${e0}_${p.getOrElse(2) { 0 }}_${p.getOrElse(3) { 0 }})"
-                add(status); busy = false; h.removeCallbacks(watch)
+                add(status); busy = false; watch.huy()
             }
-            0x85 -> { progress.intValue = 100; status = X.iapDoneNote(); add("Hộp: nâng cấp xong"); resumeTries = 0; if (busy) { val at = S.ble.connAt; doneUntil = System.currentTimeMillis() + Upg.DONE_HOLD_MS; h.postDelayed({ SA.ble.reconnectAfterFlash(at) }, Upg.DONE_WAIT_MS); val sec = (System.currentTimeMillis() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); FwUpdate.onFlashed(fileSha()); h.removeCallbacks(watch) }
+            0x85 -> { progress.intValue = 100; status = X.iapDoneNote(); add("Hộp: nâng cấp xong"); resumeTries = 0; if (busy) { val at = S.ble.connAt; doneUntil = gio() + Upg.DONE_HOLD_MS; henGio.sau(Upg.DONE_WAIT_MS) { duongNap.reconnectAfterFlash(at) }; val sec = (gio() - startMs) / 1000; add("Thời gian nạp ${sec / 60} phút ${sec % 60} giây, gửi $chunks đoạn" + if (fast) ", bỏ $skipped lần hỏi lại" else "") }; busy = false; X.onIapDone(); FwUpdate.onFlashed(fileSha()); watch.huy() }
             0xB0 -> CarLive.on(p)              // trả lời câu hỏi trạng thái xe (firmware MG5 v4)
             else -> add("Hộp: " + hex(d))
         }
     }
 }
+
+private fun so2(v: Int) = v.toString().padStart(2, '0')
+private fun gioMs(): String { val t = gio(); val l = lich(t); return "${so2(l.gio)}:${so2(l.phut)}:${so2(l.giay)}.${(t % 1000).toString().padStart(3, '0')}" }
+
+/** Việc nạp phần mềm hộp cần thêm ở đường nối: nối lại "trần" (không gửi lệnh nào) và trả lời thẳng. */
+interface DuongNap {
+    /** Xin máy nối nhanh hơn trong lúc nạp. false = máy không cho chọn. */
+    fun priority(high: Boolean): Boolean = false
+    /** Lần nối tới là kết nối trần, nối xong gọi [Iap.begin]. */
+    var rawNext: Boolean
+    /** Từ lúc ngắt để nạp tới khi [Iap.begin]: không lệnh nào khác được đi xuống hộp. */
+    var rawHold: Boolean
+    var rawSeq: Int
+    /** Thuộc tính kênh ghi: bit 0x04 ghi không xác nhận, 0x08 ghi có xác nhận. */
+    val wProps: Int
+    fun reconnectRaw(): Boolean
+    /** Nạp xong: nối lại kiểu thường. [at] = connAt lúc hộp báo xong. */
+    fun reconnectAfterFlash(at: Long)
+}
+var duongNap: DuongNap = object : DuongNap {
+    override var rawNext = false; override var rawHold = false; override var rawSeq = 0
+    override val wProps = 0
+    override fun reconnectRaw() = false
+    override fun reconnectAfterFlash(at: Long) {}
+}
+
+/** Nối việc nạp vào phần chung; gọi một lần lúc mở app, sau khi có [d]. */
+fun ganNap(d: () -> DuongNap) {
+    Cong.choXuong = { x -> !((Iap.busy || d().rawHold) && !(x.size > 1 && (x[1].toInt() and 0xFF) == 0xD9)) }
+    Cong.dangNap = { Iap.busy }
+    Cong.choNap = { d().rawNext }
+    Cong.giuDuong = { d().rawHold }
+    Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
+    Cong.khungRieng = { k -> khungNap(k) }
+}
+/** Hộp trả lời việc nạp bằng mã 69 (theo mã firmware hộp) hoặc D9, cùng bố cục. */
+fun khungNap(k: ByteArray): Boolean { val t = k[1].toInt() and 0xFF; if (t != 0xD9 && t != 0x69) return false; Iap.onFrame(k); return true }

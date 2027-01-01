@@ -34,6 +34,10 @@ interface May {
     val coMang: Boolean get() = true
     /** Gọi máy chủ. [than] null = GET, có chữ = POST JSON. Quá giờ thì ném [HetGio], lỗi mạng khác ném lỗi bất kỳ. */
     suspend fun goi(url: String, than: String? = null, dau: Map<String, String> = emptyMap(), choMs: Int = 20_000): TraLoi = throw IllegalStateException("khong co mang")
+    /** Số bản dựng của app (versionCode). */
+    val soBan: Int get() = 0
+    /** Tải một tệp, quá [toiDa] byte thì ném lỗi. [co] = cỡ tệp đã biết, để tính phần trăm báo qua [tien]. */
+    suspend fun tai(url: String, toiDa: Int, co: Long = 0L, tien: (Int) -> Unit = {}): ByteArray = throw IllegalStateException("khong co mang")
 }
 class TraLoi(val ma: Int, val chu: String)
 class HetGio : Exception()

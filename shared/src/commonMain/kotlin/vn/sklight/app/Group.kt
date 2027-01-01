@@ -1,11 +1,5 @@
 package vn.sklight.app
 
-import android.annotation.SuppressLint
-import android.bluetooth.*
-import android.content.Context
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,10 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.UUID
-import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.math.roundToInt
 
 // ===================== HỘP CỦA TÔI + NHÓM ĐỒNG BỘ (1.4.140, chủ dự án duyệt demo 29/11/2026) =====================
 // Hộp của tôi: app nhớ mọi hộp đã nối thành công (mac, tên gốc, tên đặt, loại, lần dùng gần nhất); chạm để chuyển sang hộp đó.
@@ -52,29 +43,28 @@ object Group {
     val ver = mutableIntStateOf(0)                        // đổi để giao diện vẽ lại khi sửa danh sách
     /** Ẩn hàng ô chọn nhanh trên trang Đèn (chạm logo SK để thu / mở, chủ dự án yêu cầu 29/11/2026). */
     val stripHidden = mutableStateOf(false)
-    fun toggleStrip() { stripHidden.value = !stripHidden.value; try { sp().edit().putBoolean("stripHidden", stripHidden.value).apply() } catch (_: Exception) {} }
+    fun toggleStrip() { stripHidden.value = !stripHidden.value; sp().ghi { dat("stripHidden", stripHidden.value) } }
 
-    private lateinit var app: Context
-    private val main = Handler(Looper.getMainLooper())
+    /** Chờ hộp chính nối trước rồi mới nối hộp kèm; máy Android đời cũ cần lâu hơn. */
+    var choKem = 1500L
     private val extras = HashMap<String, Extra>()
 
-    private fun sp() = app.getSharedPreferences("myboxes", Context.MODE_PRIVATE)
+    private fun sp() = may.kho("myboxes")
 
-    fun init(c: Context) {
-        app = c.applicationContext
-        stripHidden.value = sp().getBoolean("stripHidden", false)
+    fun init() {
+        stripHidden.value = sp().co("stripHidden", false)
+        boxes.clear(); groups.clear()
         try {
-            val a = JSONArray(sp().getString("boxes", "[]"))
-            for (i in 0 until a.length()) { val o = a.getJSONObject(i); boxes.add(MyBox(o.getString("mac"), o.optString("name"), o.optString("nick"), o.optString("type"), o.optLong("last"))) }
-            val g = JSONArray(sp().getString("groups", "[]"))
-            for (i in 0 until g.length()) { val o = g.getJSONObject(i); val m = o.getJSONArray("macs"); groups.add(MyGroup(o.optString("name"), (0 until m.length()).map { m.getString(it) })) }
+            val d = Js.doc("{\"b\":" + sp().chuoi("boxes", "[]") + ",\"g\":" + sp().chuoi("groups", "[]") + "}")
+            for (o in d.optList("b")) if (o is Js) boxes.add(MyBox(o.optString("mac"), o.optString("name"), o.optString("nick"), o.optString("type"), o.optLong("last")))
+            for (o in d.optList("g")) if (o is Js) groups.add(MyGroup(o.optString("name"), o.optList("macs").map { it.toString() }))
         } catch (_: Exception) {}
     }
 
     private fun save() {
-        val a = JSONArray(); boxes.forEach { a.put(JSONObject().put("mac", it.mac).put("name", it.name).put("nick", it.nick).put("type", it.type).put("last", it.last)) }
-        val g = JSONArray(); groups.forEach { gg -> g.put(JSONObject().put("name", gg.name).put("macs", JSONArray(gg.macs))) }
-        sp().edit().putString("boxes", a.toString()).putString("groups", g.toString()).apply()
+        val b = boxes.map { Js().put("mac", it.mac).put("name", it.name).put("nick", it.nick).put("type", it.type).put("last", it.last) }
+        val g = groups.map { Js().put("name", it.name).put("macs", it.macs) }
+        sp().ghi { dat("boxes", "[" + b.joinToString(",") + "]"); dat("groups", "[" + g.joinToString(",") + "]") }
         ver.intValue++
     }
 
@@ -83,8 +73,8 @@ object Group {
     /** Gọi khi hộp chính vừa nối xong. */
     fun remember(mac: String, name: String, txt: Boolean) {
         val b = boxes.firstOrNull { it.mac.equals(mac, true) }
-        if (b == null) boxes.add(0, MyBox(mac, name, "", typeOf(name, txt), System.currentTimeMillis()))
-        else { b.last = System.currentTimeMillis(); boxes.remove(b); boxes.add(0, if (b.name != name && !name.equals("noName", true)) MyBox(b.mac, name, b.nick, typeOf(name, txt), b.last) else b) }
+        if (b == null) boxes.add(0, MyBox(mac, name, "", typeOf(name, txt), gio()))
+        else { b.last = gio(); boxes.remove(b); boxes.add(0, if (b.name != name && !name.equals("noName", true)) MyBox(b.mac, name, b.nick, typeOf(name, txt), b.last) else b) }
         save()
     }
 
@@ -137,17 +127,17 @@ object Group {
         S.switching()
         S.savedMac = g.macs[0]                             // hộp chính của nhóm; tự kết nối nền sẽ nối đúng hộp này chứ không nối lại hộp cũ
         if (S.connected.value || S.ble.busy) S.ble.disconnect()
-        active.intValue = i; sp().edit().putInt("active", i).apply()
+        active.intValue = i; sp().ghi { dat("active", i) }
         S.ble.connect(g.macs[0])
-        g.macs.drop(1).forEachIndexed { k, m -> main.postDelayed({ if (active.intValue == i) openExtra(m) }, (if (Build.VERSION.SDK_INT <= 29) 3000L else 1500L) + 1200L * k) }
+        g.macs.drop(1).forEachIndexed { k, m -> henGio.sau(choKem + 1200L * k) { if (active.intValue == i) openExtra(m) } }
     }
 
     /** Nhóm đang dùng lần trước (mở lại app thì tự nối lại cả nhóm), -1 = không. */
-    fun lastGroup(): Int = sp().getInt("active", -1).takeIf { it in groups.indices && !mixed(groups[it]) } ?: -1
+    fun lastGroup(): Int = sp().so("active", -1).takeIf { it in groups.indices && !mixed(groups[it]) } ?: -1
 
     /** Thôi điều khiển nhóm, đóng các hộp kèm (hộp chính giữ nguyên). */
     fun stop() {
-        if (::app.isInitialized) sp().edit().remove("active").apply()
+        sp().ghi { xoa("active") }
         active.intValue = -1
         extras.values.forEach { it.close() }
         extras.clear(); state.clear()
@@ -172,7 +162,7 @@ object Group {
         if (active.intValue < 0 || extras.isEmpty() || data.isEmpty()) return
         val isText = data[0] == '<'.code.toByte()
         if (isText) {
-            val s = String(data, Charsets.US_ASCII)
+            val s = data.decodeToString()
             if (s == "<0A01>") return                      // lệnh hỏi trạng thái chỉ cho hộp chính
             val pl = textToPl(s)
             extras.values.forEach { if (it.txt) it.send(data) else pl.forEach { f -> it.send(f) } }
@@ -181,13 +171,13 @@ object Group {
             val sub = data[3].toInt() and 0xFF
             if (sub !in 0..2) return
             val tx = plToText(data)
-            extras.values.forEach { if (!it.txt) it.send(data) else tx.forEach { s -> it.send(s.toByteArray(Charsets.US_ASCII)) } }
+            extras.values.forEach { if (!it.txt) it.send(data) else tx.forEach { s -> it.send(s.encodeToByteArray()) } }
         }
     }
 
-    private fun lv9(p: Int) = Math.round(p.coerceIn(0, 100) * 9f / 100f)
-    private fun pct(l: Int) = Math.round(l.coerceIn(0, 9) * 100f / 9f)
-    private fun hx(v: Int) = "%02X".format(v and 0xFF)
+    private fun lv9(p: Int) = (p.coerceIn(0, 100) * 9f / 100f).roundToInt()
+    private fun pct(l: Int) = (l.coerceIn(0, 9) * 100f / 9f).roundToInt()
+    private fun hx(v: Int) = hex2(v)
 
     /** Khung Pocket Link (độ sáng / màu) sang lệnh chữ ATW / RCH. Hiệu ứng (khối 02) không dịch được vì hai loại có bộ chế độ khác nhau. */
     private fun plToText(d: ByteArray): List<String> {
@@ -221,105 +211,78 @@ object Group {
     }
 
     // ---------------- một hộp kèm: chỉ ghi ----------------
-    @SuppressLint("MissingPermission")
     /** Bluetooth vừa bật lại: mở lại kết nối các hộp kèm của nhóm đang chạy. */
     fun resumeExtras() {
         if (active.intValue < 0) return
-        extras.values.filter { !it.closed && it.wch == null }.forEach { e ->
-            try { e.gatt?.close() } catch (_: Exception) {}
-            e.gatt = null; state[e.mac] = 0; e.open()
-        }
+        extras.values.filter { !it.closed && !it.san }.forEach { e -> state[e.mac] = 0; e.open() }
     }
 
     private class Extra(val mac: String) {
-        var gatt: BluetoothGatt? = null
-        var wch: BluetoothGattCharacteristic? = null
-        var wType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        var san = false
         var txt = false
         var closed = false
-        val q = ConcurrentLinkedQueue<ByteArray>()
-        var pumping = false
+        private val q = ArrayDeque<ByteArray>()
+        private var pumping = false
+        private val noi: NoiKem? = Cong.noiKem(mac, ::daNoi, ::daRot)
 
-        fun open() {
-            val ad = (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter ?: return
-            val dev = try { ad.getRemoteDevice(mac) } catch (_: Exception) { null } ?: return
-            gatt = try { if (Build.VERSION.SDK_INT >= 23) dev.connectGatt(app, false, cb, BluetoothDevice.TRANSPORT_LE) else dev.connectGatt(app, false, cb) } catch (_: Exception) { null }
-        }
-
-        fun close() {
-            closed = true; q.clear()
-            try { gatt?.disconnect() } catch (_: Exception) {}
-            try { gatt?.close() } catch (_: Exception) {}
-            gatt = null; wch = null
-        }
+        fun open() { noi?.mo() }
+        fun close() { closed = true; san = false; q.clear(); noi?.dong() }
 
         fun send(d: ByteArray) {
-            if (closed || wch == null) return
             if (txt != (d.isNotEmpty() && d[0] == '<'.code.toByte())) return
-            if (q.size > 40) q.poll()
-            q.add(d)
-            if (!pumping) { pumping = true; main.post(pump) }
-        }
-
-        val pump: Runnable = object : Runnable {
-            override fun run() {
-                val g = gatt; val c = wch; val d = q.poll()
-                if (d == null || g == null || c == null || closed) { pumping = false; return }
-                try {
-                    if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, d, wType)
-                    else { c.writeType = wType; c.value = d; g.writeCharacteristic(c) }
-                } catch (_: Exception) {}
-                main.postDelayed(this, if (txt) 80 else 40)
+            henGio.sau(0) {                                // lệnh có thể tới từ luồng khác: xếp hàng trên luồng giao diện
+                if (closed || !san) return@sau
+                if (q.size > 40) q.removeFirst()
+                q.addLast(d)
+                if (!pumping) { pumping = true; pump() }
             }
         }
+        private fun pump() {
+            val d = if (closed || !san) null else q.removeFirstOrNull()
+            if (d == null) { pumping = false; return }
+            if (noi?.ghi(d) == false && q.size < 40) q.addFirst(d)      // máy đang bận: gửi lại chính lệnh này
+            henGio.sau(if (txt) 80L else 40L) { pump() }
+        }
 
-        val cb = object : BluetoothGattCallback() {
-            override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                if (closed) return
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    main.post { try { if (!g.requestMtu(247)) g.discoverServices() } catch (_: Exception) {} }
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    wch = null
-                    main.post {
-                        if (closed) return@post
-                        state[mac] = 2
-                        try { g.close() } catch (_: Exception) {}
-                        main.postDelayed({ if (!closed) open() }, 3000)          // mất kết nối: tự nối lại, các hộp khác vẫn chạy
-                    }
-                }
-            }
-            override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) { main.post { try { g.discoverServices() } catch (_: Exception) {} } }
-            override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                val ae = g.getService(UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb"))?.getCharacteristic(UUID.fromString("0000ae01-0000-1000-8000-00805f9b34fb"))
-                var w = ae
-                var t = false
-                if (w == null) {
-                    val W = BluetoothGattCharacteristic.PROPERTY_WRITE; val WN = BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE
-                    val cand = g.services.filter { sv -> val id = sv.uuid.toString().substring(4, 8).lowercase(); id != "1800" && id != "1801" && id != "180a" }
-                        .sortedBy { sv -> if (sv.uuid.toString().substring(4, 8).equals("ffe0", true)) 0 else 1 }
-                    for (sv in cand) { val ww = sv.characteristics.firstOrNull { it.properties and (W or WN) != 0 }; if (ww != null) { w = ww; t = true; break } }
-                }
-                val c = w ?: return
-                wType = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                main.post {
-                    if (closed) return@post
-                    txt = t; wch = c; state[mac] = 1
-                    // vừa nối: đưa hộp kèm về cùng trạng thái với hộp chính
-                    if (t == S.txt.value) {
-                        // 1.4.199: vừa nối thì không bao giờ gửi lệnh tắt đèn (lỗi 03/12/2026: nối ATW / RCH xong đèn đang sáng bị tắt)
-                        if (t) { Tx.snapshot().filter { it != "<0700>" }.forEach { send(it.toByteArray(Charsets.US_ASCII)) } } else { send(S.colorFrame()) }
-                    }
-                }
+        private fun daRot() {
+            if (closed) return
+            san = false; state[mac] = 2
+            henGio.sau(3000) { if (!closed && !san) open() }          // mất kết nối: tự nối lại, các hộp khác vẫn chạy
+        }
+        private fun daNoi(t: Boolean) {
+            if (closed) return
+            txt = t; san = true; state[mac] = 1
+            // vừa nối: đưa hộp kèm về cùng trạng thái với hộp chính
+            if (t == S.txt.value) {
+                // 1.4.199: vừa nối thì không bao giờ gửi lệnh tắt đèn (lỗi 03/12/2026: nối ATW / RCH xong đèn đang sáng bị tắt)
+                if (t) { Tx.snapshot().filter { it != "<0700>" }.forEach { send(it.encodeToByteArray()) } } else { send(S.colorFrame()) }
             }
         }
     }
+}
+
+/** Đường nối thô tới một hộp kèm, mỗi máy làm một kiểu. Mọi hàm gọi và báo lại trên luồng giao diện. */
+interface NoiKem {
+    /** Nối, hoặc nối lại khi đang rớt. Xong thì báo khiSan(hộp dùng lệnh chữ), rớt thì báo khiRot. */
+    fun mo()
+    fun dong()
+    /** false = máy đang bận, gửi lại sau. */
+    fun ghi(d: ByteArray): Boolean
+}
+
+/** Nối nhóm hộp vào phần chung; gọi một lần lúc mở app. */
+fun ganNhom() {
+    Cong.hopDaCo = { Group.ver.intValue; Group.byMac(it) != null }
+    Cong.chamLogo = { Group.toggleStrip() }
+    Cong.nhanBan = { Group.mirror(it) }
+    Cong.noiNhom = { val g = Group.lastGroup(); if (Group.active.intValue < 0 && g >= 0) { Group.useGroup(g); true } else false }
 }
 
 // ===================== giao diện =====================
 
 private fun ago(t: Long): String {
     if (t <= 0) return ""
-    val m = (System.currentTimeMillis() - t) / 60000
+    val m = (gio() - t) / 60000
     return when { m < 1 -> L.tr("Vừa dùng"); m < 60 -> L.tr("Dùng # phút trước").replace("#", "$m"); m < 1440 -> L.tr("Dùng # giờ trước").replace("#", "${m / 60}"); else -> L.tr("Dùng # ngày trước").replace("#", "${m / 1440}") }
 }
 
@@ -389,7 +352,7 @@ private fun GroupStripBody(modifier: Modifier, gi: Int, g: Group.MyGroup?, loose
                     }
                     T(L.tr("Hộp mất kết nối: kiểm tra hộp có điện không, hoặc đặt màn hình / điện thoại gần hơn. App tự nối lại khi hộp có sóng."), 12, color = Grey)
                     // 1.4.263: nút đã có trong chú thích và bản dịch nhưng chưa từng được vẽ; gửi lại chế độ đang chọn cho cả nhóm
-                    OutlineBtn(L.tr("Khớp lại hiệu ứng"), Modifier.fillMaxWidth()) { Group.resync(); Notice.show(SA.app, L.tr("Đã gửi lại hiệu ứng cho cả nhóm.")) }
+                    OutlineBtn(L.tr("Khớp lại hiệu ứng"), Modifier.fillMaxWidth()) { Group.resync(); Notice.show(L.tr("Đã gửi lại hiệu ứng cho cả nhóm.")) }
                 }
             },
             confirmButton = { TextButton(onClick = { Group.resumeExtras(); info = null }) { T(L.tr("Nối lại ngay"), 14, FontWeight.Bold, Pink) } },

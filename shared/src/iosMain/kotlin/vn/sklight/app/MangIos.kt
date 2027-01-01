@@ -33,12 +33,30 @@ object TheoMang {
 suspend fun goiMang(url: String, than: String?, dau: Map<String, String>, choMs: Int): TraLoi = suspendCancellableCoroutine { k ->
     val r = NSMutableURLRequest(NSURL(string = url))
     r.setTimeoutInterval(choMs / 1000.0)
-    for ((ten, v) in dau) r.setValue(v, forHTTPHeaderField = ten)
     if (than != null) { r.setHTTPMethod("POST"); r.setValue("application/json", forHTTPHeaderField = "Content-Type"); r.setHTTPBody(than.encodeToByteArray().toNSData()) }
+    for ((ten, v) in dau) r.setValue(v, forHTTPHeaderField = ten)
     val viec = NSURLSession.sharedSession.dataTaskWithRequest(r) { d, p, e ->
         if (k.isActive) {
             if (e != null) k.resumeWithException(if (e.code == NSURLErrorTimedOut) HetGio() else Exception(e.localizedDescription))
             else k.resume(TraLoi((p as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0, d?.toBytes()?.decodeToString() ?: ""))
+        }
+    }
+    k.invokeOnCancellation { viec.cancel() }
+    viec.resume()
+}
+
+/** Tải một tệp nhỏ (phần mềm hộp vài trăm KB). */
+suspend fun taiMang(url: String, toiDa: Int): ByteArray = suspendCancellableCoroutine { k ->
+    val r = NSMutableURLRequest(NSURL(string = url)); r.setTimeoutInterval(30.0)
+    val viec = NSURLSession.sharedSession.dataTaskWithRequest(r) { d, p, e ->
+        if (k.isActive) {
+            val ma = (p as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
+            when {
+                e != null -> k.resumeWithException(if (e.code == NSURLErrorTimedOut) HetGio() else Exception(e.localizedDescription))
+                ma != 200 -> k.resumeWithException(Exception("HTTP $ma"))
+                d == null || d.length.toLong() > toiDa -> k.resumeWithException(Exception("tệp quá lớn"))
+                else -> k.resume(d.toBytes())
+            }
         }
     }
     k.invokeOnCancellation { viec.cancel() }

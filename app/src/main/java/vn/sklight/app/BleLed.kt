@@ -12,7 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
-class BleLed(private val ctx: Context) : HopChung() {
+class BleLed(private val ctx: Context) : HopChung(), DuongNap {
     private val main = Handler(Looper.getMainLooper())
     private val iapH by lazy { android.os.HandlerThread("iap").also { it.start() }.let { Handler(it.looper) } }
     private val adapter: BluetoothAdapter? =
@@ -168,12 +168,12 @@ class BleLed(private val ctx: Context) : HopChung() {
     override val wants: Boolean get() = wantMac != null
 
     /** Nối lại để nạp phần mềm CAN (app gốc LAMP&FRGN IapUpgradeViewModel.connectByMcu: ngắt, chờ 0,5 giây, nối lại, không bắt tay). */
-    @Volatile var rawNext = false
+    @Volatile override var rawNext = false
     /** Từ lúc ngắt để nạp CAN tới khi Iap.begin: không cho lệnh nào khác (hỏi trạng thái xe ngầm, hỏi chế độ…) đi xuống hộp,
      *  để hộp nối lại "trần" như app gốc (hộp xóa hộp phụ, dồn sức cho việc nạp). */
-    @Volatile var rawHold = false
+    @Volatile override var rawHold = false
     /** Thuộc tính kênh ghi AE01 (bit 0x04 ghi không xác nhận, 0x08 ghi có xác nhận). */
-    val wProps: Int get() = wch?.properties ?: 0
+    override val wProps: Int get() = wch?.properties ?: 0
     /** Kiểu ghi khi nạp: như app gốc (RxAndroidBle dùng kiểu mặc định Android của kênh): kênh có "ghi không xác nhận" thì dùng, không thì ghi có xác nhận. */
     private fun iapType(c: BluetoothGattCharacteristic) =
         if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -185,16 +185,16 @@ class BleLed(private val ctx: Context) : HopChung() {
     }
     /** Số thứ tự lượt nối trần. Thử máy thật 23/12/2026: hẹn giờ 20 / 25 giây của lần bấm Bắt đầu xoá nhầm lượt "nối lại để nạp tiếp" tới sau nó,
      *  nên mỗi hẹn giờ chỉ được đụng vào đúng lượt đã đặt ra nó. */
-    @Volatile var rawSeq = 0
+    @Volatile override var rawSeq = 0
     /** Nạp xong: nối lại kiểu thường (có bắt tay) để app đọc lại cài đặt và đặt lại loại xe, người dùng không phải tự ngắt nối. [at] = connAt lúc hộp báo xong. */
-    fun reconnectAfterFlash(at: Long) {
+    override fun reconnectAfterFlash(at: Long) {
         val m = gatt?.device?.address ?: return
         if (at != connAt || !S.connected.value || Iap.busy || rawNext || wantMac == null) return      // kết nối đã tự rớt và nối lại, hoặc người dùng đã ngắt
         S.quietUntil = System.currentTimeMillis() + 30000L
         closeGatt(); S.connected.value = false; S.conn.value = "Nối lại sau khi nạp…"
         main.postDelayed({ if (wantMac == m && gatt == null) connect(m) }, Upg.RECONNECT_GAP_MS)
     }
-    fun reconnectRaw(): Boolean {
+    override fun reconnectRaw(): Boolean {
         val m = gatt?.device?.address ?: wantMac ?: return false
         rawMac = m
         val seq = ++rawSeq
@@ -727,7 +727,7 @@ class BleLed(private val ctx: Context) : HopChung() {
     }
 
     /** Kết nối ưu tiên cao (khoảng nối ngắn) khi nạp phần mềm CAN, như app gốc; xong thì về cân bằng. */
-    fun priority(high: Boolean): Boolean = try {
+    override fun priority(high: Boolean): Boolean = try {
         gatt?.requestConnectionPriority(if (high) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED) ?: false
     } catch (_: Exception) { false }
 

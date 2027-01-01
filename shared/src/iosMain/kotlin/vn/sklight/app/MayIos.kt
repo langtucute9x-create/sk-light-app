@@ -45,6 +45,8 @@ class MayIos : May {
     override val lanBat: Int by lazy { lanBatIos() }
     override val coMang: Boolean get() = TheoMang.co
     override suspend fun goi(url: String, than: String?, dau: Map<String, String>, choMs: Int) = goiMang(url, than, dau, choMs)
+    override val soBan: Int = (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String)?.toIntOrNull() ?: 0
+    override suspend fun tai(url: String, toiDa: Int, co: Long, tien: (Int) -> Unit) = taiMang(url, toiDa)
     override fun chiaSe(chu: String) {
         val goc = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
         val b = platform.UIKit.UIActivityViewController(listOf(chu), null)

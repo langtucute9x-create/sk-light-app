@@ -28,7 +28,8 @@ object Act {
     const val HOTLINE = "0868055555"
     /** Chạy trên luồng giao diện; bài kiểm thử thay bằng luồng giả. */
     var luong: CoroutineScope? = null
-    private fun chay(viec: suspend () -> Unit) { (luong ?: MainScope().also { luong = it }).launch { viec() } }
+    /** Chạy việc gọi máy chủ, kết quả về luồng giao diện. */
+    fun chay(viec: suspend () -> Unit) { (luong ?: MainScope().also { luong = it }).launch { viec() } }
 
     val code = mutableStateOf("")             // mã kích hoạt đang dùng cho hộp đang nối (lưu trên máy từ 1.4.115; hộp kích hoạt trước đó thì trống)
     private fun codeKey(mac: String) = "code_" + mac.uppercase()

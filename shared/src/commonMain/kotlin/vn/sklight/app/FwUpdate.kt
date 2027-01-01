@@ -1,8 +1,6 @@
 package vn.sklight.app
 
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
+import kotlin.concurrent.Volatile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,10 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 /**
  * Báo có firmware CAN mới cho hộp đang nối (21/12/2026). Danh sách firmware đặt ở tệp fw.json trên GitHub Releases (thẻ can-fw),
@@ -39,7 +33,6 @@ import java.security.MessageDigest
 object FwUpdate {
     private const val INFO_URL = "https://github.com/sk-light/sk-light-app/releases/download/can-fw/fw.json"
     private const val MAX = 4 * 1024 * 1024
-    private val main = Handler(Looper.getMainLooper())
 
     class Fw(val id: String, val name: String, val build: Int, val model: String, val prefix: Boolean, val sk: Boolean,
              val notes: String, val url: String, val sha: String, val size: Long, val minApp: Int, val gen: Int = 0)
@@ -53,15 +46,15 @@ object FwUpdate {
     /** Bản đang nằm trong Iap (tải từ máy chủ), để ghi nhận khi nạp xong. */
     var loaded: Fw? = null; private set
 
-    private fun sp() = SA.app.getSharedPreferences("sklight_fw", Context.MODE_PRIVATE)
+    private fun sp() = may.kho("sklight_fw")
 
     /** Bản dựng đã biết của hộp (0 = chưa rõ). */
-    fun known(mac: String) = if (mac.isEmpty()) 0 else sp().getInt("b_$mac", 0)
+    fun known(mac: String) = if (mac.isEmpty()) 0 else sp().so("b_$mac", 0)
 
     private fun parse(txt: String): List<Fw> {
-        val a = JSONObject(txt).getJSONArray("firmwares")
-        return (0 until a.length()).mapNotNull { k ->
-            val o = a.optJSONObject(k) ?: return@mapNotNull null
+        val d = Js.doc(txt); if (d.o["firmwares"] !is List<*>) throw IllegalArgumentException("thieu firmwares")
+        return d.optList("firmwares").mapNotNull { k ->
+            val o = k as? Js ?: return@mapNotNull null
             val f = Fw(o.optString("id"), o.optString("name"), o.optInt("build"), o.optString("model").trim(), o.optString("match", "exact") == "prefix",
                 o.optBoolean("sk", false), o.optString("notes"), o.optString("url"), o.optString("sha256").lowercase(), o.optLong("size"), o.optInt("minApp", 0),
                 o.optInt("gen", 0).let { g -> if (g > 0 || !o.optBoolean("sk", false)) g else Upg.genOf(o.optString("name"), X.GEN_NAME) })
@@ -70,42 +63,37 @@ object FwUpdate {
         }
     }
 
-    init { try { sp().getString("json", null)?.let { list = parse(it) } } catch (_: Exception) {} }
+    init { try { sp().chuoi("json").ifEmpty { null }?.let { list = parse(it) } } catch (_: Exception) {} }
 
     /** Tải lại fw.json. Tự động: tối đa 6 giờ một lần. */
     fun fetch(manual: Boolean = false) {
         if (checking.value) return
-        if (!manual && System.currentTimeMillis() - sp().getLong("last", 0L) < 6L * 3600 * 1000) { evaluate(); return }
+        if (!manual && gio() - sp().soLon("last", 0L) < 6L * 3600 * 1000) { evaluate(); return }
         checking.value = true
-        Thread {
+        Act.chay viec@{
             var err = ""
             try {
-                val u = URL(INFO_URL).openConnection() as HttpURLConnection
-                u.connectTimeout = 8000; u.readTimeout = 8000
-                val code = u.responseCode
+                val r = may.goi(INFO_URL, choMs = 8000)
                 // 22/12/2026: chưa tạo release can-fw thì GitHub trả 404 -> coi là danh sách rỗng, không phải mất mạng
-                val txt = when (code) {
-                    200 -> u.inputStream.bufferedReader().use { it.readText() }
+                val txt = when (r.ma) {
+                    200 -> r.chu
                     404 -> "{\"firmwares\":[]}"
-                    else -> { err = "Máy chủ firmware đang lỗi (HTTP $code). Thử lại sau."; null }
+                    else -> { err = "Máy chủ firmware đang lỗi (HTTP ${r.ma}). Thử lại sau."; null }
                 }
                 if (txt != null) {
                     val l = try { parse(txt) } catch (_: Exception) { err = "Danh sách firmware trên máy chủ bị lỗi."; null }
-                    if (l != null) { list = l; sp().edit().putString("json", txt).putLong("last", System.currentTimeMillis()).apply() }
+                    if (l != null) { list = l; sp().ghi { dat("json", txt); dat("last", gio()) } }
                 }
-            } catch (e: java.io.IOException) { err = "Không kiểm tra được firmware (cần có mạng)." }
-            catch (e: Exception) { err = "Không kiểm tra được firmware (${e.message ?: "lỗi"})." }
-            main.post {
-                checking.value = false
-                evaluate()
-                if (manual) Notice.show(SA.app, L.tr(when {
-                    err.isNotEmpty() -> err
-                    offer.value != null -> "Có firmware CAN mới cho hộp này."
-                    X.canModel.isEmpty() -> "Chưa đọc được Mã CAN của hộp. Nối hộp rồi thử lại."
-                    else -> "Chưa có firmware CAN mới cho hộp này."
-                }))
-            }
-        }.start()
+            } catch (_: Exception) { err = "Không kiểm tra được firmware (cần có mạng)." }
+            checking.value = false
+            evaluate()
+            if (manual) Notice.show(L.tr(when {
+                err.isNotEmpty() -> err
+                offer.value != null -> "Có firmware CAN mới cho hộp này."
+                X.canModel.isEmpty() -> "Chưa đọc được Mã CAN của hộp. Nối hộp rồi thử lại."
+                else -> "Chưa có firmware CAN mới cho hộp này."
+            }))
+        }
     }
 
     private fun fits(f: Fw): Boolean {
@@ -113,27 +101,22 @@ object FwUpdate {
         if (m.isEmpty()) return false
         if (if (f.prefix) !m.startsWith(f.model, true) else !m.equals(f.model, true)) return false
         if (f.sk && !X.skSig) return false
-        return f.minApp <= appCode
-    }
-
-    @Suppress("DEPRECATION")
-    private val appCode: Int by lazy {
-        try { val pi = SA.app.packageManager.getPackageInfo(SA.app.packageName, 0); if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode } catch (_: Exception) { 0 }
+        return f.minApp <= may.soBan
     }
 
     /** Chọn bản mới nhất hợp hộp đang nối. Gọi khi nối hộp, khi biết Mã CAN / trả lời 9C, khi tải xong fw.json. */
     fun evaluate() {
         val mac = X.mac
         if (!S.connected.value || mac.isEmpty() || S.commonBox() || Iap.busy) { if (!Iap.busy) offer.value = null; return }
-        val have = known(mac); val skip = sp().getInt("s_$mac", 0)
+        val have = known(mac); val skip = sp().so("s_$mac", 0)
         val best = list.filter { fits(it) && !Upg.boxHas(have, it.build, X.fwGen, it.gen) }.maxByOrNull { it.build }
         offer.value = if (best != null && best.build != skip) best else null
         if (offer.value == null) showDialog.value = false
     }
 
     /** Hộp đã chạy bản này (nạp ở nơi khác): nhớ lại, không báo nữa. */
-    fun markHave() { val f = offer.value ?: return; val mac = X.mac; if (mac.isNotEmpty()) sp().edit().putInt("b_$mac", f.build).apply(); offer.value = null; showDialog.value = false }
-    fun skip() { val f = offer.value ?: return; val mac = X.mac; if (mac.isNotEmpty()) sp().edit().putInt("s_$mac", f.build).apply(); offer.value = null; showDialog.value = false }
+    fun markHave() { val f = offer.value ?: return; val mac = X.mac; if (mac.isNotEmpty()) sp().ghi { dat("b_$mac", f.build) }; offer.value = null; showDialog.value = false }
+    fun skip() { val f = offer.value ?: return; val mac = X.mac; if (mac.isNotEmpty()) sp().ghi { dat("s_$mac", f.build) }; offer.value = null; showDialog.value = false }
 
     /** Tải .upg, kiểm sha256, nạp sẵn vào trang Nâng cấp. Không bắt đầu nạp. */
     fun download() {
@@ -142,47 +125,30 @@ object FwUpdate {
         // thử máy thật 23/12/2026: chưa kích hoạt thì tải xong bị đẩy về màn Kích hoạt mà không báo gì -> báo lý do ngay, không tải
         if (!Upg.canOpenFlash(S.connected.value, Act.ok.value, S.dev.value)) { msg.value = L.tr("Hộp chưa kích hoạt nên chưa mở được trang nạp. Nhập mã kích hoạt trước rồi bấm lại."); return }
         progress.intValue = 0; msg.value = ""
-        Thread {
+        Act.chay viec@{
             var data: ByteArray? = null; var err = ""
             try {
-                val u = URL(f.url).openConnection() as HttpURLConnection
-                u.connectTimeout = 10000; u.readTimeout = 20000
-                if (u.responseCode != 200) throw Exception("HTTP ${u.responseCode}")
-                val total = if (u.contentLengthLong > 0) u.contentLengthLong else f.size
-                val out = java.io.ByteArrayOutputStream(); val md = MessageDigest.getInstance("SHA-256")
-                var lastP = -1
-                u.inputStream.use { ins ->
-                    val buf = ByteArray(16 * 1024)
-                    while (true) {
-                        val n = ins.read(buf); if (n < 0) break
-                        out.write(buf, 0, n); md.update(buf, 0, n)
-                        if (out.size() > MAX) throw Exception("tệp quá lớn")
-                        if (total > 0) { val p = (out.size() * 100L / total).toInt().coerceIn(0, 100); if (p != lastP) { lastP = p; main.post { progress.intValue = p } } }
-                    }
-                }
-                val hex = md.digest().joinToString("") { "%02x".format(it) }
-                if (hex != f.sha) throw Exception("tệp tải về không khớp mã kiểm tra")
-                if (out.size() <= 1024) throw Exception("tệp quá nhỏ")
-                data = out.toByteArray()
-            } catch (e: Exception) { err = e.message ?: "lỗi" }
-            main.post {
-                progress.intValue = -1
-                val d = data
-                if (d == null) { msg.value = "Tải không được ($err). Kiểm tra mạng rồi thử lại."; return@post }
-                if (Iap.busy) { msg.value = "Hộp đang nạp, chờ xong rồi thử lại."; return@post }
-                Iap.setFile(f.id + ".upg", d); loaded = f
-                showDialog.value = false
-                S.subPage.intValue = 17      // trang Nâng cấp phần mềm: người dùng tự bấm Bắt đầu
-                Notice.show(SA.app, L.tr("Đã tải firmware. Đỗ xe, giữ máy, rồi bấm Bắt đầu nâng cấp."))
-            }
-        }.start()
+                val d = may.tai(f.url, MAX, f.size) { progress.intValue = it.coerceIn(0, 100) }
+                if (sha256Hex(d) != f.sha) throw Exception("tệp tải về không khớp mã kiểm tra")
+                if (d.size <= 1024) throw Exception("tệp quá nhỏ")
+                data = d
+            } catch (_: HetGio) { err = "quá giờ" } catch (e: Exception) { err = e.message ?: "lỗi" }
+            progress.intValue = -1
+            val d = data
+            if (d == null) { msg.value = "Tải không được ($err). Kiểm tra mạng rồi thử lại."; return@viec }
+            if (Iap.busy) { msg.value = "Hộp đang nạp, chờ xong rồi thử lại."; return@viec }
+            Iap.setFile(f.id + ".upg", d); loaded = f
+            showDialog.value = false
+            S.subPage.intValue = 17      // trang Nâng cấp phần mềm: người dùng tự bấm Bắt đầu
+            Notice.show(L.tr("Đã tải firmware. Đỗ xe, giữ máy, rồi bấm Bắt đầu nâng cấp."))
+        }
     }
 
     /** Iap báo nạp xong: tệp vừa nạp trùng sha với một mục fw.json đúng hộp thì nhớ số bản dựng. Gọi trên luồng chính. */
     fun onFlashed(sha: String) {
         val mac = X.mac; if (mac.isEmpty() || sha.isEmpty()) return
         val f = list.firstOrNull { it.sha == sha } ?: loaded?.takeIf { it.sha == sha } ?: return
-        sp().edit().putInt("b_$mac", maxOf(f.build, known(mac))).remove("s_$mac").apply()
+        sp().ghi { dat("b_$mac", maxOf(f.build, known(mac))); xoa("s_$mac") }
         loaded = null; offer.value = null
     }
 }

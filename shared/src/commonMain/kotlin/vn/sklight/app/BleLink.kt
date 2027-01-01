@@ -25,6 +25,8 @@ interface BleLink {
     /** Số byte lớn nhất của một lần ghi. */
     val mtu: Int
     val incoming: SharedFlow<ByteArray>
+    /** Thuộc tính kênh ghi theo bảng Bluetooth: 0x04 ghi không xác nhận, 0x08 ghi có xác nhận. */
+    val thuocTinhGhi: Int get() = 0
     /** Đo sóng tới hộp đang nối, trả số dBm. false = chưa nối. */
     fun doSong(xong: (Int) -> Unit): Boolean = false
     fun scan()

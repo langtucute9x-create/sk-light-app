@@ -52,13 +52,32 @@ class MayAndroid(c: Context, override val phienBan: String) : May {
         val u = URL(url).openConnection() as HttpURLConnection
         try {
             u.connectTimeout = 10000; u.readTimeout = choMs
+            if (than != null) { u.requestMethod = "POST"; u.doOutput = true; u.setRequestProperty("Content-Type", "application/json") }
             for ((k, v) in dau) u.setRequestProperty(k, v)
             if (than != null) {
-                u.requestMethod = "POST"; u.doOutput = true; u.setRequestProperty("Content-Type", "application/json")
                 u.outputStream.use { it.write(than.toByteArray(Charsets.UTF_8)) }
             }
             val ma = u.responseCode
             TraLoi(ma, (if (ma in 200..299) u.inputStream else u.errorStream)?.bufferedReader()?.use { it.readText() } ?: "")
+        } catch (_: SocketTimeoutException) { throw HetGio() }
+    }
+    @Suppress("DEPRECATION")
+    override val soBan: Int by lazy { try { val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0); if (Build.VERSION.SDK_INT >= 28) p.longVersionCode.toInt() else p.versionCode } catch (_: Exception) { 0 } }
+    override suspend fun tai(url: String, toiDa: Int, co: Long, tien: (Int) -> Unit): ByteArray = withContext(Dispatchers.IO) {
+        val u = URL(url).openConnection() as HttpURLConnection
+        try {
+            u.connectTimeout = 10000; u.readTimeout = 20000
+            if (u.responseCode != 200) throw Exception("HTTP ${u.responseCode}")
+            val het = if (u.contentLengthLong > 0) u.contentLengthLong else co
+            val ra = java.io.ByteArrayOutputStream(); val b = ByteArray(16 * 1024); var cu = -1
+            u.inputStream.use { v ->
+                while (true) {
+                    val n = v.read(b); if (n < 0) break
+                    ra.write(b, 0, n); if (ra.size() > toiDa) throw Exception("tệp quá lớn")
+                    if (het > 0) { val p = (ra.size() * 100L / het).toInt().coerceIn(0, 100); if (p != cu) { cu = p; withContext(Dispatchers.Main) { tien(p) } } }
+                }
+            }
+            ra.toByteArray()
         } catch (_: SocketTimeoutException) { throw HetGio() }
     }
     override fun chiaSe(chu: String) {

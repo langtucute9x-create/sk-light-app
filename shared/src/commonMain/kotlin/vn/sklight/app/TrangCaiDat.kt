@@ -196,7 +196,7 @@ private fun ChonGio(cur: Int, dong: () -> Unit, xong: (Int) -> Unit) {
 
 @Composable
 private fun CotTrai(chonHop: () -> Unit) {
-    SettingsDevice(chonHop)
+    SettingsDevice(chonHop); MyBoxesCard()
     if (S.connected.value || S.dev.value) WarrantyCard()
     if (S.txt.value && S.connected.value && Act.ok.value) { TxCarCard(); TxBoxCard() }
     if (S.connected.value && !canNhapMa()) Card {
@@ -215,6 +215,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         1 -> AppearancePage()
         2 -> LanguagePage()
         13 -> ActivationPage(false)
+        17 -> UpgradePage()
         else -> if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
     }
 }, { w, _ ->
@@ -223,6 +224,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         1 -> TwoCol(w, { AppearanceTheme() }, { AppearanceMenu() })
         2 -> WideSub { LanguagePage() }
         13 -> WideOne { ActivationPage(false) }
+        17 -> WideSub { UpgradePage() }
         else -> WideSub { if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 } }
     }
 })

@@ -41,9 +41,6 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
 
 /** Bảng ghi "Có" nhưng bản đó chưa làm xong: app vẫn ẩn. Làm xong thì bỏ dòng ở đây và ở cột "Còn phải làm" của Excel. */
 val CHUA_LAM: Map<Ban, Set<String>> = mapOf(Ban.IPHONE to setOf(
-    "Điều khiển nhiều hộp cùng lúc (nhóm hộp)",
-    "Nâng cấp phần mềm hộp (nạp CAN)",
-    "Báo có firmware CAN mới",
     "Nâng cấp phần mềm RF của hộp (tệp .ufw)",
     "Mô phỏng cảnh báo",
     "Cảnh báo quá tốc độ theo GPS + OpenStreetMap",
@@ -52,10 +49,6 @@ val CHUA_LAM: Map<Ban, Set<String>> = mapOf(Ban.IPHONE to setOf(
     "Trả lời bằng tiếng nói",
     "Gọi \"SK ơi\"",
     "Kiểm tra lỗi (gửi ảnh, video, thử đèn)",
-    "Nhập mã tem 6 ký tự",
-    "Bỏ qua thông tin khách 5 lần",
-    "Mã đại lý 30 phút",
-    "Xóa kích hoạt hộp",
 ))
 
 /** Bản đang chạy có tính năng này không. Không có thì ẩn hẳn mục, không để nút bấm mà không chạy. */

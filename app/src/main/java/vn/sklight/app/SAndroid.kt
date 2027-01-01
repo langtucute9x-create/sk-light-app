@@ -89,14 +89,15 @@ object SA {
         Crash.install(app)
         noiPhanChung()
         Act.init()
-        Group.init(app)
+        if (Build.VERSION.SDK_INT <= 29) Group.choKem = 3000L
+        Group.init()
         detectCar(app)
         Voice.unstick(app)
         docCaiDat()
         S.dev.value = false; Act.batNghienCuu()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
         S.nap(); boPhanThieu()
         Weather.load(app); Ai.load(app)
-        ble = BleLed(app)
+        ble = BleLed(app); duongNap = ble
         S.chay(ble)
     }
 
@@ -127,26 +128,20 @@ object SA {
         Cong.duocGui = { d -> (Act.ok.value || S.dev.value) &&
             // mô phỏng khoảng cách ở chế độ chỉ xem trên hình: không gửi lệnh nào xuống hộp đèn
             !(DriverSim.on.value && !DriverSim.real.value && d.size > 1 && u(d, 1) == Protocol.T_WRITE) }
-        Cong.choXuong = { d -> !((Iap.busy || ble.rawHold) && !(d.size > 1 && u(d, 1) == 0xD9)) }
+        ganNap { ble }
         Cong.duocDieuKhien = { Act.canControl() }
-        Cong.hopDaCo = { Group.ver.intValue; Group.byMac(it) != null }
-        Cong.chamLogo = { Group.toggleStrip() }
+        ganNhom()
+        Cong.noiKem = { mac, san, rot -> NoiKemAndroid(app, mac, san, rot) }
         Cong.denBao = { AlertBridge.lit(it) }
         Cong.mauBao = { AlertBridge.showOf(it) }
-        Cong.nhanBan = { Group.mirror(it) }
         Cong.khungRieng = { d -> khungRieng(d) }
-        Cong.dangNap = { Iap.busy }
-        Cong.choNap = { ble.rawNext }
-        Cong.giuDuong = { ble.rawHold }
         Cong.dangGhiXe = { GhiXe.on }
         Cong.thamSo9C = { GhiXe.askParam() }
         Cong.khiTrangThaiXe = { GhiXe.onStatus(it) }
         Cong.dangMoPhong = { Sim.running.value }
-        Cong.noiNhom = { val g = Group.lastGroup(); if (Group.active.intValue < 0 && g >= 0) { try { Group.useGroup(g) } catch (_: Exception) {}; true } else false }
         Cong.luuThem = { luu(it) }
         Cong.doiDemo = { on -> Act.demo(on) }
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
-        Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
         Cong.coTrang = { coTrangAndroid(it, Cong.ban) }
         Cong.daKichHoat = { Act.ok.value }
         Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
@@ -155,14 +150,14 @@ object SA {
         ganPhanXe(app)
         (may as? MayAndroid)?.let { m -> m.doc = { Speaker.say(app, it, force = true) }; m.docLoi = { Speaker.err(app, it) } }
         phimTho = { PhimTho(it) }
+        chonTep = { ChonTepAndroid(it) }
         phongHep = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
         khongDem = { it.copy(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)) }
         Cong.nhatKy = { android.util.Log.i("SKBT", it) }      // bàn thử: máy tính đọc qua adb logcat -s SKBT
     }
     private fun khungRieng(d: ByteArray): Boolean {
         val t = u(d, 1)
-        // nâng cấp CAN: hộp trả lời bằng mã 69 (theo mã firmware hộp) hoặc D9, cùng bố cục
-        if (t == 0xD9 || t == 0x69) { Iap.onFrame(d); return true }
+        if (khungNap(d)) return true
         if (t != 0x9C) return false
         // v6a: trả lời 9C D1 (chế độ đọc lỗi) kèm khung chẩn đoán dấu 'D'
         if (d.size >= 24 && u(d, 2) == 0x15 && u(d, 6) == 0x44) { GhiXe.onDiag(d); return true }

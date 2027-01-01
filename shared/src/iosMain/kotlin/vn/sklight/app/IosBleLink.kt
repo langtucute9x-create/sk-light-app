@@ -27,6 +27,7 @@ class IosBleLink : BleLink {
     override val saiLoai = MutableStateFlow(false)
     override val name = MutableStateFlow<String?>(null)
     override val mtu: Int get() = cur?.maximumWriteValueLengthForType(wType)?.toInt() ?: 20
+    override val thuocTinhGhi: Int get() = wch?.properties?.toInt() ?: 0
     private var nch: CBCharacteristic? = null
     private var baoLoi = 0                                  // số lần bật báo không được cho lần nối này
     override val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -111,6 +112,54 @@ class IosBleLink : BleLink {
 
     private fun ready() { error.value = null; connected.value = true }
 
+    // ---- hộp kèm của nhóm đồng bộ: nối thêm, chỉ ghi ----
+    private val kem = HashMap<String, Kem>()
+    fun noiKem(id: String, khiSan: (Boolean) -> Unit, khiRot: () -> Unit): NoiKem = Kem(id, khiSan, khiRot)
+
+    private inner class Kem(val id: String, val khiSan: (Boolean) -> Unit, val khiRot: () -> Unit) : NoiKem {
+        var p: CBPeripheral? = null
+        private var w: CBCharacteristic? = null
+        private var kieu = CBCharacteristicWriteWithoutResponse
+        private val do_ = DoKenh<CBUUID>()
+
+        /** iOS giữ yêu cầu nối cho tới khi hộp có điện, nên gọi lại khi đang chờ cũng không sao. */
+        override fun mo() {
+            kem[id] = this
+            if (central.state != CBManagerStatePoweredOn) return
+            val q = seen[id] ?: (central.retrievePeripheralsWithIdentifiers(listOf(NSUUID(uUIDString = id))).firstOrNull() as? CBPeripheral) ?: return
+            p = q; q.delegate = events
+            if (noi(q)) q.discoverServices(null) else central.connectPeripheral(q, null)
+        }
+        override fun dong() {
+            if (kem[id] === this) kem.remove(id)
+            w = null; do_.xoa(); p?.let { if (!mine(it)) central.cancelPeripheralConnection(it) }; p = null
+        }
+        override fun ghi(d: ByteArray): Boolean {
+            val q = p ?: return true; val c = w ?: return true
+            if (kieu == CBCharacteristicWriteWithoutResponse && !q.canSendWriteWithoutResponse) return false
+            val max = q.maximumWriteValueLengthForType(kieu).toInt().coerceAtLeast(20)
+            var o = 0
+            while (o < d.size) { val e = minOf(o + max, d.size); q.writeValue(d.copyOfRange(o, e).nsData(), c, kieu); o = e }
+            return true
+        }
+        fun rot() { w = null; do_.xoa(); khiRot() }
+        fun dichVu(loi: Boolean) { val q = p ?: return; val l = q.services.orEmpty().filterIsInstance<CBService>(); xet(do_.dichVu(l.map { it.UUID }, loi, noi(q))) { l.forEach { q.discoverCharacteristics(null, it) } } }
+        fun kenh(u: CBUUID, loi: Boolean) { val q = p ?: return; xet(do_.kenh(u, loi, noi(q))) {} }
+        private fun xet(k: KetQuaDo, cho: () -> Unit) { when (k) { KetQuaDo.DU -> chon(); KetQuaDo.HONG -> p?.let { central.cancelPeripheralConnection(it) }; KetQuaDo.CHO -> cho() } }
+        private fun chon() {
+            val all = p?.services.orEmpty().filterIsInstance<CBService>()
+            fun chs(s: CBService) = s.characteristics.orEmpty().filterIsInstance<CBCharacteristic>()
+            var c = all.firstOrNull { short(it.UUID) == "AE30" }?.let(::chs).orEmpty().firstOrNull { short(it.UUID) == "AE01" }; var chu = false
+            if (c == null) for (s in all.filter { short(it.UUID) !in setOf("1800", "1801", "180A") }.sortedBy { if (short(it.UUID) == "FFE0") 0 else 1 }) {
+                c = chs(s).firstOrNull { it.has(CBCharacteristicPropertyWrite) || it.has(CBCharacteristicPropertyWriteWithoutResponse) }; if (c != null) { chu = true; break }
+            }
+            val k = c ?: return
+            kieu = if (k.has(CBCharacteristicPropertyWriteWithoutResponse)) CBCharacteristicWriteWithoutResponse else CBCharacteristicWriteWithResponse
+            w = k; khiSan(chu)
+        }
+    }
+    private fun kemCua(p: CBPeripheral): Kem? = if (mine(p)) null else kem[p.identifier.UUIDString]
+
     private inner class Events : NSObject(), CBCentralManagerDelegateProtocol, CBPeripheralDelegateProtocol {
         override fun centralManager(central: CBCentralManager, willRestoreState: Map<Any?, *>) {
             phucHoi = (willRestoreState[CBCentralManagerRestoredStatePeripheralsKey] as? List<*>).orEmpty().filterIsInstance<CBPeripheral>()
@@ -126,7 +175,7 @@ class IosBleLink : BleLink {
                 CBManagerStateUnsupported -> BtState.UNSUPPORTED
                 else -> BtState.UNKNOWN
             }
-            if (s != BtState.ON) { seen.clear(); found.value = emptyList(); clear() }          // tắt Bluetooth thì các hộp đã thấy không dùng lại được
+            if (s != BtState.ON) { seen.clear(); found.value = emptyList(); clear(); kem.values.toList().forEach { it.rot() } }          // tắt Bluetooth thì các hộp đã thấy không dùng lại được
             state.value = s
         }
 
@@ -139,15 +188,16 @@ class IosBleLink : BleLink {
         }
 
         override fun centralManager(central: CBCentralManager, didConnectPeripheral: CBPeripheral) {
+            if (kemCua(didConnectPeripheral) != null) { didConnectPeripheral.discoverServices(null); return }
             if (!mine(didConnectPeripheral)) { central.cancelPeripheralConnection(didConnectPeripheral); return }
             didConnectPeripheral.discoverServices(null)
         }
 
         @ObjCSignatureOverride
-        override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didFailToConnectPeripheral)) lost() }
+        override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didFailToConnectPeripheral)) lost() else kemCua(didFailToConnectPeripheral)?.rot() }
 
         @ObjCSignatureOverride
-        override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didDisconnectPeripheral)) lost() }
+        override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) { if (mine(didDisconnectPeripheral)) lost() else kemCua(didDisconnectPeripheral)?.rot() }
 
         override fun peripheral(peripheral: CBPeripheral, didReadRSSI: NSNumber, error: NSError?) {
             if (error == null && mine(peripheral)) baoSong?.invoke(didReadRSSI.intValue)
@@ -155,6 +205,7 @@ class IosBleLink : BleLink {
         }
 
         override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
+            kemCua(peripheral)?.let { it.dichVu(didDiscoverServices != null); return }
             if (!mine(peripheral)) return
             val l = peripheral.services.orEmpty().filterIsInstance<CBService>()
             when (doKenh.dichVu(l.map { it.UUID }, didDiscoverServices != null, noi(peripheral))) {
@@ -164,6 +215,7 @@ class IosBleLink : BleLink {
         }
 
         override fun peripheral(peripheral: CBPeripheral, didDiscoverCharacteristicsForService: CBService, error: NSError?) {
+            kemCua(peripheral)?.let { it.kenh(didDiscoverCharacteristicsForService.UUID, error != null); return }
             if (!mine(peripheral)) return
             when (doKenh.kenh(didDiscoverCharacteristicsForService.UUID, error != null, noi(peripheral))) { KetQuaDo.DU -> choose(peripheral); KetQuaDo.HONG -> hoiHong(peripheral); KetQuaDo.CHO -> {} }
         }

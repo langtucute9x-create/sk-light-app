@@ -39,6 +39,9 @@ fun khoiDong() {
     if (daMo) return
     daMo = true
     may = MayIos(); TheoMang.chay(); ganKichHoat(); DongRieng.ungDung = { ResetBoxRow() }; S.nap(); Act.init()
+    ganNhom(); Cong.noiKem = { ma, san, rot -> link.noiKem(ma, san, rot) }; Group.init()
+    duongNap = hop; ganNap { hop }; chonTep = { xong -> { moChonTep(xong) } }
+    Cong.coTrang = { it in TRANG_IPHONE }
     link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) ChayNen.vao() } }
     ChayNen.xinThem = ::xinThemGio
     nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
@@ -88,6 +91,11 @@ fun phanIphone() = PhanRieng(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 10.dp)) { CarStatusPage(false) }
     }),
     trangCaiDat = trangCaiDatIphone { S.pickNow.value = true },
-    bangTren = { NhacBluetooth(it) },
-    canNhapMa = ::canNhapMa, trangNhapMa = { ActivationPage(true) },
+    bangTren = { NhacBluetooth(it); FwBanner(it) },
+    hangNhom = { GroupStrip(it) }, nhomDangChay = { Group.active.intValue >= 0 },
+    lopTren = { FwDialog() },
+    canNhapMa = ::canNhapMa, trangNhapMa = { ActivationPage(true) }, giuTrang = { Upg.keepPage(it, Iap.active()) },
 )
+
+/** Trang con riêng mà iPhone đã có: 17 nâng cấp phần mềm hộp. */
+private val TRANG_IPHONE = setOf(17)

@@ -3,11 +3,11 @@ Kết nối hộp đèn qua Bluetooth	Có	Có	Có
 Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	iPhone: hiệu ứng do app chạy có thể đứng khi app ở nền, phải thử máy thật.
 Tự mở app khi khởi động xe	Không	Không	Có	
 Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có	
-Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: chưa có
+Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: chưa thử máy thật
 Chọn loại xe	Có	Có	Có	
 Cài đặt nhà máy, khôi phục cài đặt gốc	Có	Có	Có	
-Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: chưa có
-Báo có firmware CAN mới	Có	Có	Có	iPhone: chưa có
+Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: chưa thử máy thật
+Báo có firmware CAN mới	Có	Có	Có	iPhone: chưa thử máy thật
 Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	Chưa phát hành ở bản nào, chưa thử trên hộp thật. iPhone: chưa có
 Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	
 Chế độ tự tạo chạy bằng app	Có	Có	Có	iPhone: phải thử máy thật khi app ở nền
@@ -74,7 +74,7 @@ CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời t
 Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: chưa có
 Khu kiểm tra, chế độ nghiên cứu	Không	Không	Có	
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
-Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
-Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
-Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
-Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: chưa có, phải xong trước khi phát hành
+Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
+Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
+Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
+Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành

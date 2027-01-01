@@ -11,7 +11,10 @@ object Cong {
     var choXuong: (ByteArray) -> Boolean = { true }
     /** iPhone: vừa nối xong hộp có mã này (Android gọi thẳng từ BleLed). */
     var khiNoi: (String) -> Unit = {}
+    /** Chép lệnh vừa gửi sang các hộp kèm của nhóm. */
     var nhanBan: (ByteArray) -> Unit = {}
+    /** Mở đường nối tới một hộp kèm: mã hộp, báo đã nối (true = hộp lệnh chữ), báo rớt. */
+    var noiKem: (String, (Boolean) -> Unit, () -> Unit) -> NoiKem? = { _, _, _ -> null }
     /** Khung chỉ Android hiểu (nâng cấp D9 / 69, đọc lỗi, góc lái). true = đã xử lý. */
     var khungRieng: (ByteArray) -> Boolean = { false }
     var dangNap: () -> Boolean = { false }
