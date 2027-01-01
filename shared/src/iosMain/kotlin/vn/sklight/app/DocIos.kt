@@ -3,6 +3,8 @@ package vn.sklight.app
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import platform.AVFAudio.*
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationState
 import platform.darwin.NSObject
@@ -13,12 +15,43 @@ object DocIos : BoDoc {
     override val note = mutableStateOf("")
     private var dangDoc: AVSpeechUtterance? = null
     private var xong: (() -> Unit)? = null
-    override val talking: Boolean get() = may2.speaking
+    override val talking: Boolean get() = may2.speaking || loa?.playing == true
     private val nghe = object : NSObject(), AVSpeechSynthesizerDelegateProtocol {
         override fun speechSynthesizer(synthesizer: AVSpeechSynthesizer, didFinishSpeechUtterance: AVSpeechUtterance) {
-            henGio.sau(0) { if (didFinishSpeechUtterance == dangDoc) { dangDoc = null; val x = xong; xong = null; x?.invoke() } }
+            henGio.sau(0) { if (didFinishSpeechUtterance == dangDoc) { dangDoc = null; val x = xong; xong = null; x?.invoke() }; hang.tiep() }
         }
     }
+
+    // ----- giọng thu sẵn -----
+    private val hang = HangCau({ talking }) { phatThu(it) || doc(it, false) }
+    private var loa: AVAudioPlayer? = null
+    private var giuTieng = false                     // đang làm nhỏ nhạc của app khác, phát xong phải trả lại
+    private val ngheLoa = object : NSObject(), AVAudioPlayerDelegateProtocol {
+        override fun audioPlayerDidFinishPlaying(player: AVAudioPlayer, successfully: Boolean) {
+            henGio.sau(0) { if (player == loa) { loa = null; hang.tiep(); if (loa == null) traTieng() } }
+        }
+    }
+    private fun traTieng() {
+        if (!giuTieng) return
+        giuTieng = false
+        AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+    }
+    private fun tatLoa() { loa?.stop(); loa = null; traTieng() }
+    /** Phát câu có giọng thu. false = câu này chưa thu, hoặc máy không phát được: để giọng máy đọc. */
+    private fun phatThu(cau: String): Boolean {
+        val tep = GiongThu.tep(cau)?.let(::duongTepIos) ?: return false
+        if (UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive || !NSFileManager.defaultManager.fileExistsAtPath(tep)) return false
+        if (!NgheIos.dangNghe) {                     // đang nghe mic thì phần âm thanh là của mic, không đụng vào
+            val am = AVAudioSession.sharedInstance()
+            giuTieng = am.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionModeDefault, AVAudioSessionCategoryOptionDuckOthers, null) && am.setActive(true, null)
+        }
+        val m = AVAudioPlayer(contentsOfURL = NSURL.fileURLWithPath(tep), error = null).apply { delegate = ngheLoa }
+        loa = m
+        if (m.play()) return true
+        tatLoa(); return false
+    }
+    /** Câu app tự nói: có giọng thu thì phát giọng thu, đang có tiếng khác thì chờ đọc nối sau. */
+    fun noi(cau: String) = hang.them(cau)
     // để máy tự lo phần tiếng: nhạc đang phát chỉ nhỏ đi lúc đọc rồi to lại, không bị dừng
     private val may2 by lazy { AVSpeechSynthesizer().apply { usesApplicationAudioSession = false; delegate = nghe } }
 
@@ -33,7 +66,7 @@ object DocIos : BoDoc {
         if (UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive) return false
         val v = giong(); state.intValue = if (v == null) 3 else 2
         if (v == null) return false
-        if (chen) { xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
+        if (chen) { hang.bo(); tatLoa(); xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
         val u = AVSpeechUtterance(string = cau.replace("%", " phần trăm")).apply { voice = v }
         if (chen || then != null) { dangDoc = u; xong = then }
         may2.speakUtterance(u); return true
@@ -51,5 +84,5 @@ object DocIos : BoDoc {
     override fun probe() { state.intValue = if (giong() == null) 3 else 2 }
     override fun reset() { stop(); state.intValue = 0 }
     override fun install() = Notice.show(L.tr("Vào Cài đặt iPhone, mục Trợ năng, Nội dung được đọc, Giọng nói, tải giọng Tiếng Việt."), true)
-    override fun stop() { xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
+    override fun stop() { hang.bo(); tatLoa(); xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
 }

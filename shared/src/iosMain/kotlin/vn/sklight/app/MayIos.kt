@@ -25,7 +25,7 @@ class MayIos : May {
     override fun giuManSang(giu: Boolean) { UIApplication.sharedApplication.idleTimerDisabled = giu }
     override fun saoChep(nhan: String, chu: String) { platform.UIKit.UIPasteboard.generalPasteboard.string = chu }
     /** Đọc nối sau câu đang đọc, không cắt ngang câu trả lời của trợ lý. */
-    override fun noi(cau: String) { DocIos.doc(cau, false) }
+    override fun noi(cau: String) = DocIos.noi(cau)
     private var loiCu = ""; private var loiLuc = 0L
     override fun noiLoi(cau: String) {
         if (L.cur.intValue != 0 || cau.isBlank() || (cau == loiCu && daBat() - loiLuc < 8000L)) return
@@ -46,9 +46,9 @@ class MayIos : May {
     }
 }
 
+internal fun duongTepIos(duong: String) = "${NSBundle.mainBundle.resourcePath}/compose-resources/composeResources/vn.sklight.app.res/$duong"
 private fun docTepIos(duong: String): ByteArray {
-    val p = "${NSBundle.mainBundle.resourcePath}/compose-resources/composeResources/vn.sklight.app.res/$duong"
-    return NSData.dataWithContentsOfFile(p)?.toBytes() ?: error("Thieu tep $duong trong app")
+    return NSData.dataWithContentsOfFile(duongTepIos(duong))?.toBytes() ?: error("Thieu tep $duong trong app")
 }
 
 class KhoIos(private val u: NSUserDefaults) : Kho {

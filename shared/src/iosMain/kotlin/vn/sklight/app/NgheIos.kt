@@ -19,6 +19,7 @@ object NgheIos : MayNghe {
     private var viec: SFSpeechRecognitionTask? = null
     private var giuTieng = false                     // app đang giữ phần âm thanh của máy (nhạc nhỏ đi), phải trả lại
 
+    val dangNghe get() = giuTieng
     override fun coQuyen() = SFSpeechRecognizer.authorizationStatus() == SFSpeechRecognizerAuthorizationStatus.SFSpeechRecognizerAuthorizationStatusAuthorized &&
         AVAudioSession.sharedInstance().recordPermission == AVAudioSessionRecordPermissionGranted
 
