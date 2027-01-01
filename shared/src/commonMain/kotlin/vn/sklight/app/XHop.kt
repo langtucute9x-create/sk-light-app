@@ -395,10 +395,12 @@ object X {
     }
     /** Hộp này (theo MAC) từng trả lời có dấu SK. Lúc đang nạp / vừa nạp xong chip Bluetooth trả lời 9C không kèm dữ liệu, giống hộp nguyên bản, nên phải nhớ để không báo nhầm. */
     private fun wasSk() = mac.isNotEmpty() && may.kho("sklight_fw").co("sk_$mac")
+    /** Hộp từng chạy firmware SK nhưng lần nối này mới trả lời 9C thiếu dữ liệu (vừa nạp xong, hộp bàn 2/1/2027): phải hỏi lại. */
+    val choBaoBan get() = sup != null && !skSig && wasSk()
     val unlockWelcome get() = fwFeat and 1 != 0
     /** Số đời bản firmware SK (bit 4..7 byte tính năng 9C, từ MG5 v5w). 0 = bản SK cũ chưa báo số. */
     val fwGen get() = if (skSig) fwFeat shr 4 else 0
-    val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b", 7 to "v6c")
+    val GEN_NAME = mapOf(1 to "v5w", 2 to "v5x", 3 to "v5y", 4 to "v5z", 5 to "v6a", 6 to "v6b", 7 to "v6c", 8 to "v6d")
     /** Dòng "Phần mềm hộp" cho Thông tin thiết bị: hộp đang chạy firmware SK bản nào, hay firmware nguyên bản. */
     fun fwText(): String = ver.intValue.let { when {
         Demo.on.value -> "Chế độ demo"

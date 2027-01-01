@@ -53,7 +53,7 @@ object CarLive {
         wasConn = c
         if (c && !Cong.dangNap()) {
             if (X.fwFeat and 4 != 0 && supAt >= connAt) pollStep(now)
-            else if (supAt < connAt && probes < 5 && now - probeAt >= 3000) { probes++; probeAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01)) }
+            else if ((supAt < connAt && probes < 5 || X.choBaoBan && probes < 30) && now - probeAt >= 3000) { probes++; probeAt = now; S.ble.send(Protocol.frame(Protocol.T_READ, 0x9C, 0x01)) }
         }
         loop.sau(if (now < fastUntil || Cong.dangGhiXe()) 100L else 250L)
     }

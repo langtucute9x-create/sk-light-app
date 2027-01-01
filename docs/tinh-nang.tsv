@@ -6,7 +6,7 @@ Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có
 Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Chọn loại xe	Có	Có	Có	
 Cài đặt nhà máy, khôi phục cài đặt gốc	Có	Có	Có	
-Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: đã làm xong, đã có trong bản cài thử, chưa nạp hộp nào bằng iPhone thật
+Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: phần nạp của app đã nạp đạt 3 lượt vào hộp bàn qua máy tính (2/1/2027), có một lượt ngắt giữa chừng; còn phải nạp thử bằng iPhone thật. CH Play và APK: sửa lỗi nạp xong không đọc lại trạng thái xe, chưa phát hành
 Báo có firmware CAN mới	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	Chưa phát hành ở bản nào, chưa thử trên hộp thật. iPhone: chưa có
 Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	CH Play và APK: đã sửa ở nhánh thử, chưa phát hành. iPhone: đã có trong bản cài thử
