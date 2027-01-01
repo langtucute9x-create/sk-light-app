@@ -67,13 +67,6 @@ fun LedMain() {
             if (manDoc()) { Swatches(Modifier.weight(1f)); ColorWheel() } else { ColorWheel(); Swatches(Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(14.dp))
-        val c = S.col[S.czone.intValue]
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Tune, null, tint = Grey, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            T("Màu hiện tại: RGB(${(c shr 16) and 255}, ${(c shr 8) and 255}, ${c and 255})", 12, color = Grey)
-        }
-        Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().border(1.dp, Bd, RoundedCornerShape(Theme.r(8))).padding(horizontal = 12.dp, vertical = 11.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.GraphicEq, null, tint = Pink, modifier = Modifier.size(18.dp))
@@ -235,13 +228,18 @@ fun EffectGroupCard(g: EffectGroup, cols: Int = 3, hint: Boolean = false) {
 @Composable
 fun manDoc() = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { it.height >= it.width }
 
+/** Bề ngang vòng màu: nửa thẻ Đèn khi màn dọc hẹp, tối đa 168dp; màn ngang thẻ Đèn rộng 346 đến 392dp nên 156dp là cân. Khung ô màu bên cạnh cũng rộng cỡ này nên hai bên cao bằng nhau. */
+@Composable
+private fun coVong() = if (!manDoc()) 156.dp else with(androidx.compose.ui.platform.LocalDensity.current) {
+    ((androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() - 59.dp) / 2).coerceIn(120.dp, 168.dp)
+}
+
 @Composable
 fun ColorWheel() {
     val z = S.czone.intValue
     val hsv = rgbHsv(S.col[z])
-    val hep = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width < with(androidx.compose.ui.platform.LocalDensity.current) { 350.dp.toPx() }
     Canvas(
-        Modifier.size(if (hep) 132.dp else 168.dp)          // màn rất hẹp: vòng nhỏ lại để ô màu còn đủ to mà bấm
+        Modifier.size(coVong())
             .pointerInput(Unit) { detectTapGestures { o -> wheelPick(o, size.width.toFloat()) } }
             .pointerInput(Unit) { detectDragGestures { ch, _ -> wheelPick(ch.position, size.width.toFloat()) } }
     ) {
@@ -273,15 +271,15 @@ private val PRESETS = listOf(0xFF2A48, 0xFF7A1A, 0xFFE114, 0x41E01F, 0x17F4EA, 0
 @Composable
 fun Swatches(modifier: Modifier = Modifier) {
     val cur = S.col[S.czone.intValue]
-    val cells: List<Int> = PRESETS + S.customs + listOf(-1)      // -1 = ô thêm màu
-    // 3 cột trải kín bề ngang, ô to tối đa 50dp nên 3 hàng cao bằng vòng màu (168dp); màn hẹp thì ô tự nhỏ lại
-    Box(modifier) { Column(Modifier.widthIn(max = 230.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        cells.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (i in 0..2) Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.BiasAlignment(i - 1f, 0f)) {
-                    val c = row.getOrNull(i) ?: return@Box
-                    val co = Modifier.widthIn(max = 50.dp).fillMaxWidth().aspectRatio(1f)
-                    if (c < 0) {
+    // khung cố định 4 × 4: 8 màu sẵn, rồi 8 chỗ cho màu tự thêm (S.addCustom nhận tối đa 8). Thêm màu không làm khu này dài ra.
+    val cells: List<Int> = (PRESETS + S.customs + listOf(-1) + List(8) { -2 }).take(16)      // -1 = ô thêm màu, -2 = chỗ còn trống
+    Box(modifier, contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = coVong()).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        cells.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { c ->
+                    val co = Modifier.weight(1f).aspectRatio(1f)
+                    if (c == -2) Box(co.padding(3.dp).border(1.dp, Bd.copy(alpha = 0.6f), CircleShape))
+                    else if (c < 0) {
                         Box(co.clip(RoundedCornerShape(Theme.r(6))).background(CardBg).border(1.dp, Bd, RoundedCornerShape(Theme.r(6))).clickable { S.addCustom() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Add, "Thêm màu tùy chỉnh", tint = Txt, modifier = Modifier.size(20.dp))
                         }
