@@ -13,7 +13,6 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
     TU_MO_APP("Tự mở app khi khởi động xe", Ban.APK),
     LOI_CHAO("Lời chào khi lên xe", Ban.APK),
     BAO_THOI_TIET("Tự báo thời tiết khi lên xe", Ban.APK),
-    DU_LIEU_THO("Mô-đun đang chạy, dữ liệu thô từ hộp", Ban.IPHONE, Ban.APK),
     GHI_LICH_SU_XE("Ghi lịch sử xe", Ban.APK),
     XE_3D("Xe 3D, sơ đồ xe, màn hình chờ xe", Ban.APK),
     BAO_RE_THONG_BAO("Báo rẽ theo Google Maps, Vietmap (thông báo)", Ban.CH_PLAY, Ban.APK),
@@ -34,8 +33,7 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
     MAN_HINH_CHO("Màn hình chờ khi xe chạy", Ban.APK),
     BIEU_TUONG_MIC("Biểu tượng SK Light Mic (phím NAV / trợ lý)", Ban.APK),
     ANDROID_AUTO("Android Auto", Ban.CH_PLAY, Ban.APK),
-    CARPLAY("CarPlay"),
-    KHU_KIEM_TRA("Khu kiểm tra, chế độ nghiên cứu", Ban.IPHONE, Ban.APK);
+    CARPLAY("CarPlay");
 
     val co: Set<Ban> = ban.toSet()
 }

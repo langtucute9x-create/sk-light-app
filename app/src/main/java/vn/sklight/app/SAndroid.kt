@@ -141,7 +141,7 @@ object SA {
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
         Cong.coTrang = { coTrangAndroid(it, Cong.ban) }
         Cong.daKichHoat = { Act.ok.value }
-        Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
+        Cong.dungMatKhau = { Upg.pwOk(it, BuildConfig.DEV_HASH) }
         ganDongRieng()
         mayNghe = NgheAndroid; boDoc = Speaker; chamMic = { micTap() }; hinhTroLy = { a, b, c, d, e -> VMascot(a, b, c, d, e) }
         Voice.moApp = ::moAppLenTruoc; Voice.lenhRieng = ::lenhRiengAndroid; Cong.dongBoNen = { SA.syncService() }; Cong.dangPhatTieng = { Greet.playing() }

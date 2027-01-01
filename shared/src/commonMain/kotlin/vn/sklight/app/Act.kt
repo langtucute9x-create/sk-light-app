@@ -141,7 +141,7 @@ object Act {
      *  (nhãn chỉ quản trị SK Core đặt được, app hỏi lại mỗi lần mở). Khoá / đổi nhãn mã trên SK Core thì máy mất chế độ nghiên cứu. */
     fun owner() = masterCode.isNotEmpty() && master.value.trim().lowercase().startsWith("chủ dự án")
     /** Máy dùng mã chủ thì tự bật chế độ nghiên cứu, nếu bản này có. */
-    fun batNghienCuu() { if (owner() && co(TinhNang.KHU_KIEM_TRA)) S.dev.value = true }
+    fun batNghienCuu() { if (owner()) S.dev.value = true }
     /** Hộp [mac] dùng được trên máy này: máy có mã đại lý, hoặc đã từng thấy hộp được kích hoạt (dùng cho hộp kèm của nhóm đồng bộ). */
     fun boxOk(mac: String) = masterOpen() || isOpen(gateOf(saved(mac), netNow()))
     private fun gateOf(b: BoxSaved?, net: Net) = ActRule.gate(b, gio(), net, dongHo(), bootCount(), laIphone)

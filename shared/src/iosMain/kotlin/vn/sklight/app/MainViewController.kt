@@ -71,7 +71,7 @@ fun MainViewController(): UIViewController {
         Theme.mode.intValue = if (bien("SKL_TOI") == "1") 1 else 0
         if (bien("SKL_DEMO") == "1") Demo.start() else if (Demo.on.value) Demo.stop(false)
         S.subPage.intValue = trang.getOrElse(1) { 0 }
-        if (trang.getOrElse(1) { 0 } in TRANG_NGHIEN_CUU) S.dev.value = true
+        if (trang.getOrElse(1) { 0 } in TEST_PAGES) S.dev.value = true
     }
     return ComposeUIViewController {
         GiaoDien {

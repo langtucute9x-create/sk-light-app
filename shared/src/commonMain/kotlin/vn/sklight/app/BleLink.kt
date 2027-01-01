@@ -22,7 +22,7 @@ interface BleLink {
     val saiLoai: StateFlow<Boolean>
     /** Tên hộp đang nối, null khi máy không cho biết. */
     val name: StateFlow<String?>
-    /** Số byte lớn nhất của một lần ghi. */
+    /** MTU của kết nối, kể cả 3 byte đầu: một lần ghi được mtu − 3 byte. */
     val mtu: Int
     val incoming: SharedFlow<ByteArray>
     /** Thuộc tính kênh ghi theo bảng Bluetooth: 0x04 ghi không xác nhận, 0x08 ghi có xác nhận. */

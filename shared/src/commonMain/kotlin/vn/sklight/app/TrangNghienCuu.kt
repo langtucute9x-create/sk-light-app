@@ -33,8 +33,6 @@ fun BoxTestPage() {
 
 /** Các trang kiểm tra / thử nghiệm, chỉ có ở chế độ nghiên cứu. */
 val TEST_PAGES = intArrayOf(3, 10, 16, 20, 21, 22, 23, 26)
-/** Như trên, trừ trang chẩn đoán 10: iPhone mở trang đó cả khi chưa bật chế độ nghiên cứu. */
-val TRANG_NGHIEN_CUU = TEST_PAGES.filter { it != 10 }
 
 // ===================== KHU KIỂM TRA (chỉ chế độ nghiên cứu) =====================
 @Composable

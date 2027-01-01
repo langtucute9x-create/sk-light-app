@@ -86,7 +86,6 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.Build, "Cài đặt nhà máy", "") { S.subPage.intValue = 8 }
         }
         if (inst && !Cong.coTrang(4) && !S.txt.value) Feature(Icons.Filled.RecordVoiceOver, "Bạn đồng hành giọng nói", "") { S.subPage.intValue = 27 }
-        if (inst && (!Cong.coTrang(20) || laIphone && !S.dev.value)) Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "") { S.subPage.intValue = 10 }
         // 14/12/2026 (chủ dự án): Kiểm tra lỗi ra bản chính thức, nằm ở Lắp đặt
         if (!S.txt.value && Cong.coTrang(19)) Feature(Icons.Filled.BugReport, "Kiểm tra lỗi", "Phần mềm, thử đèn, chụp ảnh") { S.subPage.intValue = 19 }
     }
@@ -228,7 +227,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         13 -> ActivationPage(false)
         17 -> UpgradePage()
         19 -> FaultCheckPage()
-        else -> if (!trangNghienCuu(p) && !trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
+        else -> if (p in TEST_PAGES && !S.dev.value || !trangNghienCuu(p) && !trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
     }
 }, { w, _ ->
     when (val p = S.subPage.intValue) {

@@ -30,7 +30,7 @@ Dây an toàn ghế lái / ghế phụ	Có	Có	Có
 Đèn xe: đèn vị trí, cos, pha	Có	Có	Có	
 Vòng tua máy, ODO	Có	Có	Có	
 Điều hoà: nhiệt độ, mức quạt	Có	Có	Có	
-Mô-đun đang chạy, dữ liệu thô từ hộp	Không	Có	Có	iPhone: đã làm, chưa thử máy thật
+Mô-đun đang chạy, dữ liệu thô từ hộp	Có	Có	Có	CH Play: đã làm ở nhánh thử, chờ phát hành. iPhone: đã làm, chưa thử máy thật
 Ghi lịch sử xe	Không	Không	Có	
 Xe 3D, sơ đồ xe, màn hình chờ xe	Một phần	Một phần	Có	
 Cảnh báo xi nhan	Có	Có	Có	
@@ -72,7 +72,7 @@ Gọi "SK ơi"	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Android Auto	Có	Không	Có	
 CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời tên công ty
 Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
-Khu kiểm tra, chế độ nghiên cứu	Không	Có	Có	iPhone: đã làm, chưa thử máy thật
+Khu kiểm tra, chế độ nghiên cứu	Có	Có	Có	CH Play: đã làm ở nhánh thử, chờ phát hành. iPhone: đã làm, chưa thử máy thật
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
 Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật
 Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật

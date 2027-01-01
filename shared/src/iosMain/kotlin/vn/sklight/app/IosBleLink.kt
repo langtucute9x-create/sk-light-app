@@ -26,7 +26,7 @@ class IosBleLink : BleLink {
     override val error = MutableStateFlow<String?>(null)
     override val saiLoai = MutableStateFlow(false)
     override val name = MutableStateFlow<String?>(null)
-    override val mtu: Int get() = cur?.maximumWriteValueLengthForType(wType)?.toInt() ?: 20
+    override val mtu: Int get() = (cur?.maximumWriteValueLengthForType(wType)?.toInt() ?: 20) + 3      // iOS báo cỡ dữ liệu, MTU kể cả 3 byte đầu như Android
     override val thuocTinhGhi: Int get() = wch?.properties?.toInt() ?: 0
     private var nch: CBCharacteristic? = null
     private var baoLoi = 0                                  // số lần bật báo không được cho lần nối này

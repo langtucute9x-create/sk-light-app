@@ -17,8 +17,7 @@ private val pick: () -> Unit = { S.pickNow.value = true }
 
 /** Trang con [trang] có ở [ban] không: trang của tính năng bản đó không có thì ẩn cả mục dẫn tới lẫn trang. */
 fun coTrangAndroid(trang: Int, ban: Ban): Boolean = when (trang) {
-    3, 16, 20, 21, 22 -> co(TinhNang.KHU_KIEM_TRA, ban)
-    23 -> co(TinhNang.DU_LIEU_THO, ban)
+    22 -> co(TinhNang.DOC_MAN_HINH, ban)
     18 -> co(TinhNang.LOI_CHAO, ban)
     25 -> co(TinhNang.MAN_HINH_CHO, ban)
     26 -> co(TinhNang.GHI_LICH_SU_XE, ban)
@@ -79,10 +78,9 @@ fun phanAndroid(ban: Ban = Cong.ban) = PhanRieng(
 
 /** Những dòng chỉ Android có trong trang Cài đặt dùng chung. */
 fun ganDongRieng() {
-    // bản không có Khu kiểm tra: nút xóa kích hoạt (chỉ máy dùng mã chủ thấy) nằm ở thẻ Ứng dụng
-    DongRieng.ungDung = { RunModeRow(); MicIconRow(); if (!co(TinhNang.KHU_KIEM_TRA)) ResetBoxRow() }
+    DongRieng.ungDung = { RunModeRow(); MicIconRow() }
     DongRieng.nghienCuu = { ResetBoxRow() }
-    DongRieng.ghiXe = { if (!S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi ${GhiXe.count} dòng" else "Khóa, mở khóa, cửa, lệnh chào. Gửi file") { S.subPage.intValue = 26 } }
+    DongRieng.ghiXe = { if (co(TinhNang.GHI_LICH_SU_XE) && !S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi ${GhiXe.count} dòng" else "Khóa, mở khóa, cửa, lệnh chào. Gửi file") { S.subPage.intValue = 26 } }
     DongRieng.cauLenh = { CmdList() }
     DongRieng.capNhat = { TheCapNhat() }
 }

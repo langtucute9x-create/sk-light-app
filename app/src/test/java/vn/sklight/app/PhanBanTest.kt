@@ -14,8 +14,8 @@ class PhanBanTest {
     @After fun traLai() { Cong.ban = Ban.APK; congTac.forEach { it.value = false }; S.warnOn.value = false; S.limitOsm.value = true }
 
     @Test fun trangCuaChPlay() {
-        for (t in listOf(3, 16, 18, 20, 21, 22, 23, 25, 26)) assertFalse("trang $t", coTrangAndroid(t, Ban.CH_PLAY))
-        for (t in listOf(1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 19, 24)) assertTrue("trang $t", coTrangAndroid(t, Ban.CH_PLAY))
+        for (t in listOf(18, 22, 25, 26)) assertFalse("trang $t", coTrangAndroid(t, Ban.CH_PLAY))
+        for (t in listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 20, 21, 23, 24)) assertTrue("trang $t", coTrangAndroid(t, Ban.CH_PLAY))
     }
     @Test fun trangCuaApk() { for (t in 1..27) assertTrue("trang $t", coTrangAndroid(t, Ban.APK)) }
 
