@@ -38,7 +38,7 @@ private var daMo = false
 fun khoiDong() {
     if (daMo) return
     daMo = true
-    may = MayIos(); S.nap()
+    may = MayIos(); TheoMang.chay(); ganKichHoat(); DongRieng.ungDung = { ResetBoxRow() }; S.nap(); Act.init()
     link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) ChayNen.vao() } }
     ChayNen.xinThem = ::xinThemGio
     nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); S.autoConnect() }
@@ -89,4 +89,5 @@ fun phanIphone() = PhanRieng(
     }),
     trangCaiDat = trangCaiDatIphone { S.pickNow.value = true },
     bangTren = { NhacBluetooth(it) },
+    canNhapMa = ::canNhapMa, trangNhapMa = { ActivationPage(true) },
 )

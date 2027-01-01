@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-private fun canNhapMa(): Boolean = !Act.ok.value || (S.connected.value && Act.gate.value == Gate.ASK_INFO && !Demo.on.value)
 private val pick: () -> Unit = { S.pickNow.value = true }
 
 /** Trang con [trang] có ở [ban] không: trang của tính năng bản đó không có thì ẩn cả mục dẫn tới lẫn trang. */

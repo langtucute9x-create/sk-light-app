@@ -93,7 +93,7 @@ class BoxSession(private val link: BleLink, scope: CoroutineScope) : HopChung() 
         S.devName.value = ten; S.conn.value = "Đã kết nối"
         S.lostAt = 0L; val im = S.quiet(); S.quietUntil = 0L
         S.isCzh.value = ten.contains("CZH2"); S.txt.value = txt
-        S.connected.value = true; BaoNoi.ketNoi(mac, im)
+        S.connected.value = true; Cong.khiNoi(mac); BaoNoi.ketNoi(mac, im)
         Notice.show(L.tr("Đã kết nối với $ten"))
         if (txt) henGio.sau(800) { if (S.connected.value) Tx.onConnected() } else hoiHop(mac)
     }

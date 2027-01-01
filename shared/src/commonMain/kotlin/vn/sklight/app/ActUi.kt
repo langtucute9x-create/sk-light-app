@@ -12,11 +12,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.window.Dialog
-import android.text.InputType
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
-import androidx.compose.ui.platform.InterceptPlatformTextInput
-import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -39,7 +34,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -52,7 +46,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,7 +53,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.json.JSONObject
 
 // ===================== GIAO DIỆN KÍCH HOẠT + BẢO HÀNH (bản làm mới 24/11) =====================
 
@@ -174,18 +166,6 @@ private fun Steps(step: Int) {
     }
 }
 
-/** Công tắc Luôn chạy nền. Tắt (mặc định, điện thoại): chạy nền nhưng mất kết nối hộp quá 1 phút thì dừng. Bật (màn hình xe / Android box): chạy nền liên tục. */
-@Composable
-fun RunModeRow() {
-    if (!co(TinhNang.CHAY_NEN_BAT_MAY)) return
-    val ctx = LocalContext.current
-    // màn hình xe / Android box (máy không có pin): luôn chạy nền, không hiện công tắc
-    if (S.isCar.value) { T("Máy này là màn hình xe / Android box nên app luôn chạy nền.", 12, color = Grey); return }
-    SwitchRow("Luôn chạy nền", "", SA.alwaysBg.value) {
-        SA.alwaysBg.value = it; S.saveSettings(); SA.syncService(ctx); if (it) S.autoConnect()
-    }
-}
-
 /** Lệnh 435: máy đang dùng mã đại lý / VIP. Không có hạn bảo hành, không hồ sơ khách. */
 @Composable
 private fun MasterCard() {
@@ -208,15 +188,10 @@ private fun MasterCard() {
 
 /** Ô gõ mã, biển số: bảo bàn phím đừng bỏ dấu. Bàn phím tiếng Việt (Telex, VNI) tự ghép "AX" thành "Ã", "DD" thành "Đ"
  *  nên mã bị mất chữ. TYPE_NULL: bàn phím gửi thẳng từng phím. Không dùng kiểu mật khẩu vì máy OPPO che đen màn khi chụp. */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun RawKeys(content: @Composable () -> Unit) = InterceptPlatformTextInput({ req, next ->
-    next.startInputMethod(object : PlatformTextInputMethodRequest {
-        override fun createInputConnection(outAttributes: EditorInfo): InputConnection = req.createInputConnection(outAttributes).also {
-            outAttributes.inputType = InputType.TYPE_NULL
-        }
-    })
-}, content)
+private fun RawKeys(content: @Composable () -> Unit) = phimTho(content)
+/** Android gán cách tắt ghép dấu; bàn phím chữ không dấu của iPhone vốn không ghép. */
+var phimTho: @Composable (@Composable () -> Unit) -> Unit = { it() }
 
 /** Ô nhập mã 6 ký tự (chữ và số) kiểu từng ô riêng. */
 @Composable
@@ -356,7 +331,6 @@ private fun CarPicker(onModel: (String) -> Unit, onYear: (String) -> Unit) {
 /** Thông tin khách của hộp. Lệnh 724: 5 lần đầu có nút Bỏ qua, hết thì phải điền; khách cũ và hồ sơ thiếu biển số thì chỉ nhắc. */
 @Composable
 private fun CustomerForm() {
-    val ctx = LocalContext.current
     var phone by remember { mutableStateOf("") }
     var plate by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -366,9 +340,10 @@ private fun CustomerForm() {
     var hot by remember { mutableStateOf(false) }
     var noPlate by remember { mutableStateOf(false) }
     var agree by remember { mutableStateOf(false) }
+    var tho by remember { mutableStateOf(false) }
     val onlyPlate = Act.needPlate.value          // hồ sơ đã có, chỉ thiếu biển số
     val g = Act.gate.value
-    LaunchedEffect(err) { if (err.isNotEmpty()) Speaker.err(ctx, err) }
+    LaunchedEffect(err) { if (err.isNotEmpty()) may.noiLoi(err) }
     val save: () -> Unit = save@{
         if (onlyPlate) {
             if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
@@ -381,11 +356,11 @@ private fun CustomerForm() {
         if (!agree) { err = L.tr("Hãy đánh dấu ô đồng ý trước khi lưu."); return@save }
         }
         err = ""; hot = false
-        val cust = JSONObject().put("phone", phone).put("plate", if (noPlate) "" else plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
-        Act.setCustomer(cust, noPlate) { r ->
+        val cust = Js().put("phone", phone).put("plate", if (noPlate) "" else plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
+        Act.setCustomer(cust, noPlate, tho) { r ->
             when {
                 r == "ok" -> {
-                    Notice.show(ctx, if (Act.until.value.isEmpty()) L.tr("Đã lưu thông tin bảo hành.") else L.tr("Đã lưu thông tin. Bảo hành đến ") + Act.vn(Act.until.value), true)
+                    Notice.show(if (Act.until.value.isEmpty()) L.tr("Đã lưu thông tin bảo hành.") else L.tr("Đã lưu thông tin. Bảo hành đến ") + Act.vn(Act.until.value), true)
                     if (S.subPage.intValue == 13) S.subPage.intValue = 0
                 }
                 r == "not_activated" -> { err = L.tr("Hộp này chưa gắn mã kích hoạt."); hot = true }
@@ -424,6 +399,7 @@ private fun CustomerForm() {
                 Tick("Xe chưa có biển số", noPlate) { noPlate = it; err = "" }
                 CarPicker({ model = it; err = "" }, { year = it; err = "" })
                 Field(inst, { inst = it.take(100); err = "" }, "Đơn vị lắp đặt", Icons.Filled.Storefront, hint = "ABC Auto", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                if (laIphone) Tick("Đây là máy của thợ lắp, không phải máy của khách.", tho) { tho = it }
                 Tick("Đồng ý gửi thông tin này cho SK. SK chỉ dùng để bảo hành và hỗ trợ anh/chị.", agree) { agree = it; err = "" }
             }
         }
@@ -437,7 +413,7 @@ private fun CustomerForm() {
         FillBtn(if (Act.busy.value) "Đang lưu…" else "Lưu thông tin bảo hành", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), save)
         if (hot || g == Gate.FORCE_INFO) {
             Spacer(Modifier.height(10.dp))
-            FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }
+            FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call() }
         }
         if (g == Gate.ASK_INFO) {
             val n = Act.skipsLeft.intValue
@@ -464,18 +440,20 @@ private fun Tick(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
 /** Trang nhập mã. [locked] = đang hiện thay cho trang điều khiển vì đã nối hộp đèn mà chưa dùng được. */
 @Composable
 fun ActivationPage(locked: Boolean) {
-    val ctx = LocalContext.current
     var code by remember { mutableStateOf("") }
     var long by remember { mutableStateOf(false) }      // nhập mã đại lý 8 ký tự
     var err by remember { mutableStateOf("") }
     var hot by remember { mutableStateOf(false) }
-    LaunchedEffect(err) { if (err.isNotEmpty()) Speaker.err(ctx, err) }
+    LaunchedEffect(err) { if (err.isNotEmpty()) may.noiLoi(err) }
+    // iPhone hết 5 lần bỏ qua: nhập mã lại để dùng tiếp, hoặc điền thông tin luôn ở đây
+    var dien by remember { mutableStateOf(false) }
+    val nhapLai = laIphone && Act.trial.value
     if (!locked) BackRow(0, "Cài đặt")
     val ck = Act.checking.intValue
     val g = Act.gate.value
     if (Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L) { MasterCard(); return }
     if (S.connected.value && Act.master.value.isEmpty()) {
-        if (g == Gate.ASK_INFO || g == Gate.FORCE_INFO || (Act.ok.value && Act.needCust.value)) { CustomerForm(); return }
+        if (g == Gate.ASK_INFO || g == Gate.FORCE_INFO || (Act.ok.value && Act.needCust.value) || dien) { CustomerForm(); return }
         if (Act.ok.value) { WarrantyCard(); return }
     }
     // chưa nối hộp, hoặc đang hỏi SK Core, hoặc cần mạng mà chưa có
@@ -498,7 +476,7 @@ fun ActivationPage(locked: Boolean) {
                     Spacer(Modifier.height(14.dp))
                     FillBtn("Thử lại", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { Act.recheck() }
                     Spacer(Modifier.height(8.dp))
-                    FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }      // 1.4.263: máy có mạng mà máy chủ lỗi thì có lối hỏi SK
+                    FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call() }      // 1.4.263: máy có mạng mà máy chủ lỗi thì có lối hỏi SK
                 }
                 if (Act.master.value.isNotEmpty()) { Spacer(Modifier.height(8.dp)); OutlineBtn("Gỡ mã đại lý khỏi máy này", Modifier.fillMaxWidth()) { Act.clearMaster() } }
             }
@@ -513,12 +491,12 @@ fun ActivationPage(locked: Boolean) {
             else -> {}
         }
         err = ""; hot = false; Act.timeUp.value = false
-        Act.activate(ctx, code) { r ->
+        Act.activate(code) { r ->
             when {
                 r == "ok" -> code = ""           // trạng thái mới tự đưa sang bảng thông tin hoặc trang điều khiển
                 r == "invalid_code" -> err = L.tr("Mã kích hoạt không đúng. Kiểm tra lại mã trên tem.")
                 r == "old_code_unused" -> { err = L.tr("Mã cũ này chưa từng kích hoạt. Hãy liên hệ SK để được cấp mã mới."); hot = true }
-                r == "limit_reached" -> { err = L.tr("Mã này đã chuyển sang hộp khác quá số lần cho phép."); hot = true }
+                r == "limit_reached" -> { err = L.tr(if (laIphone) "Mã này đã dùng cho quá số iPhone hoặc quá số hộp cho phép." else "Mã này đã chuyển sang hộp khác quá số lần cho phép."); hot = true }
                 r == "master_limit" -> { err = L.tr("Mã đại lý đã hết lượt. Hãy xin lại mã đại lý mới."); hot = true }
                 r == "locked" -> { err = L.tr("Mã này đang bị khóa."); hot = true }
                 r == "expired" -> { err = L.tr("Mã đại lý đã hết hạn."); hot = true }
@@ -536,7 +514,7 @@ fun ActivationPage(locked: Boolean) {
             Spacer(Modifier.height(12.dp))
             T("Kích hoạt SK Light", 20, FontWeight.ExtraBold, align = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            T(if (Act.timeUp.value) Act.TIME_UP else "Nhập mã trên tem dán ở vỏ hộp. Máy này chỉ phải nhập một lần cho hộp này.", 13, color = SubTxt, align = TextAlign.Center)
+            T(if (Act.timeUp.value) Act.TIME_UP else if (nhapLai) "Hộp này chưa có thông tin bảo hành. Nhập lại mã trên tem để dùng tiếp, hoặc điền thông tin để không bị hỏi nữa." else "Nhập mã trên tem dán ở vỏ hộp. Máy này chỉ phải nhập một lần cho hộp này.", 13, color = SubTxt, align = TextAlign.Center)
             Spacer(Modifier.height(14.dp))
             Steps(0)
             Spacer(Modifier.height(16.dp))
@@ -557,9 +535,10 @@ fun ActivationPage(locked: Boolean) {
         }
         Spacer(Modifier.height(16.dp))
         FillBtn(if (Act.busy.value) "Đang kiểm tra…" else "Tiếp tục", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), go)
+        if (nhapLai) { Spacer(Modifier.height(10.dp)); OutlineBtn("Điền thông tin bảo hành", Modifier.fillMaxWidth()) { dien = true } }
         if (hot) {
             Spacer(Modifier.height(10.dp))
-            FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call(ctx) }
+            FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call() }
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -570,7 +549,7 @@ fun ActivationPage(locked: Boolean) {
     }
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         T("Cần hỗ trợ?", 12, color = Grey); Spacer(Modifier.width(6.dp))
-        Box(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable { Act.call(ctx) }.padding(4.dp)) { T("Gọi 0868 055 555", 12, FontWeight.Bold, AccentText) }
+        Box(Modifier.clip(RoundedCornerShape(Theme.r(8))).clickable { Act.call() }.padding(4.dp)) { T("Gọi 0868 055 555", 12, FontWeight.Bold, AccentText) }
     }
     if (locked) T("Trang Cài đặt vẫn dùng được khi chưa kích hoạt.", 11, color = Grey, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     } }
@@ -579,12 +558,11 @@ fun ActivationPage(locked: Boolean) {
 /** Lệnh 724: xóa kích hoạt của hộp đang nối (hộp trả lại, hộp trưng bày bán đi). Chỉ máy dùng mã chủ mới thấy. */
 @Composable
 fun ResetBoxRow() {
-    val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
     if (!Act.owner() || !S.connected.value || Demo.on.value) return
     Feature(Icons.Filled.Refresh, "Xóa kích hoạt hộp này", "Hộp và mã tem trở lại như mới") { open = true }
     if (!open) return
-    var info by remember { mutableStateOf<JSONObject?>(null) }
+    var info by remember { mutableStateOf<Js?>(null) }
     var ask by remember { mutableStateOf(false) }         // SK Core không biết địa chỉ hộp: hỏi mã tem
     var ref by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
@@ -617,7 +595,7 @@ fun ResetBoxRow() {
             if (j != null) FillBtn(if (Act.busy.value) "Đang xóa…" else "Xóa", Icons.Filled.ErrorOutline, Color(0xFFD32F2F), Modifier.fillMaxWidth()) {
                 err = ""
                 Act.resetBox(if (j.isNull("referral")) ref else j.optString("referral"), true) { r, _ ->
-                    if (r == "ok") { open = false; Notice.show(ctx, L.tr("Đã xóa kích hoạt. Hộp trở lại như mới."), true) } else failed(r)
+                    if (r == "ok") { open = false; Notice.show(L.tr("Đã xóa kích hoạt. Hộp trở lại như mới."), true) } else failed(r)
                 }
             } else if (ask || err.isNotEmpty()) FillBtn(if (Act.busy.value) "Đang kiểm tra…" else "Kiểm tra", Icons.Filled.Refresh, Pink, Modifier.fillMaxWidth()) { look() }
             OutlineBtn("Đóng", Modifier.fillMaxWidth()) { if (!Act.busy.value) open = false }

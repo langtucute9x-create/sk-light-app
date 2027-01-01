@@ -15,7 +15,9 @@ data class BoxSaved(
     /** Lúc hết 30 phút theo đồng hồ chạy liên tục, và lần bật máy lúc đó: vặn giờ máy không kéo dài được. */
     val winEndEl: Long = 0L, val winBoot: Int = 0,
     /** Mã chuyển app (Lệnh 748 SK Core): dùng luôn, không có bảo hành. */
-    val noWarranty: Boolean = false
+    val noWarranty: Boolean = false,
+    /** iPhone: lần gần nhất gõ đúng mã của hộp này. */
+    val codeAtMs: Long = 0L
 )
 
 /** Đếm số lần đổi trạng thái theo từng hộp: câu trả lời hỏi từ trước lần đổi thì bỏ, nhưng chỉ của đúng hộp đó. */
@@ -29,6 +31,7 @@ class BoxVer {
 object ActRule {
     const val WINDOW_MS = 30 * 60_000L
     const val GRACE_MS = 7 * 86_400_000L
+    const val DAY_MS = 86_400_000L
     private val NEW = Regex("[A-HJ-NP-Z2-9]{6}")
     private val OLD = Regex("00[A-Z0-9]{4}")
 
@@ -52,11 +55,11 @@ object ActRule {
         fun s(i: Int) = p.getOrElse(i) { "" }
         return BoxSaved(s(3).ifEmpty { "done" }, s(0), s(1), s(2) == "1", s(4) == "1", s(5).toIntOrNull() ?: 0,
             s(6).toLongOrNull() ?: 0L, s(7).toLongOrNull() ?: 0L, s(8).split(',').filter { it.isNotEmpty() },
-            s(9).toLongOrNull() ?: 0L, s(10).toIntOrNull() ?: 0, s(11) == "1")
+            s(9).toLongOrNull() ?: 0L, s(10).toIntOrNull() ?: 0, s(11) == "1", s(12).toLongOrNull() ?: 0L)
     }
 
     fun format(b: BoxSaved): String = listOf(b.at, b.until, if (b.needCust) 1 else 0, b.state, if (b.needPlate) 1 else 0,
-        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(","), b.winEndEl, b.winBoot, if (b.noWarranty) 1 else 0).joinToString("|")
+        b.skipsLeft, b.windowEndMs, b.graceStartMs, b.pending.joinToString(","), b.winEndEl, b.winBoot, if (b.noWarranty) 1 else 0, b.codeAtMs).joinToString("|")
 
     /** Số ngày bảo hành của mã (12 hoặc 24 tháng), từ ngày kích hoạt tới ngày hết hạn dạng yyyy-MM-dd. Thiếu ngày thì coi là 24 tháng. */
     fun totalDays(at: String, until: String): Int {
@@ -64,7 +67,7 @@ object ActRule {
         return if (a == null || b == null || b <= a) 730 else b - a
     }
 
-    private fun dayNo(d: String): Int? {
+    internal fun dayNo(d: String): Int? {
         val p = d.split('-').map { it.toIntOrNull() ?: return null }
         if (p.size != 3 || p[1] !in 1..12) return null
         val y = if (p[1] <= 2) p[0] - 1 else p[0]
@@ -83,11 +86,13 @@ object ActRule {
     /** Người dùng được điều khiển đèn chưa. Đang chờ bấm Bỏ qua thì chưa; cảnh báo và lời chào chạy nền vẫn theo [ok]. */
     fun canControl(ok: Boolean, g: Gate, dev: Boolean) = dev || (ok && g != Gate.ASK_INFO)
 
-    fun gate(b: BoxSaved?, nowMs: Long, net: Net, el: Long = 0L, boot: Int = 0): Gate = when {
+    fun gate(b: BoxSaved?, nowMs: Long, net: Net, el: Long = 0L, boot: Int = 0, iphone: Boolean = false): Gate = when {
         b == null -> if (net == Net.OK) Gate.ASK_CODE else Gate.NEED_NET
         b.state == "done" -> if (b.needCust || b.needPlate) Gate.OPEN_REMIND else Gate.OPEN
         inWindow(b, nowMs, el, boot) -> Gate.OPEN
         b.skipsLeft > 0 -> Gate.ASK_INFO
+        // iPhone hết 5 lần: không khóa, mỗi ngày nhập mã lại nhiều nhất một lần
+        iphone -> if (nowMs - b.codeAtMs in 0 until DAY_MS) Gate.OPEN_REMIND else Gate.ASK_CODE
         net == Net.OFFLINE -> Gate.NEED_NET
         net == Net.SERVER_DOWN && (b.graceStartMs == 0L || nowMs - b.graceStartMs in 0 until GRACE_MS) -> Gate.OPEN
         else -> Gate.FORCE_INFO

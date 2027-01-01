@@ -9,6 +9,8 @@ object Cong {
     var duocGui: (ByteArray) -> Boolean = { true }
     /** false khi đang nạp phần mềm hộp và khung này không phải khung nâng cấp. */
     var choXuong: (ByteArray) -> Boolean = { true }
+    /** iPhone: vừa nối xong hộp có mã này (Android gọi thẳng từ BleLed). */
+    var khiNoi: (String) -> Unit = {}
     var nhanBan: (ByteArray) -> Unit = {}
     /** Khung chỉ Android hiểu (nâng cấp D9 / 69, đọc lỗi, góc lái). true = đã xử lý. */
     var khungRieng: (ByteArray) -> Boolean = { false }

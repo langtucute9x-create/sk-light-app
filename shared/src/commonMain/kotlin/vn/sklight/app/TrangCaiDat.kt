@@ -197,8 +197,9 @@ private fun ChonGio(cur: Int, dong: () -> Unit, xong: (Int) -> Unit) {
 @Composable
 private fun CotTrai(chonHop: () -> Unit) {
     SettingsDevice(chonHop)
-    if (S.txt.value && S.connected.value) { TxCarCard(); TxBoxCard() }
-    if (S.connected.value) Card {
+    if (S.connected.value || S.dev.value) WarrantyCard()
+    if (S.txt.value && S.connected.value && Act.ok.value) { TxCarCard(); TxBoxCard() }
+    if (S.connected.value && !canNhapMa()) Card {
         var hoi by remember { mutableStateOf<Pair<Int, (Int) -> Unit>?>(null) }
         GroupTitle(Icons.Filled.DirectionsCar, "Khi lái xe", 16)
         Spacer(Modifier.height(4.dp))
@@ -213,6 +214,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         0 -> { CotTrai(chonHop); SettingsFeatures() }
         1 -> AppearancePage()
         2 -> LanguagePage()
+        13 -> ActivationPage(false)
         else -> if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
     }
 }, { w, _ ->
@@ -220,6 +222,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         0 -> TwoCol(w, { CotTrai(chonHop) }, { SettingsFeatures() })
         1 -> TwoCol(w, { AppearanceTheme() }, { AppearanceMenu() })
         2 -> WideSub { LanguagePage() }
+        13 -> WideOne { ActivationPage(false) }
         else -> WideSub { if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 } }
     }
 })

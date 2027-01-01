@@ -20,7 +20,23 @@ interface May {
     fun chiaSe(chu: String)
     /** Đọc to một câu tiếng Việt ngắn. */
     fun noi(cau: String)
+    /** Đọc câu báo lỗi: không đọc lại cùng một câu trong vài giây, máy đang dùng tiếng khác thì im. */
+    fun noiLoi(cau: String) = noi(cau)
+    /** Mở màn hình gọi điện với số này. */
+    fun goiDien(so: String) = moTrang("tel:$so")
+    /** Hãng và đời máy, ví dụ "OPPO CPH2581". */
+    val tenMay: String get() = ""
+    /** Mã máy giữ nguyên khi xóa app cài lại. Rỗng = máy không cho, app tự tạo và lưu. */
+    val maMay: String get() = ""
+    /** Số đổi mỗi lần máy khởi động lại; 0 = không biết. */
+    val lanBat: Int get() = 0
+    /** Máy đang có mạng thật, để phân biệt mất mạng với máy chủ hỏng. */
+    val coMang: Boolean get() = true
+    /** Gọi máy chủ. [than] null = GET, có chữ = POST JSON. Quá giờ thì ném [HetGio], lỗi mạng khác ném lỗi bất kỳ. */
+    suspend fun goi(url: String, than: String? = null, dau: Map<String, String> = emptyMap(), choMs: Int = 20_000): TraLoi = throw IllegalStateException("khong co mang")
 }
+class TraLoi(val ma: Int, val chu: String)
+class HetGio : Exception()
 lateinit var may: May
 val laIphone: Boolean get() = may.laIphone
 
@@ -55,6 +71,9 @@ var gioThu: (() -> Long)? = null
 expect fun gioMay(): Long
 /** Số ms từ lúc máy bật, tính cả lúc ngủ; không nhảy khi chỉnh đồng hồ. */
 expect fun daBat(): Long
+/** Như [daBat], bài kiểm thử thay được. */
+var daBatThu: (() -> Long)? = null
+fun dongHo(): Long = daBatThu?.invoke() ?: daBat()
 
 /** Ngày giờ theo múi giờ của máy. [thu] 1 = Chủ nhật .. 7 = Thứ bảy, [thang] 1..12. */
 class Lich(val nam: Int, val thang: Int, val ngay: Int, val gio: Int, val phut: Int, val giay: Int, val thu: Int, val ngayTrongNam: Int, val lechPhut: Int)

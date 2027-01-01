@@ -35,6 +35,16 @@ class MayIos : May {
         val v = AVSpeechSynthesisVoice.voiceWithLanguage("vi-VN") ?: return
         giong.speakUtterance(AVSpeechUtterance(string = cau).apply { voice = v })
     }
+    private var loiCu = ""; private var loiLuc = 0L
+    override fun noiLoi(cau: String) {
+        if (L.cur.intValue != 0 || cau.isBlank() || (cau == loiCu && daBat() - loiLuc < 8000L)) return
+        loiCu = cau; loiLuc = daBat(); noi(cau)
+    }
+    override val tenMay: String get() = tenMayIos()
+    override val maMay: String by lazy { maMayKeychain() }
+    override val lanBat: Int by lazy { lanBatIos() }
+    override val coMang: Boolean get() = TheoMang.co
+    override suspend fun goi(url: String, than: String?, dau: Map<String, String>, choMs: Int) = goiMang(url, than, dau, choMs)
     override fun chiaSe(chu: String) {
         val goc = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
         val b = platform.UIKit.UIActivityViewController(listOf(chu), null)

@@ -31,6 +31,12 @@ object MayGia : May {
     override fun chiaSe(chu: String) {}
     val daNoi = ArrayList<String>()
     override fun noi(cau: String) { daNoi.add(cau) }
+    override var coMang = true
+    override val lanBat = 7
+    override val maMay = "i-thu"
+    val daGoi = ArrayList<Js>()
+    var mayChu: (Js) -> TraLoi = { throw IllegalStateException("khong co mang") }
+    override suspend fun goi(url: String, than: String?, dau: Map<String, String>, choMs: Int): TraLoi { val q = Js.doc(than ?: "{}"); daGoi.add(q); return mayChu(q) }
 }
 
 /** Hộp giả: ghi lại lệnh, trả lời theo [traLoi]. */

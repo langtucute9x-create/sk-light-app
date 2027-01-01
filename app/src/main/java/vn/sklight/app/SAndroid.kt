@@ -88,7 +88,7 @@ object SA {
         app = c.applicationContext
         Crash.install(app)
         noiPhanChung()
-        Act.init(app)
+        Act.init()
         Group.init(app)
         detectCar(app)
         Voice.unstick(app)
@@ -144,7 +144,7 @@ object SA {
         Cong.dangMoPhong = { Sim.running.value }
         Cong.noiNhom = { val g = Group.lastGroup(); if (Group.active.intValue < 0 && g >= 0) { try { Group.useGroup(g) } catch (_: Exception) {}; true } else false }
         Cong.luuThem = { luu(it) }
-        Cong.doiDemo = { on -> Act.ok.value = on || (Act.master.value.isNotEmpty() && Act.masterLeft.longValue != 0L) }
+        Cong.doiDemo = { on -> Act.demo(on) }
         Cong.baoCaoThem = { if (navLog.isEmpty()) "" else "\n== Thông báo app dẫn đường (mới nhất) ==\n" + navLog.take(5).joinToString("") { it + "\n" } }
         Cong.banHop = { listOfNotNull(if (Iap.appVer.isNotEmpty() && Iap.appVer != "No") "Phiên bản CAN (hộp báo)" to Iap.appVer else null, if (Iap.iapVer.isNotEmpty()) "Phiên bản bộ nạp" to Iap.iapVer else null) }
         Cong.coTrang = { coTrangAndroid(it, Cong.ban) }
@@ -153,7 +153,8 @@ object SA {
         ganDongRieng()
         Cong.nguonGioiHan = { Limit.source }
         ganPhanXe(app)
-        (may as? MayAndroid)?.doc = { Speaker.say(app, it, force = true) }
+        (may as? MayAndroid)?.let { m -> m.doc = { Speaker.say(app, it, force = true) }; m.docLoi = { Speaker.err(app, it) } }
+        phimTho = { PhimTho(it) }
         phongHep = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
         khongDem = { it.copy(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)) }
         Cong.nhatKy = { android.util.Log.i("SKBT", it) }      // bàn thử: máy tính đọc qua adb logcat -s SKBT
