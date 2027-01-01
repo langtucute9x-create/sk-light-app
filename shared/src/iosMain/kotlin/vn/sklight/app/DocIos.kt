@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package vn.sklight.app
 
 import androidx.compose.runtime.mutableIntStateOf
