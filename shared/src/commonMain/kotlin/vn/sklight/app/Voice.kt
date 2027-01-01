@@ -599,7 +599,12 @@ interface BoDoc {
     fun reset()
     fun install()
     fun stop()
+    /** Mức tốc độ đọc đang chọn (0 bình thường, 1 nhanh, 2 rất nhanh); null = máy này không chỉnh trong app. */
+    val tocDo: androidx.compose.runtime.MutableIntState? get() = null
+    fun datTocDo(muc: Int) {}
 }
+/** Tên các mức tốc độ đọc, đúng thứ tự của [BoDoc.tocDo]. */
+val MUC_DOC = listOf("Bình thường", "Nhanh", "Rất nhanh")
 var boDoc: BoDoc = object : BoDoc {
     override val state = mutableIntStateOf(3); override val note = mutableStateOf(""); override val talking = false
     override fun say(text: String, force: Boolean, then: (() -> Unit)?) { then?.invoke() }
@@ -756,6 +761,14 @@ fun VoicePage() {
         val st = boDoc.state.intValue
         LaunchedEffect(Unit) { boDoc.probe() }
         if (st != 2) T(when (st) { 2 -> ""; 3 -> "Máy chưa có giọng đọc tiếng Việt, nên app chưa trả lời bằng tiếng được."; else -> "Đang kiểm tra giọng đọc của máy…" }, 12, color = if (st == 3) Pink else Grey)
+        boDoc.tocDo?.let { muc ->
+            Spacer(Modifier.height(8.dp))
+            T("Tốc độ đọc", 14, FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MUC_DOC.forEachIndexed { i, ten -> Chip(ten, muc.intValue == i, Modifier.weight(1f)) { boDoc.datTocDo(i); boDoc.say("Xin chào, em là SK Light", force = true) } }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (st == 3) OutlineBtn("Cài giọng đọc tiếng Việt", Modifier.weight(1.6f)) { boDoc.install() }

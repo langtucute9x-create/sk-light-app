@@ -57,6 +57,11 @@ object DocIos : BoDoc {
     // để máy tự lo phần tiếng: nhạc đang phát chỉ nhỏ đi lúc đọc rồi to lại, không bị dừng
     private val may2 by lazy { AVSpeechSynthesizer().apply { usesApplicationAudioSession = false; delegate = nghe } }
 
+    // thang của Apple: 0,5 là tốc độ thường, 1 là nhanh nhất
+    private val TOC_DO = floatArrayOf(0.5f, 0.56f, 0.62f)
+    override val tocDo by lazy { mutableIntStateOf(may.kho("sklight").so("ttsRate", 1).coerceIn(0, 2)) }
+    override fun datTocDo(muc: Int) { tocDo.intValue = muc.coerceIn(0, 2); may.kho("sklight").ghi { dat("ttsRate", tocDo.intValue) } }
+
     private fun cacGiong() = AVSpeechSynthesisVoice.speechVoices().filterIsInstance<AVSpeechSynthesisVoice>().filter { it.language.startsWith("vi") }.sortedBy { it.identifier }
     private fun giong(): AVSpeechSynthesisVoice? {
         val chon = may.kho("sklight").chuoi("ttsVoice")
@@ -69,7 +74,7 @@ object DocIos : BoDoc {
         val v = giong(); state.intValue = if (v == null) 3 else 2
         if (v == null) return false
         if (chen) { hang.bo(); tatLoa(); xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
-        val u = AVSpeechUtterance(string = cau.replace("%", " phần trăm")).apply { voice = v }
+        val u = AVSpeechUtterance(string = cau.replace("%", " phần trăm")).apply { voice = v; rate = TOC_DO[tocDo.intValue] }
         if (chen || then != null) { dangDoc = u; xong = then }
         may2.speakUtterance(u); return true
     }
