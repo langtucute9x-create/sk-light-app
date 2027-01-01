@@ -32,10 +32,11 @@ class HoiDapTest {
     @Test fun cauNhacToiTinhNangNao() {
         for ((q, t) in listOf("mở màn hình chờ" to TinhNang.MAN_HINH_CHO, "tắt nút nổi" to TinhNang.NUT_NOI, "bật lời chào xuống xe" to TinhNang.LOI_CHAO, "mở lời chào" to TinhNang.LOI_CHAO,
             "mở SK Driver" to TinhNang.SK_DRIVER, "cảnh báo khoảng cách là gì" to TinhNang.KHOANG_CACH, "tắt báo camera vượt đèn đỏ" to TinhNang.CAMERA_DEN_DO, "tắt báo camera" to TinhNang.CAMERA_PHAT_NGUOI, "bật camera" to TinhNang.CAMERA_PHAT_NGUOI, "bật báo phạt nguội" to TinhNang.CAMERA_PHAT_NGUOI, "bật báo đèn đỏ" to TinhNang.CAMERA_DEN_DO, "bật báo giới hạn" to TinhNang.GIOI_HAN_GIAM,
-            "chỉnh cảnh báo camera" to TinhNang.CAMERA_PHAT_NGUOI, "tắt báo biển cấm" to TinhNang.BIEN_CAM, "tắt báo quá tốc độ dẫn đường" to TinhNang.QUA_TOC_DO_BIEN, "chia đôi màn hình" to TinhNang.CHIA_DOI))
+            "chỉnh cảnh báo camera" to TinhNang.CAMERA_PHAT_NGUOI, "tắt báo biển cấm" to TinhNang.BIEN_CAM, "tắt báo quá tốc độ dẫn đường" to TinhNang.QUA_TOC_DO_BIEN, "chia đôi màn hình" to TinhNang.CHIA_DOI, "mở trang dẫn đường" to TinhNang.MO_PHONG))
             assertEquals(t, tinhNangCuaCau(q), q)
-        for (q in listOf("bật đèn", "bật hiệu ứng chào mừng khi mở cửa", "bật cảnh báo quá tốc độ theo xe", "tắt hết cảnh báo", "thời tiết", "chế độ sao chổi", "tắt đèn đỏ", "mở trang dẫn đường", "phạt nguội bao nhiêu tiền", ""))
+        for (q in listOf("bật đèn", "bật hiệu ứng chào mừng khi mở cửa", "bật cảnh báo quá tốc độ theo xe", "tắt hết cảnh báo", "thời tiết", "chế độ sao chổi", "tắt đèn đỏ", "phạt nguội bao nhiêu tiền", ""))
             assertNull(tinhNangCuaCau(q), q)
         for (q in listOf("bật báo rẽ", "báo rẽ trước 200 mét")) { assertEquals(TinhNang.CANH_BAO_RE, tinhNangCuaCau(q)); assertEquals(listOf(true, true, false), listOf(Ban.CH_PLAY, Ban.APK, Ban.IPHONE).map { cauDungDuoc(q, it) }, q) }
+        assertEquals(listOf(true, true, false), listOf(Ban.CH_PLAY, Ban.APK, Ban.IPHONE).map { cauDungDuoc("mở trang dẫn đường", it) })
     }
 }

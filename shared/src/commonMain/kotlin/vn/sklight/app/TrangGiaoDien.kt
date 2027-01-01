@@ -130,7 +130,7 @@ fun AppearanceTheme() {
 /** Vị trí menu và nút về mặc định. */
 @Composable
 fun AppearanceMenu() {
-    Card {
+    if (!laIphone) Card {
         GroupTitle(Icons.Filled.Style, "Vị trí menu khi màn hình ngang", 16)
         Spacer(Modifier.height(12.dp))
         Grid(listOf(true, false), 2) { top, m -> Chip(if (top) "Menu ở trên" else "Menu bên trái", S.menuTop.value == top, m, 44.dp, 12) { S.menuTop.value = top; S.saveSettings() } }

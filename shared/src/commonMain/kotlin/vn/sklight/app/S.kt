@@ -109,6 +109,8 @@ object S {
     val speedLimit = mutableIntStateOf(0)                 // giới hạn tốc độ đọc được (km/h), 0 = chưa biết
     val limitNoData = mutableStateOf(false)               // đã tra bản đồ mở nhưng đoạn đang đi chưa có giới hạn (hiện chữ thay vì để trống)
     val appSpeed = mutableIntStateOf(-1)                  // tốc độ xe đọc từ app dẫn đường, -1 = chưa biết
+    /** Có gì để xem ở trang Trạng thái xe không: hộp đang nối đọc được CAN và chọn được loại xe (cùng điều kiện với mục Chọn loại xe). */
+    fun hopCoXe() = (connected.value || dev.value) && !txt.value && !commonBox()
     /** Hộp dùng chung (tên có CTH): không có chọn mẫu xe, chức năng gốc, dữ liệu CAN. Chế độ nghiên cứu bật thì hiện hết. */
     fun commonBox() = !dev.value && devName.value.contains("CTH", ignoreCase = true)
     val dev = mutableStateOf(false)                       // chế độ kỹ thuật: hiện mục đang thử (Chức năng gốc xe) và công cụ kiểm tra

@@ -23,7 +23,7 @@ fun DiagPage() {
     LaunchedEffect(asked) { if (asked > 0) { delay(5000); busy = false } }   // hộp U-13 gửi trọn trang mất khoảng 3–4 giây
     // Đọc lại mỗi 6 giây để xem ACC, đèn xe, cảnh báo đang chạy thay đổi theo xe (chỉ dùng lệnh chẩn đoán có sẵn, không lệnh mới).
     LaunchedEffect(auto) { while (auto) { delay(6000); if (S.connected.value) { asked++; X.readDiag(keep = true) } } }
-    if (Cong.coTrang(20)) BackRow(20, "Khu kiểm tra") else BackRow(0, "Cài đặt")
+    if (Cong.coTrang(20) && S.dev.value) BackRow(20, "Khu kiểm tra") else BackRow(0, "Cài đặt")
     Card {
         GroupTitle(Icons.Filled.Info, "Thông tin chẩn đoán", 16)
         Spacer(Modifier.height(6.dp))

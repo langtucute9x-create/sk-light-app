@@ -35,6 +35,8 @@ object DongRieng {
     /** Cuối thẻ Ứng dụng: luôn chạy nền, biểu tượng micro. */
     var ungDung: @Composable () -> Unit = {}
     var nghienCuu: @Composable () -> Unit = {}
+    /** Khu kiểm tra: mục Ghi lịch sử xe. */
+    var ghiXe: @Composable () -> Unit = {}
     /** Thẻ kiểm tra bản mới. */
     var capNhat: @Composable () -> Unit = {}
     /** Danh sách câu lệnh giọng nói trong Cẩm nang. */
@@ -84,7 +86,7 @@ fun SettingsFeatures() {
         Feature(Icons.Filled.Build, "Cài đặt nhà máy", "") { S.subPage.intValue = 8 }
         }
         if (inst && !Cong.coTrang(4) && !S.txt.value) Feature(Icons.Filled.RecordVoiceOver, "Bạn đồng hành giọng nói", "") { S.subPage.intValue = 27 }
-        if (inst && !Cong.coTrang(20)) Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "") { S.subPage.intValue = 10 }
+        if (inst && (!Cong.coTrang(20) || laIphone && !S.dev.value)) Feature(Icons.Filled.Info, "Thông tin chẩn đoán", "") { S.subPage.intValue = 10 }
         // 14/12/2026 (chủ dự án): Kiểm tra lỗi ra bản chính thức, nằm ở Lắp đặt
         if (!S.txt.value && Cong.coTrang(19)) Feature(Icons.Filled.BugReport, "Kiểm tra lỗi", "Phần mềm, thử đèn, chụp ảnh") { S.subPage.intValue = 19 }
     }
@@ -208,6 +210,14 @@ private fun CotTrai(chonHop: () -> Unit) {
     }
 }
 
+/** Các trang của Khu kiểm tra trên iPhone, chỉ mở ở chế độ nghiên cứu. Trả về false thì trang này không thuộc khu đó hoặc chưa được mở. */
+@Composable
+private fun trangNghienCuu(p: Int): Boolean {
+    if (!S.dev.value) return false
+    when (p) { 3 -> CustomTestPage(); 16 -> BoxTestPage(); 20 -> TestHubPage(); 21 -> RxLogPage(); else -> return false }
+    return true
+}
+
 /** Trang Cài đặt và các trang con của iPhone. Trang nào iPhone chưa có thì không có mục dẫn tới. */
 fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
     when (val p = S.subPage.intValue) {
@@ -218,7 +228,7 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         13 -> ActivationPage(false)
         17 -> UpgradePage()
         19 -> FaultCheckPage()
-        else -> if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
+        else -> if (!trangNghienCuu(p) && !trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
     }
 }, { w, _ ->
     when (val p = S.subPage.intValue) {

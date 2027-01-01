@@ -76,12 +76,23 @@ jobs:
       - name: Dung khung giao dien cho may that
         shell: bash
         run: gradle --no-daemon :shared:linkReleaseFrameworkIosArm64 :shared:iosArm64AggregateResources 2>&1 | tee gradle.log
+      - name: Ma bam mat khau nghien cuu
+        env:
+          SK_DEV_SECRET: ${{ secrets.SK_DEV_HASH }}
+        run: |
+          # lay dong cuoi cung co chu (phong khi o Secret dinh them dong khac phia tren), bo khoang trang hai dau
+          V=$(printf '%s\n' "$SK_DEV_SECRET" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' | tail -n 1)
+          if [ -z "$V" ]; then echo "::warning::SK_DEV_HASH chua dat: ban nay khong vao duoc che do nghien cuu bang mat khau"; H="";
+          elif printf '%s' "$V" | grep -Eq '^[0-9a-fA-F]{64}$'; then H="$V";
+          else H=$(printf '%s' "$V" | shasum -a 256 | cut -c1-64); fi
+          [ -n "$H" ] && echo "::add-mask::$H"
+          echo "SK_DEV_HASH=$H" >> $GITHUB_ENV
       - name: Dung app cho may that
         shell: bash
         run: |
           V=$(grep -E '^skl\.versionName=' gradle.properties | cut -d= -f2); C=$(grep -E '^skl\.versionCode=' gradle.properties | cut -d= -f2)
           xcodebuild -project iosApp/SKLight.xcodeproj -scheme SKLight -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' ARCHS=arm64 \
-            -derivedDataPath build/ios MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$C" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee gradle.log
+            SK_DEV_HASH="$SK_DEV_HASH" -derivedDataPath build/ios MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$C" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee gradle.log
           mkdir -p Payload && cp -R build/ios/Build/Products/Release-iphoneos/SKLight.app Payload/ && zip -qry sk-light-chua-ky.ipa Payload
           ls -l sk-light-chua-ky.ipa
       - run: python3 .github/ios_loi.py
@@ -99,14 +110,13 @@ jobs:
           - { ten: nho-sang, may: nho, toi: 0 }
           - { ten: nho-toi, may: nho, toi: 1 }
           - { ten: lon-sang-chu-to, may: lon, toi: 0, chu: accessibility-extra-extra-extra-large }
-          - { ten: lon-ngang-toi, may: lon, toi: 1, ngang: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: app-may-ao }
       - run: python3 -m pip install -q --break-system-packages pillow
       - name: Mo tung trang va chup
-        env: { TEN: '${{ matrix.ten }}', MAY: '${{ matrix.may }}', TOI: '${{ matrix.toi }}', CHU: '${{ matrix.chu }}', NGANG: '${{ matrix.ngang }}' }
+        env: { TEN: '${{ matrix.ten }}', MAY: '${{ matrix.may }}', TOI: '${{ matrix.toi }}', CHU: '${{ matrix.chu }}' }
         run: tar xzf app.tgz && python3 .github/ios_chup.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -3,11 +3,11 @@ Kết nối hộp đèn qua Bluetooth	Có	Có	Có
 Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	iPhone: hiệu ứng do app chạy có thể đứng khi app ở nền, phải thử máy thật.
 Tự mở app khi khởi động xe	Không	Không	Có	
 Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có	
-Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: chưa thử máy thật
+Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Chọn loại xe	Có	Có	Có	
 Cài đặt nhà máy, khôi phục cài đặt gốc	Có	Có	Có	
-Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: chưa thử máy thật
-Báo có firmware CAN mới	Có	Có	Có	iPhone: chưa thử máy thật
+Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Báo có firmware CAN mới	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	Chưa phát hành ở bản nào, chưa thử trên hộp thật. iPhone: chưa có
 Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	
 Chế độ tự tạo chạy bằng app	Có	Có	Có	iPhone: phải thử máy thật khi app ở nền
@@ -30,7 +30,7 @@ Dây an toàn ghế lái / ghế phụ	Có	Có	Có
 Đèn xe: đèn vị trí, cos, pha	Có	Có	Có	
 Vòng tua máy, ODO	Có	Có	Có	
 Điều hoà: nhiệt độ, mức quạt	Có	Có	Có	
-Mô-đun đang chạy, dữ liệu thô từ hộp	Không	Không	Có	
+Mô-đun đang chạy, dữ liệu thô từ hộp	Không	Có	Có	iPhone: đã làm, chưa thử máy thật
 Ghi lịch sử xe	Không	Không	Có	
 Xe 3D, sơ đồ xe, màn hình chờ xe	Một phần	Một phần	Có	
 Cảnh báo xi nhan	Có	Có	Có	
@@ -55,26 +55,28 @@ Cảnh báo camera vượt đèn đỏ	Không	Không	Có
 Cảnh báo biển cấm (cấm vượt...)	Không	Không	Có	
 Cảnh báo giới hạn tốc độ giảm	Không	Không	Có	
 Chụp mẫu màn hình bản đồ (gửi người sửa)	Không	Không	Có	
-Mô phỏng cảnh báo	Có	Có	Có	iPhone: chỉ có tình huống quá tốc độ, chưa thử máy thật
-Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Một phần	Có	iPhone: hiện tốc độ và biển, không nháy đèn; chưa thử trên xe
+Mô phỏng cảnh báo	Có	Không	Có	
+Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Không	Có	
 Liên kết SK Driver	Không	Không	Có	
 Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	
 Nút nổi và màn hình nổi	Không	Không	Có	
 Chia đôi màn hình với app đang mở	Không	Không	Có	
 Màn hình chờ khi xe chạy	Không	Không	Có	
-Biểu tượng SK Light Mic (phím NAV / trợ lý)	Không	Không	Có	APK: đã làm từ 1.4.272, chưa phát hành
+Biểu tượng SK Light Mic (phím NAV / trợ lý)	Không	Không	Có	
 Giao diện, ngôn ngữ, vị trí menu	Có	Có	Có	
 Cẩm nang sử dụng, bảo hành	Có	Có	Có	
-Trợ lý giọng nói (lệnh đèn, hỏi tính năng)	Có	Có	Có	iPhone: chưa thử máy thật
-Trợ lý AI "Chuyên sâu"	Có	Có	Có	iPhone: chưa thử máy thật
-Trả lời bằng tiếng nói	Có	Có	Có	iPhone: chưa thử máy thật
-Gọi "SK ơi"	Có	Có	Có	iPhone: chưa thử máy thật
+Trợ lý giọng nói (lệnh đèn, hỏi tính năng)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Trợ lý AI "Chuyên sâu"	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Trả lời bằng tiếng nói	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Gọi "SK ơi"	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Android Auto	Có	Không	Có	
 CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời tên công ty
-Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: chưa thử máy thật
-Khu kiểm tra, chế độ nghiên cứu	Không	Không	Có	
+Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Khu kiểm tra, chế độ nghiên cứu	Không	Có	Có	iPhone: đã làm, chưa thử máy thật
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
-Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
-Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
-Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
-Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: chờ phát hành
+Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật
+Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật
+Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật
+Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật
+Mã bảo hành 12 hoặc 24 tháng	Có	Có	Có	APK đã có từ 1.4.275. CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật
+Mã chuyển app, không bảo hành	Có	Có	Có	APK đã có từ 1.4.275. CH Play: chờ phát hành. iPhone: đã làm, chờ SK Core có Lệnh 750 rồi thử máy thật

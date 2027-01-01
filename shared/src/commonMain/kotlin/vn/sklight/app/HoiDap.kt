@@ -8,7 +8,7 @@ private val NHAC = listOf(
     listOf("camera vuot den do", "camera den do", "bao vuot den do", "bao den do") to TinhNang.CAMERA_DEN_DO, listOf("bao camera", "bat camera", "tat camera", "mo camera", "camera phat nguoi", "bao phat nguoi") to TinhNang.CAMERA_PHAT_NGUOI,
     listOf("bao re", "bao queo") to TinhNang.CANH_BAO_RE, listOf("bien cam", "cam vuot") to TinhNang.BIEN_CAM, listOf("bao gioi han toc do", "bao gioi han giam", "bat bao gioi han", "tat bao gioi han", "gioi han toc do giam") to TinhNang.GIOI_HAN_GIAM,
     listOf("qua toc do dan duong", "qua toc do theo dan duong", "qua toc do theo ban do", "qua toc do theo bien") to TinhNang.QUA_TOC_DO_BIEN,
-    listOf("tu mo app", "tu mo ung dung") to TinhNang.TU_MO_APP, listOf("luon chay nen") to TinhNang.CHAY_NEN_BAT_MAY)
+    listOf("tu mo app", "tu mo ung dung") to TinhNang.TU_MO_APP, listOf("luon chay nen") to TinhNang.CHAY_NEN_BAT_MAY, listOf("trang dan duong", "mo dan duong") to TinhNang.MO_PHONG)
 
 /** Câu nói nhắc tới tính năng nào trong số những tính năng không phải bản nào cũng có; null = không nhắc. Chào mừng của hộp thì bản nào cũng có, khác với lời chào. */
 fun tinhNangCuaCau(cau: String): TinhNang? {

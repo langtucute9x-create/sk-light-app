@@ -8,7 +8,7 @@ import platform.CoreLocation.*
 import platform.Foundation.NSError
 import platform.darwin.NSObject
 
-/** Tốc độ và vị trí của iPhone. Chỉ chạy khi app đang mở; chỉ xin phép khi người dùng vào trang Dẫn đường. */
+/** Vị trí (để xem thời tiết) và tốc độ (để không nạp phần mềm hộp lúc xe chạy) của iPhone. Chỉ chạy khi app đang mở; chỉ xin phép khi người dùng hỏi thời tiết. */
 object ViTri {
     /** 0 chưa hỏi, 1 đã cho phép, 2 không cho phép hoặc đang tắt Dịch vụ định vị. */
     val quyen = mutableIntStateOf(0)
@@ -22,17 +22,13 @@ object ViTri {
             val coTocDo = l.speed >= 0.0
             S.speedKmh.floatValue = if (coTocDo) (l.speed * 3.6).toFloat() else 0f
             if (coTocDo) S.gpsAt = gio()
-            l.coordinate.useContents {
-                S.setPlace(latitude, longitude)
-                Limit.onLocation(latitude, longitude, S.speedKmh.floatValue, if (l.course >= 0.0) l.course.toFloat() else null)
-            }
-            AlertBridge.refresh()
+            l.coordinate.useContents { S.setPlace(latitude, longitude) }
         }
         override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {}
     }
     private val lm by lazy {
         CLLocationManager().apply {
-            delegate = nhan; desiredAccuracy = kCLLocationAccuracyBestForNavigation; distanceFilter = kCLDistanceFilterNone
+            delegate = nhan; desiredAccuracy = kCLLocationAccuracyNearestTenMeters; distanceFilter = kCLDistanceFilterNone
             activityType = CLActivityTypeAutomotiveNavigation; pausesLocationUpdatesAutomatically = false
         }
     }

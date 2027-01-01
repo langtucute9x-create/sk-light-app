@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -81,6 +82,7 @@ fun ganDongRieng() {
     // bản không có Khu kiểm tra: nút xóa kích hoạt (chỉ máy dùng mã chủ thấy) nằm ở thẻ Ứng dụng
     DongRieng.ungDung = { RunModeRow(); MicIconRow(); if (!co(TinhNang.KHU_KIEM_TRA)) ResetBoxRow() }
     DongRieng.nghienCuu = { ResetBoxRow() }
+    DongRieng.ghiXe = { if (!S.commonBox()) Feature(Icons.Filled.Receipt, "Ghi lịch sử xe", if (GhiXe.on) "Đang ghi ${GhiXe.count} dòng" else "Khóa, mở khóa, cửa, lệnh chào. Gửi file") { S.subPage.intValue = 26 } }
     DongRieng.cauLenh = { CmdList() }
     DongRieng.capNhat = { TheCapNhat() }
 }

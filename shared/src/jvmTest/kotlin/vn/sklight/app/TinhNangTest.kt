@@ -21,8 +21,7 @@ class TinhNangTest {
     @Test fun enumKhopBang() {
         for (t in TinhNang.entries) for (b in Ban.entries) {
             val o = theoTen.getValue(t.ten).cot.getValue(b)
-            val dung = o == "Có" || (o == "Một phần" && t == TinhNang.GIOI_HAN_OSM)
-            assertEquals(dung, b in t.co, "${t.ten} trên $b: bảng ghi $o")
+            assertEquals(o == "Có", b in t.co, "${t.ten} trên $b: bảng ghi $o")
         }
     }
 
@@ -36,7 +35,7 @@ class TinhNangTest {
     }
 
     @Test fun phanChuaLamThiChuaCo() {
-        assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.CH_PLAY)); assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.IPHONE))
+        assertTrue(co(TinhNang.GIOI_HAN_OSM, Ban.CH_PLAY)); assertEquals(false, co(TinhNang.GIOI_HAN_OSM, Ban.IPHONE)); assertTrue(co(TinhNang.KHU_KIEM_TRA, Ban.IPHONE))
         assertTrue(co(TinhNang.CANH_BAO_RE, Ban.CH_PLAY)); assertEquals(false, co(TinhNang.NUT_NOI, Ban.CH_PLAY))
     }
 }

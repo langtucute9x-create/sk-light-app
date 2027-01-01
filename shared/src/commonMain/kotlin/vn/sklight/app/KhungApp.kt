@@ -46,6 +46,8 @@ class TrangRieng(val doc: @Composable () -> Unit, val ngang: @Composable ColumnS
 class PhanRieng(
     val trangDanDuong: TrangRieng? = null,
     val trangTrangThai: TrangRieng? = null,
+    /** Lúc này có hiện trang Trạng thái xe không. */
+    val coTrangThai: () -> Boolean = { true },
     val trangCaiDat: TrangRieng? = null,
     val trangSkDriver: TrangRieng? = null,
     val nutMic: (@Composable (Int) -> Unit)? = null,
@@ -71,7 +73,7 @@ fun cacMuc(r: PhanRieng): List<MucMenu> = listOfNotNull(
     MucMenu(0, "Đèn", Icons.Outlined.Lightbulb),
     MucMenu(1, "Chào mừng", Icons.Filled.PanTool),
     if (r.trangDanDuong != null) MucMenu(2, "Dẫn đường", Icons.Filled.Navigation) else null,
-    if (r.trangTrangThai != null) MucMenu(5, "Trạng thái xe", Icons.Filled.DirectionsCar) else null,
+    if (r.trangTrangThai != null && r.coTrangThai()) MucMenu(5, "Trạng thái xe", Icons.Filled.DirectionsCar) else null,
     if (r.trangCaiDat != null) MucMenu(3, "Cài đặt", Icons.Filled.Settings) else null,
     if (r.trangSkDriver != null) MucMenu(4, "Khoảng cách", Icons.Filled.DirectionsCar) else null,
 )
@@ -96,7 +98,9 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
     var tab by remember { mutableIntStateOf(tabDau) }
     InfoBtn.on = tab == 1
     var pickDev by remember { mutableStateOf(false) }
-    val muc = remember(rieng) { cacMuc(rieng) }
+    val muc by remember(rieng) { derivedStateOf(structuralEqualityPolicy()) { cacMuc(rieng) } }
+    // đang xem trang xe mà đổi sang hộp không có CAN (hoặc mất kết nối): trang biến mất khỏi menu thì về trang Đèn
+    LaunchedEffect(muc) { if (muc.none { it.so == tab }) tab = 0 }
     val frame = Modifier.fillMaxSize().appBg().then(if (laIphone) Modifier.safeDrawingPadding() else Modifier.systemBarsPadding())
     LaunchedEffect(S.pickNow.value) { if (S.pickNow.value) { S.pickNow.value = false; S.ble.scan(); pickDev = true } }
     // đã nối hộp đèn mà máy chưa kích hoạt: ba trang điều khiển nhường chỗ cho trang nhập mã, Cài đặt vẫn mở được
@@ -108,7 +112,7 @@ fun KhungApp(rieng: PhanRieng, ngang: Boolean, rongDp: Int, caoDp: Int, tabDau: 
     val unplugged = !S.connected.value && !S.dev.value   // chế độ nghiên cứu mở hết, kể cả khi chưa nối hộp
     LaunchedEffect(S.subPage.intValue) { if (S.subPage.intValue == 13 && tab != 3) tab = 3 }
     // lệnh giọng nói "mở trang …": chuyển trang rồi xóa yêu cầu
-    LaunchedEffect(S.goTab.intValue) { val g = S.goTab.intValue; if (g in 0..3) { tab = g; S.goTab.intValue = -1 } }
+    LaunchedEffect(S.goTab.intValue) { val g = S.goTab.intValue; if (g in 0..3) { if (muc.any { it.so == g }) tab = g; S.goTab.intValue = -1 } }
     LaunchedEffect(gated, S.subPage.intValue) { if (gated && S.subPage.intValue !in intArrayOf(0, 1, 2, 12, 13, 19) && !(S.dev.value && S.subPage.intValue == 11) && !rieng.giuTrang(S.subPage.intValue)) S.subPage.intValue = 0 }      // 1.4.263: đang nạp thì giữ trang Nâng cấp
     CompositionLocalProvider(LocalCompact provides ngang, LocalCaoMan provides caoDp) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) {

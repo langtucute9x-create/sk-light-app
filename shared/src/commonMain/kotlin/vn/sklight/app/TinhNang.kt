@@ -13,7 +13,7 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
     TU_MO_APP("Tự mở app khi khởi động xe", Ban.APK),
     LOI_CHAO("Lời chào khi lên xe", Ban.APK),
     BAO_THOI_TIET("Tự báo thời tiết khi lên xe", Ban.APK),
-    DU_LIEU_THO("Mô-đun đang chạy, dữ liệu thô từ hộp", Ban.APK),
+    DU_LIEU_THO("Mô-đun đang chạy, dữ liệu thô từ hộp", Ban.IPHONE, Ban.APK),
     GHI_LICH_SU_XE("Ghi lịch sử xe", Ban.APK),
     XE_3D("Xe 3D, sơ đồ xe, màn hình chờ xe", Ban.APK),
     BAO_RE_THONG_BAO("Báo rẽ theo Google Maps, Vietmap (thông báo)", Ban.CH_PLAY, Ban.APK),
@@ -25,7 +25,8 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
     BIEN_CAM("Cảnh báo biển cấm (cấm vượt...)", Ban.APK),
     GIOI_HAN_GIAM("Cảnh báo giới hạn tốc độ giảm", Ban.APK),
     CHUP_MAU("Chụp mẫu màn hình bản đồ (gửi người sửa)", Ban.APK),
-    GIOI_HAN_OSM("Cảnh báo quá tốc độ theo GPS + OpenStreetMap", Ban.CH_PLAY, Ban.IPHONE, Ban.APK),
+    MO_PHONG("Mô phỏng cảnh báo", Ban.CH_PLAY, Ban.APK),
+    GIOI_HAN_OSM("Cảnh báo quá tốc độ theo GPS + OpenStreetMap", Ban.CH_PLAY, Ban.APK),
     SK_DRIVER("Liên kết SK Driver", Ban.APK),
     KHOANG_CACH("Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)", Ban.APK),
     NUT_NOI("Nút nổi và màn hình nổi", Ban.APK),
@@ -34,7 +35,7 @@ enum class TinhNang(val ten: String, vararg ban: Ban) {
     BIEU_TUONG_MIC("Biểu tượng SK Light Mic (phím NAV / trợ lý)", Ban.APK),
     ANDROID_AUTO("Android Auto", Ban.CH_PLAY, Ban.APK),
     CARPLAY("CarPlay"),
-    KHU_KIEM_TRA("Khu kiểm tra, chế độ nghiên cứu", Ban.APK);
+    KHU_KIEM_TRA("Khu kiểm tra, chế độ nghiên cứu", Ban.IPHONE, Ban.APK);
 
     val co: Set<Ban> = ban.toSet()
 }

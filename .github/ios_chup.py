@@ -21,7 +21,7 @@ def trang(f): b = nho(f)[24 * 3 * 8:]; return max(b) - min(b) < 6      # man hin
 hong = []; ims = []
 for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip() and l[0] != '#'):
     t, c, demo = re.match(r'([\d:]+)(?:@(\d+))?(!?)$', d).groups()
-    v = dict(os.environ, SIMCTL_CHILD_SKL_TRANG=t, SIMCTL_CHILD_SKL_CUON=c or '0', SIMCTL_CHILD_SKL_DEMO='0' if demo else '1', SIMCTL_CHILD_SKL_TOI=E['TOI'], SIMCTL_CHILD_SKL_NGANG=E.get('NGANG') or '0')
+    v = dict(os.environ, SIMCTL_CHILD_SKL_TRANG=t, SIMCTL_CHILD_SKL_CUON=c or '0', SIMCTL_CHILD_SKL_DEMO='0' if demo else '1', SIMCTL_CHILD_SKL_TOI=E['TOI'])
     pid = sim('launch', '--terminate-running-process', I, 'vn.sklight.app', env=v).split()[-1]
     time.sleep(9 if k == 0 else 4.5)
     f = 'anh/%02d-%s.png' % (k, re.sub(r'\W', '_', d)); sim('io', I, 'screenshot', f)
@@ -38,9 +38,8 @@ for k, d in enumerate(l.strip() for l in open('.github/anh-ios.txt') if l.strip(
     if o_nha(f) or trang(f): hong.append(d + ' (30 giay khong len hinh)')
     if subprocess.run(['ps', '-p', pid], capture_output=True).returncode: hong.append(d)
     im = Image.open(f).convert('RGB')
-    if E.get('NGANG') and im.width < im.height: im = im.rotate(90, expand=True)
-    im.thumbnail((640, 640) if im.width > im.height else (330, 720)); ims.append(im)
-w, h = max(i.width for i in ims) + 6, max(i.height for i in ims) + 6; n = 2 if w > 400 else 5
+    im.thumbnail((330, 720)); ims.append(im)
+w, h = max(i.width for i in ims) + 6, max(i.height for i in ims) + 6; n = 5
 to = Image.new('RGB', (w * n, h * -(-len(ims) // n)), 'white')
 for k, im in enumerate(ims): to.paste(im, (k % n * w, k // n * h))
 for q in range(70, 8, -4):
