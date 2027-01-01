@@ -33,6 +33,14 @@ object Cong {
     var doiDemo: (Boolean) -> Unit = {}
     /** Phần thêm vào báo cáo chẩn đoán. */
     var baoCaoThem: () -> String = { "" }
+    /** Bluetooth của máy đang bật. */
+    var bluetoothBat: () -> Boolean = { S.ble.btState == 0 }
+    /** Mục kiểm tra chỉ máy này có (Android: quyền đọc dẫn đường). */
+    var kiemThem: () -> List<Chk> = { emptyList() }
+    /** Cài đặt cảnh báo vừa đổi: Android bật / tắt dịch vụ nền cho khớp. */
+    var dongBoNen: () -> Unit = {}
+    /** Đang phát lời chào hay tiếng khác, câu đọc mới phải chờ. */
+    var dangPhatTieng: () -> Boolean = { false }
     var nhatKy: (String) -> Unit = {}
     /** Đèn có được điều khiển không (kích hoạt). */
     var duocDieuKhien: () -> Boolean = { true }

@@ -214,8 +214,10 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         0 -> { CotTrai(chonHop); SettingsFeatures() }
         1 -> AppearancePage()
         2 -> LanguagePage()
+        4 -> VoicePage()
         13 -> ActivationPage(false)
         17 -> UpgradePage()
+        19 -> FaultCheckPage()
         else -> if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 }
     }
 }, { w, _ ->
@@ -223,8 +225,10 @@ fun trangCaiDatIphone(chonHop: () -> Unit) = TrangRieng({
         0 -> TwoCol(w, { CotTrai(chonHop) }, { SettingsFeatures() })
         1 -> TwoCol(w, { AppearanceTheme() }, { AppearanceMenu() })
         2 -> WideSub { LanguagePage() }
+        4 -> WideSub { VoicePage() }
         13 -> WideOne { ActivationPage(false) }
         17 -> WideSub { UpgradePage() }
+        19 -> WideSub { FaultCheckPage() }
         else -> WideSub { if (!trangConChung(p)) LaunchedEffect(p) { S.subPage.intValue = 0 } }
     }
 })

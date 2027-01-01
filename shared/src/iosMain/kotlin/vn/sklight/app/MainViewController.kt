@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
@@ -41,11 +42,13 @@ fun khoiDong() {
     may = MayIos(); TheoMang.chay(); ganKichHoat(); DongRieng.ungDung = { ResetBoxRow() }; S.nap(); Act.init()
     ganNhom(); Cong.noiKem = { ma, san, rot -> link.noiKem(ma, san, rot) }; Group.init()
     ganCanhBao(); duongNap = hop; ganNap { hop }; chonTep = { xong -> { moChonTep(xong) } }
+    mayNghe = NgheIos; boDoc = DocIos; chamMic = { chamMicIos() }; DongRieng.cauLenh = { CmdList() }; Weather.load(); Ai.load()
+    mayAnh = { MayAnhIos }; Cong.dangPhatTieng = { boDoc.talking }; Weather.xinViTri = { ViTri.xinPhep(); ViTri.bat() }
     Cong.coTrang = { it in TRANG_IPHONE }
     link.khiPhucHoi = { henGio.sau(0) { if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) ChayNen.vao() } }
     ChayNen.xinThem = ::xinThemGio
     nghe(UIApplicationDidBecomeActiveNotification) { S.appVisible = true; S.uiStarted = true; Notice.winFocus = true; S.lastTouch = gio(); ViTri.bat(); S.autoConnect() }
-    nghe(UIApplicationWillResignActiveNotification) { S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
+    nghe(UIApplicationWillResignActiveNotification) { if (S.voiceState.intValue != 0) Voice.close(); S.appVisible = false; S.uiStarted = false; Notice.winFocus = false }
     nghe(UIApplicationDidEnterBackgroundNotification) { ViTri.tat(); ChayNen.vao() }
     nghe(UIApplicationWillEnterForegroundNotification) { ChayNen.ra(); traGio() }
     S.chay(hop)
@@ -94,9 +97,10 @@ fun phanIphone() = PhanRieng(
     trangCaiDat = trangCaiDatIphone { S.pickNow.value = true },
     bangTren = { NhacBluetooth(it); FwBanner(it) },
     hangNhom = { GroupStrip(it) }, nhomDangChay = { Group.active.intValue >= 0 },
-    lopTren = { FwDialog() },
+    nutMic = { MicBtn(it) },
+    lopTren = { FwDialog(); VoiceOverlay(Modifier.align(Alignment.BottomCenter)); AiChip(Modifier.align(Alignment.BottomEnd)) },
     canNhapMa = ::canNhapMa, trangNhapMa = { ActivationPage(true) }, giuTrang = { Upg.keepPage(it, Iap.active()) },
 )
 
-/** Trang con riêng mà iPhone đã có: 17 nâng cấp phần mềm hộp. */
-private val TRANG_IPHONE = setOf(17)
+/** Trang con riêng mà iPhone đã có: 4 trợ lý giọng nói, 17 nâng cấp phần mềm hộp, 19 kiểm tra lỗi. */
+private val TRANG_IPHONE = setOf(4, 17, 19)

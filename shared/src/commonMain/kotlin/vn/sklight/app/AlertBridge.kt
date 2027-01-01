@@ -33,6 +33,8 @@ object AlertBridge {
     }
     /** SK Driver đang cần báo gì: 8 quá gần, 9 gần, 0 không. Chỉ Android gán. */
     var baoDriver: () -> Int = { 0 }
+    /** Công tắc báo khoảng cách vừa đổi (Android: DriverLink xét lại). */
+    var driverDoi: () -> Unit = {}
 
     /** Tính lại cảnh báo khi tốc độ hoặc giới hạn thay đổi. */
     fun refresh() { henGio.sau(0) { evaluate() } }

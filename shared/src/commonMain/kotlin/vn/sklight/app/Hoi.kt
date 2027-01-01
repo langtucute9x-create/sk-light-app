@@ -10,8 +10,7 @@ package vn.sklight.app
  */
 object Hoi {
     private fun fold(x: String): String =
-        java.text.Normalizer.normalize(x.lowercase().replace('đ', 'd'), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[.,!?]"), " ").replace(Regex("\\s+"), " ").trim()
+        boDau(x).replace(Regex("[.,!?]"), " ").replace(Regex("\\s+"), " ").trim()
     private fun has(f: String, vararg w: String) = w.any { (" $f ").contains(" $it ") }
 
     /** Một lựa chọn kiểu / mức của tính năng. [cur] null = chưa đọc được. */
@@ -39,7 +38,7 @@ object Hoi {
     private fun two(word: String) = listOf("$word 1", "$word 2")
 
     private fun nav(name: String, keys: List<String>, about: String, st: androidx.compose.runtime.MutableState<Boolean>, can: TinhNang, opt: Opt? = null, kind: Int = -1) =
-        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); SA.syncService(); null }, opt, can, if (kind >= 0) intArrayOf(kind) else IntArray(0))
+        Feat(name, keys, 1, true, about, { true }, { st.value }, { v -> st.value = v; S.saveSettings(); Cong.dongBoNen(); null }, opt, can, if (kind >= 0) intArrayOf(kind) else IntArray(0))
 
     val FEATS: List<Feat> by lazy {
         listOf(
@@ -79,7 +78,7 @@ object Hoi {
             nav("báo giới hạn tốc độ giảm", listOf("gioi han giam", "gioi han toc do giam"), "đường phía trước giảm tốc độ giới hạn thì đèn báo", S.limitChgWarn, TinhNang.GIOI_HAN_GIAM, kind = 7),
             Feat("cảnh báo khoảng cách", listOf("canh bao khoang cach", "bao khoang cach", "khoang cach", "sk driver"), 2, true,
                 "SK Driver đo khoảng cách xe phía trước bằng camera, gần quá thì đèn nháy", { true }, { S.drvOn.value },
-                { v -> S.drvOn.value = v; S.saveSettings(); DriverLink.changed(); null },
+                { v -> S.drvOn.value = v; S.saveSettings(); AlertBridge.driverDoi(); null },
                 Opt("Anh muốn đèn cảnh báo khoảng cách nháy kiểu chớp hay kiểu thở", listOf("chớp", "thở"),
                     { S.drvStyle[0] }, { v -> S.drvStyle[0] = v; S.drvStyle[1] = v; S.saveSettings(); true }), TinhNang.KHOANG_CACH, intArrayOf(8, 9)),
         ).filter { it.can == null || co(it.can) }
@@ -88,7 +87,7 @@ object Hoi {
     private var pending: ((String, String) -> String?)? = null      // (câu gốc thường, câu bỏ dấu) -> trả lời, null = không phải câu trả lời
     private var pendingAt = 0L
 
-    private fun ask(reply: String, next: (String, String) -> String?): String { pending = next; pendingAt = System.currentTimeMillis(); Voice.after = 1; return reply }
+    private fun ask(reply: String, next: (String, String) -> String?): String { pending = next; pendingAt = gio(); Voice.after = 1; return reply }
     private fun done(reply: String): String { pending = null; Voice.after = 0; return reply }
 
     private val NUM = mapOf("mot" to 1, "mot" to 1, "hai" to 2, "ba" to 3, "bon" to 4, "tu" to 4, "nam" to 5, "sau" to 6, "bay" to 7, "bay" to 7, "tam" to 8, "chin" to 9, "muoi" to 10)
@@ -329,7 +328,7 @@ object Hoi {
     fun handle(list: List<String>): Pair<String, String>? {
         val p = pending
         if (p != null) {
-            if (System.currentTimeMillis() - pendingAt < 40000L) for (s in list) { val f = fold(s); if (f.isNotEmpty()) p(s, f)?.let { return s to it } }
+            if (gio() - pendingAt < 40000L) for (s in list) { val f = fold(s); if (f.isNotEmpty()) p(s, f)?.let { return s to it } }
             if (pending === p) pending = null
         }
         for (s in list) handleOne(s)?.let { return s to it }

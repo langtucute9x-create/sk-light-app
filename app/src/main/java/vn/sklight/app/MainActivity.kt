@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); if (crashShown) return; Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
-        if (SA.pendingMic) { SA.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start(this) else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
+        if (SA.pendingMic) { SA.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start() else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
     }
     override fun onPause() { if (!crashShown) { S.appVisible = false; Voice.close(); FloatButton.sync(this) }; super.onPause() }
 }

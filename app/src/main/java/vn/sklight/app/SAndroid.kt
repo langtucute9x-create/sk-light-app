@@ -92,11 +92,11 @@ object SA {
         if (Build.VERSION.SDK_INT <= 29) Group.choKem = 3000L
         Group.init()
         detectCar(app)
-        Voice.unstick(app)
+        NgheAndroid.unstick(app)
         docCaiDat()
         S.dev.value = false; Act.batNghienCuu()                             // chế độ nghiên cứu không lưu qua lần mở sau, trừ máy đã nhập mã riêng của chủ dự án
         S.nap(); boPhanThieu()
-        Weather.load(app); Ai.load(app)
+        Weather.load(); Ai.load()
         ble = BleLed(app); duongNap = ble
         S.chay(ble)
     }
@@ -143,6 +143,10 @@ object SA {
         Cong.daKichHoat = { Act.ok.value }
         Cong.dungMatKhau = if (co(TinhNang.KHU_KIEM_TRA)) { { Upg.pwOk(it, BuildConfig.DEV_HASH) } } else null
         ganDongRieng()
+        mayNghe = NgheAndroid; boDoc = Speaker; chamMic = { micTap() }; hinhTroLy = { a, b, c, d, e -> VMascot(a, b, c, d, e) }
+        Voice.moApp = ::moAppLenTruoc; Voice.lenhRieng = ::lenhRiengAndroid; Cong.dongBoNen = { SA.syncService() }; Cong.dangPhatTieng = { Greet.playing() }
+        AlertBridge.driverDoi = { DriverLink.changed() }
+        mayAnh = { mayAnhAndroid() }; Cong.bluetoothBat = { bluetoothDangBat(app) }; Cong.kiemThem = { kiemDanDuong(app) }
         ganCanhBao(); Limit.goiOsm = ::goiOsmAndroid; Limit.khiDoi = { LimitSign.sync() }
         AlertBridge.baoDriver = { DriverLink.kind() }
         DriverSim.tinHieu = { lv, d, m -> DriverLink.onSignal(lv, d, 0L, 0L, true, m) }; DriverSim.het = { DriverLink.endSim() }

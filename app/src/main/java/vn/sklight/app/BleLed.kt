@@ -551,7 +551,7 @@ class BleLed(private val ctx: Context) : HopChung(), DuongNap {
             S.lostAt = 0L
             val q = S.quiet(); S.quietUntil = 0L
             if (!q) Greet.onConnected(ctx)
-            if (!q) Weather.onConnected(ctx)
+            if (!q) Weather.onConnected()
             BaoNoi.ketNoi(g.device.address, q)          // bản điện thoại
             if (co(TinhNang.LOI_CHAO) && !q && !S.isCar.value && L.cur.intValue == 0) Speaker.say(ctx, "Đã kết nối với hộp đèn", force = true)      // điện thoại: có giọng báo đã kết nối; màn hình ô tô đã có lời chào nên không đọc
             Notice.show(ctx, L.tr("Đã kết nối với " + S.devName.value))

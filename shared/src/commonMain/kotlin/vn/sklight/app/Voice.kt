@@ -1,23 +1,5 @@
 package vn.sklight.app
 
-import android.Manifest
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.net.Uri
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -45,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +41,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 /**
  * Ra lệnh bằng giọng nói, không dùng AI: bộ nhận giọng nói có sẵn của máy đổi lời nói thành chữ,
@@ -69,71 +48,16 @@ import java.util.Locale
  * 4 bảng câu lệnh, 5 máy chưa có bộ nhận giọng nói, 6 lỗi.
  */
 object Voice {
-    private var sr: SpeechRecognizer? = null
-    private val h = Handler(Looper.getMainLooper())
-    private var gen = 0                              // lượt nghe hiện tại; trả lời của lượt cũ bị bỏ qua
+    var gen = 0                              // lượt nghe hiện tại; trả lời của lượt cũ bị bỏ qua
     val phase = mutableIntStateOf(0)                 // 0 đang mở micro, 1 sẵn sàng nghe, 2 đang nghe thấy tiếng, 3 đang xử lý
     val level = mutableFloatStateOf(0f)              // độ lớn tiếng thu được, 0..1
     var engine = ""                                  // gói của bộ nhận giọng nói đang dùng (để báo khi lỗi)
-    private val mutedStreams = ArrayList<Int>()      // các luồng âm thanh app đang tạm tắt tiếng trong lúc nghe
-    @Volatile var mutedAt = 0L                       // lúc app tạm tắt tiếng gần nhất (Speaker kiểm lại trước khi đọc câu trả lời)
-
-    /**
-     * 1.4.179 (lỗi 01/12/2026: bấm mic ra lệnh thì câu trả lời không ra tiếng / bị lỗi trên màn xe): có màn xe bật lại tiếng chậm
-     * hoặc bỏ qua lệnh bật lại. Trước khi đọc: nếu luồng nhạc vẫn đang tắt tiếng do chính app tắt trong 60 giây qua thì bật lại thêm lần nữa.
-     */
-    fun ensureSound() {
-        if (System.currentTimeMillis() - mutedAt > 60000L) return
-        try {
-            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) try { if (am.isStreamMute(st)) am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (_: Exception) {}
-        } catch (_: Exception) {}
-    }
-
-    /**
-     * Tắt tiếng "tinh tinh" của bộ nhận giọng nói: bộ nhận không có cách tắt riêng, nên app tạm tắt tiếng luồng nhạc
-     * và luồng hệ thống từ lúc bắt đầu nghe tới khi có kết quả. Chỉ đụng tới luồng đang có tiếng, xong thì bật lại đúng các luồng đó.
-     */
-    private fun quiet(on: Boolean) {
-        try {
-            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            if (on) {
-                if (!S.voiceQuiet.value || mutedStreams.isNotEmpty()) return
-                for (st in intArrayOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM)) {
-                    try { if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0); mutedStreams.add(st); mutedAt = System.currentTimeMillis(); saveMuted() } } catch (e: Exception) {}
-                }
-            } else {
-                for (st in mutedStreams) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
-                mutedStreams.clear(); saveMuted()
-            }
-        } catch (e: Exception) {}
-    }
-
-    // 1.4.263: nhớ các luồng đang tạm tắt tiếng; app bị tắt giữa lúc nghe thì lần mở sau bật tiếng lại (trước đây nhạc và lời dẫn đường có thể kẹt tắt tiếng)
-    private fun saveMuted() { try { SA.app.getSharedPreferences("sklight", Context.MODE_PRIVATE).edit().putString("voiceMuted", mutedStreams.joinToString(",")).apply() } catch (e: Exception) {} }
-    fun unstick(c: Context) {
-        try {
-            val p = c.getSharedPreferences("sklight", Context.MODE_PRIVATE)
-            val v = (p.getString("voiceMuted", "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
-            if (v.isEmpty()) return
-            val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            for (st in v) try { am.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) {}
-            p.edit().remove("voiceMuted").apply()
-        } catch (e: Exception) {}
-    }
-
-    /** Có kết quả: chờ tiếng báo kết thúc của bộ nhận trôi qua rồi mới bật tiếng lại và xử lý (để câu trả lời nghe được). */
-    private fun settle(my: Int, block: () -> Unit) {
-        if (mutedStreams.isEmpty()) { block(); return }
-        h.postDelayed({ quiet(false); h.postDelayed({ ensureSound(); if (my == gen) block() }, 300) }, 350)
-    }
-
     // 1.4.197: gọi "SK ơi …" thì câu nào không phải lệnh có sẵn sẽ hỏi trợ lý AI (xem Ai.kt). Bộ nhận hay nghe "SK" thành "ét ca / ếch ca".
     private val WAKE = Regex("^\\s*(?:s\\.?\\s?k\\.?|[eéẹ]t\\s?ca|[eếé]ch\\s?ca|[eé]t\\s?k|ếch\\s?k|sờ\\s?ca|esk|essay)\\s*ơi[\\s,.!?]*", RegexOption.IGNORE_CASE)
     private var aiUntil = 0L                         // vừa gọi "SK ơi" trống hoặc bấm "Nói tiếp": câu kế tiếp cũng tính là hỏi trợ lý
     /** Phần còn lại của câu sau lời gọi "SK ơi"; null nếu câu không mở đầu bằng lời gọi. */
     fun wake(t: String): String? = WAKE.find(t)?.let { t.substring(it.range.last + 1).trim() }
-    fun talkMore(c: Context) { Ai.touch(); aiUntil = System.currentTimeMillis() + 25000L; start(c) }
+    fun talkMore() { Ai.touch(); aiUntil = gio() + 25000L; start() }
     /** 1.4.202: quay lại cuộc hội thoại AI đang mở (lớp phủ đã ẩn để thao tác app): hiện lại câu trả lời gần nhất kèm nút "Nói tiếp". */
     fun resume() { if (Ai.active()) { Ai.touch(); show(7, Ai.lastQ, Ai.lastA, keep = false) } else Ai.endIfExpired() }
     // 1.4.203: lớp phủ giọng nói thành khung chat: giữ các lượt hỏi đáp (lệnh đèn và AI) để hiện dạng bong bóng
@@ -142,7 +66,7 @@ object Voice {
     private var chatSeq = 0
     private var chatAt = 0L
     private fun log(user: Boolean, text: String, tag: String = "") {
-        val now = System.currentTimeMillis()
+        val now = gio()
         if (now - chatAt > Ai.SESSION_MS && !Ai.active()) chat.clear()
         chatAt = now
         chat.add(Msg(++chatSeq, user, text, tag)); while (chat.size > 24) chat.removeAt(0)
@@ -150,75 +74,70 @@ object Voice {
     /** Nút "Hội thoại mới": bỏ cuộc hội thoại đang mở, AI không nhớ các câu cũ nữa. */
     fun fresh() { Ai.reset(); chat.clear() }
     /** Bấm micro trong khung chat: nghe câu kế tiếp, đang có hội thoại thì gia hạn 10 phút. */
-    fun mic(c: Context) { Ai.touch(); start(c) }
+    fun mic() { Ai.touch(); start() }
     /** 1.4.204: dừng nghe nhưng giữ khung chat mở (trạng thái 8 = khung chat đang rảnh). Bấm micro lúc đang nghe, hoặc im lặng khi đang có hội thoại. */
     fun pause() {
         gen++
-        h.removeCallbacksAndMessages(null)
-        try { sr?.cancel(); sr?.destroy() } catch (_: Exception) {}
-        sr = null
-        quiet(false)
+        mayNghe.tat()
         phase.intValue = 0; level.floatValue = 0f
         S.voiceHeard.value = ""; S.voiceState.intValue = 8; S.voiceTick.intValue++
     }
-    private fun closeOrPause() { if (chat.isNotEmpty()) pause() else close() }
+    fun closeOrPause() { if (chat.isNotEmpty()) pause() else close() }
 
-    private fun askAi(c: Context, heard: String, q: String) {
-        if (q.isBlank()) { aiUntil = System.currentTimeMillis() + 25000L; after = 1; answer(c, heard, "Dạ, em nghe"); return }
+    private fun askAi(heard: String, q: String) {
+        if (q.isBlank()) { aiUntil = gio() + 25000L; after = 1; answer(heard, "Dạ, em nghe"); return }
         // tắt trợ lý AI: lời gọi "SK ơi" chỉ bị bỏ đi, phần còn lại chạy như câu lệnh thường
-        if (!Ai.on.value) { val m = run(q); if (m != null) answer(c, heard, m) else { show(3, heard); Speaker.say(c, "Em chưa có lệnh này") }; return }
-        h.removeCallbacksAndMessages(null)
-        try { sr?.cancel(); sr?.destroy() } catch (_: Exception) {}
-        sr = null; quiet(false)
+        if (!Ai.on.value) { val m = run(q); if (m != null) answer(heard, m) else { show(3, heard); boDoc.say("Em chưa có lệnh này") }; return }
+        mayNghe.tat()
         val my = ++gen
         show(1, heard); phase.intValue = 3
-        Thread {
+        Act.chay hoi@{
             val o = Ai.ask(q)
-            h.post {
-                if (my != gen) return@post
+            run {
+                if (my != gen) return@hoi
                 if (o.err.isNotEmpty()) {
                     // không hỏi được AI (mất mạng, máy chủ chưa bật): câu là lệnh có sẵn thì vẫn làm
                     val m = run(q)
-                    if (m != null) answer(c, heard, m) else { log(true, heard); log(false, o.err, "AI chuyên sâu"); show(6, msg = o.err); Speaker.say(c, o.err) }
-                    return@post
+                    if (m != null) answer(heard, m) else { log(true, heard); log(false, o.err, "AI chuyên sâu"); show(6, msg = o.err); boDoc.say(o.err) }
+                    return@hoi
                 }
                 val lam = if (o.command.isNotEmpty()) try { run(o.command) } catch (_: Exception) { null } else null
                 val dap = if (lam != null && KHONG_CO in lam) KHONG_CO else o.reply          // AI không biết bản này thiếu gì: đừng nói "đã bật" thứ không có
                 show(7, heard, dap)
                 val hold = 6000L + if (S.voiceReply.value) 0L else dap.length * 60L
-                Speaker.say(c, dap, then = { h.postDelayed({ if (my == gen && S.voiceState.intValue == 7) S.voiceState.intValue = 0 }, hold) })
+                boDoc.say(dap, then = { henGio.sau(hold) { if (my == gen && S.voiceState.intValue == 7) S.voiceState.intValue = 0 } })
             }
-        }.start()
+        }
     }
 
-    private fun results(c: Context, list: List<String>) {
-        val ai = System.currentTimeMillis() < aiUntil; aiUntil = 0L
+    fun results(list: List<String>) {
+        val ai = gio() < aiUntil; aiUntil = 0L
         // câu hỏi / lệnh về tính năng bản này không có: trả lời thẳng, không để AI hướng dẫn mục không có. Câu ghép nhiều lệnh thì xét từng lệnh ở appCmd
         // chỉ xét câu nghe đúng nhất, câu đoán thêm hay lẫn chữ
-        list.firstOrNull()?.let { s -> val q = wake(s) ?: s; if (!cauDungDuoc(q) && !NOI.containsMatchIn(q.lowercase())) { Ai.note(q, KHONG_CO); answer(c, s, KHONG_CO); return } }
+        list.firstOrNull()?.let { s -> val q = wake(s) ?: s; if (!cauDungDuoc(q) && !NOI.containsMatchIn(q.lowercase())) { Ai.note(q, KHONG_CO); answer(s, KHONG_CO); return } }
         // 15/12/2026: hội thoại cảnh báo / giới thiệu tính năng chạy trên máy, không cần Chuyên sâu (Hoi.kt). Đi trước AI để câu trả lời "kiểu 2" không bị gửi lên AI.
-        Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(c, list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
+        Hoi.handle(list.map { wake(it) ?: it }.filter { it.isNotBlank() })?.let { (q, m) -> answer(list.firstOrNull { (wake(it) ?: it) == q } ?: q, m); return }
         // 1.4.272: câu hay hỏi về cách dùng app trả lời ngay trên máy, khỏi tốn lượt AI (HoiDap.kt)
-        for (s in list) { val q = wake(s) ?: s; HoiDap.traLoi(q, Cong.ban)?.let { Ai.note(q, it); answer(c, s, it); return } }
+        for (s in list) { val q = wake(s) ?: s; HoiDap.traLoi(q, Cong.ban)?.let { Ai.note(q, it); answer(s, it); return } }
         for (s in list) { val q = wake(s); if (q != null) {
             // "SK ơi bật đèn": lệnh ngắn rõ ràng thì chạy trên máy trước; chưa nối hộp thì để AI trả lời như cũ
-            if (S.connected.value && HoiDap.lenhNgan(q)) { val m = run(q); if (m != null) { answer(c, s, m); return } }
-            askAi(c, s, q); return
+            if (S.connected.value && HoiDap.lenhNgan(q)) { val m = run(q); if (m != null) { answer(s, m); return } }
+            askAi(s, q); return
         } }
-        if (ai && list.isNotEmpty()) { askAi(c, list[0], list[0]); return }
+        if (ai && list.isNotEmpty()) { askAi(list[0], list[0]); return }
         // 1.4.207: đang trong hội thoại AI (10 phút) mà nói tiếp thì vẫn hỏi AI, không bắt gọi "SK ơi" lại. Câu hỏi / câu dài đi thẳng tới AI
         // (không để bộ nhận lệnh trên máy nuốt mất); câu ngắn kiểu lệnh ("bật đèn") vẫn chạy ngay trên máy, không chạy được thì mới hỏi AI.
         if (list.isNotEmpty() && Ai.on.value && (Ai.active() || Ai.deep.value)) {
             val t = list[0].trim().lowercase()
             val words = t.split(Regex("\\s+")).size
             val ask = Regex("(gì|nào|sao|không|hả|nhỉ|thế|vậy|ở đâu|bao nhiêu|tại sao|làm sao|giúp|gợi ý|hướng dẫn|cách|là gì|có thể)").containsMatchIn(t)
-            if ((Ai.active() && (words > 3 || ask)) || (Ai.deep.value && ask)) { askAi(c, list[0], list[0]); return }
+            if ((Ai.active() && (words > 3 || ask)) || (Ai.deep.value && ask)) { askAi(list[0], list[0]); return }
         }
-        for (cand in list) { val m = run(cand); if (m != null) { answer(c, cand, m); return } }
+        for (cand in list) { val m = run(cand); if (m != null) { answer(cand, m); return } }
         if (list.isEmpty()) closeOrPause()          // 1.4.199: không nghe thấy câu nào thì tự ẩn, không giữ bảng "Không nghe thấy câu lệnh"
         // 1.4.203: bật "Chuyên sâu" hoặc đang trong hội thoại AI thì câu không phải lệnh có sẵn đi thẳng tới AI
-        else if (Ai.on.value && (Ai.deep.value || Ai.active())) askAi(c, list[0], list[0])
-        else { show(3, list[0]); Speaker.say(c, "Em chưa có lệnh này") }
+        else if (Ai.on.value && (Ai.deep.value || Ai.active())) askAi(list[0], list[0])
+        else { show(3, list[0]); boDoc.say("Em chưa có lệnh này") }
     }
 
     // tên dài đứng trước để "xanh lá" không bị hiểu thành "xanh". Tên màu theo tờ "Hướng dẫn điều khiển giọng nói" của SK:
@@ -295,8 +214,7 @@ object Voice {
     private fun pick(e: Effect): String { S.pickEffect(e); return "Em đã chuyển sang chế độ ${e.name} rồi" }
 
     /** Bỏ dấu tiếng Việt, để so tên khi máy nghe sai dấu hoặc sai chữ gần âm ("cuộn" thành "quận", "cuốn"). */
-    private fun fold(x: String): String =
-        java.text.Normalizer.normalize(x.lowercase().replace('đ', 'd'), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ").trim()
+    private fun fold(x: String): String = boDau(x).replace(Regex("\\s+"), " ").trim()
 
     private fun lev(a: String, b: String): Int {
         var prev = IntArray(b.length + 1) { it }
@@ -545,10 +463,11 @@ object Voice {
         return null
     }
 
-    private fun openApp() {
-        if (S.appVisible) return
-        try { SA.app.packageManager.getLaunchIntentForPackage(SA.app.packageName)?.let { SA.app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } } catch (e: Exception) {}
-    }
+    private fun openApp() { if (!S.appVisible) moApp() }
+    /** Đưa app lên trước khi lệnh nói từ nút nổi (chỉ Android). */
+    var moApp: () -> Unit = {}
+    /** Lệnh chỉ Android có, gọi ở ba chỗ trong [appCmd]: 1 lời chào, 2 màn hình chờ, 3 nút nổi. Trả null nếu không phải. */
+    var lenhRieng: (Int, String, String, Boolean?) -> String? = { _, _, _, _ -> null }
 
     /**
      * Lệnh cài đặt của app (1.4.104): chào mừng, mở trang, màn hình chờ, cảnh báo khi lái, dịu đèn ban đêm, nút nổi, lời chào.
@@ -565,14 +484,7 @@ object Voice {
         fun st(b: Boolean) = if (b) "bật" else "tắt"
 
         // ----- lời chào (mp3) -----
-        if (fc("loi chao") && (has(t, "bật") || has(t, "tắt"))) {      // "mở lời chào" là mở trang, xem bên dưới
-            val c = SA.app; val g = !has(t, "tắt")
-            return when {
-                fc("len xe") -> { Greet.setOpenOn(c, g); "Em đã ${st(g)} lời chào lên xe rồi" }
-                fc("xuong xe") -> { Greet.setDownOn(c, g); "Em đã ${st(g)} lời chào xuống xe rồi" }
-                else -> { Greet.setEnabled(c, g); "Em đã ${st(g)} lời chào rồi" }
-            }
-        }
+        lenhRieng(1, t, f, sw)?.let { return it }
         // ----- hiệu ứng chào mừng của hộp -----
         if (fc("chao mung") && !fc("trang chao mung")) {
             if (!S.connected.value) return "Em chưa kết nối với hộp đèn"
@@ -596,16 +508,7 @@ object Voice {
             }
         }
         // ----- màn hình chờ -----
-        if (fc("man hinh cho")) {
-            IDLE_CLOCKS.forEachIndexed { i, n -> if (fc("dong ho " + fold(n)) || fc("kieu " + fold(n))) { S.idleClock.intValue = i; S.saveSettings(); return "Em đã đổi đồng hồ màn hình chờ sang kiểu $n rồi" } }
-            IDLE_BGS.forEachIndexed { i, n -> if (fc("nen " + fold(n))) { S.idleBg.intValue = i; S.saveSettings(); return "Em đã đổi hình nền màn hình chờ sang $n rồi" } }
-            if (sw != null) {
-                if (has(t, "tự") || fc("khi xe chay")) { S.idleOn.value = sw; S.saveSettings(); return "Em đã ${st(sw)} tự mở màn hình chờ khi xe chạy rồi" }
-                if (sw) openApp()
-                S.idleShow.value = sw; S.lastTouch = System.currentTimeMillis()
-                return if (sw) "Em đã mở màn hình chờ rồi" else "Em đã đóng màn hình chờ rồi"
-            }
-        }
+        lenhRieng(2, t, f, sw)?.let { return it }
         // ----- mở trang -----
         if (has(t, "mở") || has(t, "vào") || has(t, "sang") || has(t, "chuyển") || fc(" trang ")) {
             fun go(tab: Int, sub: Int, name: String): String { openApp(); S.idleShow.value = false; S.subPage.intValue = sub; S.goTab.intValue = tab; return "Em đã mở trang $name rồi" }
@@ -626,12 +529,12 @@ object Voice {
             }
             if (sw != null && (fc("diu", "giu den", "giam den") || has(t, "tự"))) { S.nightOn.value = sw; S.saveSettings(); Night.tick(); return "Em đã ${st(sw)} tự dịu đèn ban đêm rồi" }
         }
-        if (fc("thoi tiet")) { Weather.speak(SA.app, true); return "Em xem thời tiết ngay đây" }
+        if (fc("thoi tiet")) { Weather.speak(true); return "Em xem thời tiết ngay đây" }
         if (sw == null) return null
         // ----- cảnh báo khi lái -----
-        fun alert(name: String, can: TinhNang? = null, set: (Boolean) -> Unit): String { if (can != null && !co(can)) return KHONG_CO; set(sw); S.saveSettings(); SA.syncService(); return "Em đã ${st(sw)} $name rồi" }
+        fun alert(name: String, can: TinhNang? = null, set: (Boolean) -> Unit): String { if (can != null && !co(can)) return KHONG_CO; set(sw); S.saveSettings(); Cong.dongBoNen(); return "Em đã ${st(sw)} $name rồi" }
         if (fc("canh bao") && fc("het", "tat ca", "toan bo", "moi canh bao")) return alert("tất cả cảnh báo") {
-            S.warnOn.value = it; S.speedWarn.value = it; S.camWarn.value = it; S.redCamWarn.value = it; S.banWarn.value = it; S.limitChgWarn.value = it; boPhanThieu()
+            for ((c, tn) in listOf(S.warnOn to TinhNang.CANH_BAO_RE, S.speedWarn to TinhNang.QUA_TOC_DO_BIEN, S.camWarn to TinhNang.CAMERA_PHAT_NGUOI, S.redCamWarn to TinhNang.CAMERA_DEN_DO, S.banWarn to TinhNang.BIEN_CAM, S.limitChgWarn to TinhNang.GIOI_HAN_GIAM)) c.value = it && co(tn)
         }
         if (fc("bao re", "bao queo", "canh bao re")) return alert("báo rẽ") { S.warnOn.value = it }
         if (fc("qua toc do", "vuot toc do")) return if (!co(TinhNang.QUA_TOC_DO_BIEN)) Hoi.handle(listOf(t))?.second /* bản điện thoại chỉ có quá tốc độ theo xe */ else alert("báo quá tốc độ") { S.speedWarn.value = it }
@@ -640,42 +543,30 @@ object Voice {
         if (fc("bien cam", "cam vuot")) return alert("báo biển cấm", TinhNang.BIEN_CAM) { S.banWarn.value = it }
         if (fc("gioi han") && fc("bao", "giam")) return alert("báo giới hạn tốc độ giảm", TinhNang.GIOI_HAN_GIAM) { S.limitChgWarn.value = it }
         // ----- nút nổi -----
-        if (fc("nut noi", "nut no ", "nut loi")) {
-            if (sw && !(try { android.provider.Settings.canDrawOverlays(SA.app) } catch (e: Exception) { false })) return "Cần cấp quyền hiện trên ứng dụng khác trong Cài đặt trước ạ"
-            SA.floatOn.value = sw; S.saveSettings(); SA.syncService(); FloatButton.sync(SA.app)
-            return "Em đã ${st(sw)} nút nổi rồi"
-        }
+        lenhRieng(3, t, f, sw)?.let { return it }
         return null
     }
 
     /** Hiện câu trả lời và đọc thành tiếng; đọc xong thì làm tiếp việc trong [after]. */
     /** Chạm một ô mẫu câu lệnh trong lớp phủ giọng nói: chạy luôn như vừa nói câu đó. */
-    fun tap(c: Context, text: String) { close(); results(c, listOf(text)) }
+    fun tap(text: String) { close(); results(listOf(text)) }
 
-    private fun answer(c: Context, heard: String, m: String) {
+    private fun answer(heard: String, m: String) {
         val a = after
         show(2, heard, m)
-        val done: () -> Unit = { if (a == 1) start(c) else if (a == 2) close() }
-        if (a == 3) Speaker.changeVoice(c, m) else Speaker.say(c, m, then = done)
+        val done: () -> Unit = { if (a == 1) start() else if (a == 2) close() }
+        if (a == 3) boDoc.changeVoice(m) else boDoc.say(m, then = done)
     }
+
+    fun start() = mayNghe.nghe()
 
     fun close() {
         gen++
-        h.removeCallbacksAndMessages(null)
-        try { sr?.cancel(); sr?.destroy() } catch (_: Exception) {}
-        sr = null
-        quiet(false)
+        mayNghe.tat()
         S.voiceState.intValue = 0
     }
 
-    /** Các bộ nhận giọng nói có trong máy, của Google đứng trước (bộ mặc định của một số máy không phản hồi). */
-    private fun engines(c: Context): List<ComponentName> {
-        val l = try { c.packageManager.queryIntentServices(Intent("android.speech.RecognitionService"), 0) } catch (e: Exception) { emptyList() }
-        return l.mapNotNull { it.serviceInfo?.let { s -> ComponentName(s.packageName, s.name) } }
-            .sortedByDescending { it.packageName.startsWith("com.google") }
-    }
-
-    private fun show(state: Int, heard: String = "", msg: String = "", keep: Boolean = true) {
+    fun show(state: Int, heard: String = "", msg: String = "", keep: Boolean = true) {
         if (keep && heard.isNotBlank() && (state == 2 || state == 3 || state == 7)) {
             log(true, heard); log(false, if (state == 3) "Chưa có lệnh này. Bật Chuyên sâu để em hỏi AI giúp anh." else msg, if (state == 7) "AI chuyên sâu" else "Lệnh đèn")
         }
@@ -683,314 +574,58 @@ object Voice {
         S.voiceState.intValue = state; S.voiceTick.intValue++
     }
 
-    /** Bắt đầu nghe (gọi trên luồng chính, đã có quyền micro). [attempt] = thứ tự bộ nhận giọng nói đang thử. */
-    fun start(ctx: Context, attempt: Int = 0, retry: Int = 0) {
-        val c = ctx.applicationContext
-        val my = ++gen
-        h.removeCallbacksAndMessages(null)
-        Speaker.stop()
-        try { sr?.cancel(); sr?.destroy() } catch (_: Exception) {}
-        sr = null
-        if (!try { SpeechRecognizer.isRecognitionAvailable(c) } catch (e: Exception) { false }) { show(5); return }
-        val list = engines(c)
-        val comp = list.getOrNull(attempt)
-        engine = comp?.packageName ?: "mặc định của máy"
-        phase.intValue = 0; level.floatValue = 0f
-        quiet(true)
-        try {
-            val r = if (comp != null) SpeechRecognizer.createSpeechRecognizer(c, comp) else SpeechRecognizer.createSpeechRecognizer(c)
-            // Chốt sớm: nhiều màn hình xe (ồn, mạng chậm) không tự nhận ra lúc người nói đã dứt câu nên chờ rất lâu.
-            // Chữ nghe được đứng yên 1 giây thì bảo bộ nhận chốt lại; bộ nhận vẫn chưa trả kết quả thì dùng luôn chữ đang có.
-            var done = false
-            var lastText = ""
-            val useHeard = Runnable {
-                val heard = S.voiceHeard.value
-                if (my == gen && !done && heard.isNotBlank()) {
-                    done = true
-                    h.removeCallbacksAndMessages(null)
-                    try { r.cancel() } catch (_: Exception) {}
-                    settle(my) { results(c, listOf(heard)) }
-                }
-            }
-            val stable = Runnable {
-                if (my == gen && !done) {
-                    try { r.stopListening() } catch (_: Exception) {}
-                    phase.intValue = 3
-                    h.postDelayed(useHeard, 1200)
-                }
-            }
-            r.setRecognitionListener(object : RecognitionListener {
-                override fun onResults(b: Bundle?) {
-                    if (my != gen || done) return
-                    done = true
-                    h.removeCallbacksAndMessages(null)
-                    val list2: List<String> = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: emptyList()
-                    settle(my) { results(c, list2) }
-                }
-                override fun onError(code: Int) {
-                    if (my != gen || done) return
-                    // bộ nhận báo lỗi nhưng đã nghe được chữ: dùng chữ đó thay vì báo lỗi
-                    if (S.voiceHeard.value.isNotBlank() && code != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { useHeard.run(); return }
-                    h.removeCallbacksAndMessages(null)
-                    // 11 = dịch vụ nhận giọng nói bị ngắt kết nối giữa chừng, 5 = lỗi phía máy khách, 8 = đang bận: tạo lại bộ nhận và thử một lần nữa.
-                    if ((code == 11 || code == 5 || code == 8) && retry < 1) {
-                        try { sr?.cancel(); sr?.destroy() } catch (_: Exception) {}
-                        sr = null
-                        h.postDelayed({ if (my == gen) start(c, attempt, retry + 1) }, 500)
-                        return
-                    }
-                    settle(my) {
-                        if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) closeOrPause() else
-                        run { val m = when (code) {
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Không nghe thấy câu lệnh."
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Cần có mạng để nhận giọng nói."
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Bộ nhận giọng nói chưa có quyền micro. Vào Cài đặt máy, mục Ứng dụng, chọn Google, bật quyền Micro."
-                            12, 13 -> "Bộ nhận giọng nói của máy chưa có tiếng Việt."
-                            11 -> "Bộ nhận giọng nói của Google bị ngắt kết nối (mã 11). Bấm mic để thử lại."
-                            else -> "Bộ nhận giọng nói báo lỗi (mã $code)."
-                        }; show(6, msg = m); Notice.show(c, L.tr(m)) }      // 1.4.263: trên điện thoại lỗi này trước đây không hiện ở đâu
-                    }
-                }
-                override fun onReadyForSpeech(p: Bundle?) { if (my == gen) phase.intValue = 1 }
-                override fun onBeginningOfSpeech() { if (my == gen) phase.intValue = 2 }
-                override fun onRmsChanged(v: Float) { if (my == gen) level.floatValue = ((v + 2f) / 12f).coerceIn(0f, 1f) }
-                override fun onBufferReceived(b: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    if (my == gen && !done) { phase.intValue = 3; level.floatValue = 0f; h.removeCallbacks(stable); h.removeCallbacks(useHeard); h.postDelayed(useHeard, 1500) }
-                }
-                override fun onPartialResults(b: Bundle?) {
-                    if (my != gen) return
-                    val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
-                    if (done) return
-                    if (t.isNotBlank()) {
-                        S.voiceHeard.value = t; if (phase.intValue < 2) phase.intValue = 2
-                        if (t != lastText) { lastText = t; h.removeCallbacks(stable); h.removeCallbacks(useHeard); h.postDelayed(stable, 1000) }
-                    }
-                }
-                override fun onEvent(t: Int, b: Bundle?) {}
-            })
-            r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
-                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
-                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, c.packageName))
-            sr = r
-            show(1)
-            // Bộ nhận không báo "sẵn sàng" sau 3 giây: thử bộ kế tiếp, hết thì báo lỗi (trước đây thẻ đứng mãi ở "Đang nghe").
-            h.postDelayed({
-                if (my != gen || phase.intValue != 0) return@postDelayed
-                if (attempt + 1 < list.size) start(c, attempt + 1)
-                else { close(); show(6, msg = "Bộ nhận giọng nói của máy không phản hồi. Mở app Google một lần, cho phép dùng micro, rồi thử lại.") }
-            }, 3000)
-            // Quá 12 giây chưa có kết quả: bảo bộ nhận chốt lại; thêm 4 giây nữa vẫn không có thì dừng.
-            h.postDelayed({ if (my == gen) try { r.stopListening() } catch (_: Exception) {} }, 12000)
-            h.postDelayed({
-                if (my != gen) return@postDelayed
-                val heard = S.voiceHeard.value
-                close()
-                if (heard.isNotBlank()) results(c, listOf(heard))
-                else close()
-            }, 16000)
-        } catch (e: Exception) { quiet(false); show(6, msg = "Không mở được bộ nhận giọng nói của máy.") }
-    }
+
 }
 
-/**
- * Trả lời bằng tiếng nói: bộ đọc chữ thành tiếng có sẵn của máy (không dùng AI).
- * Bộ đọc mặc định của máy không có tiếng Việt thì thử bộ đọc của Google. Không có giọng tiếng Việt thì app im lặng
- * (chỉ hiện chữ trên thẻ) và báo một lần; cách cài nằm ở Cài đặt > Trợ lý SK Light (AI).
- */
-object Speaker {
-    private const val GOOGLE = "com.google.android.tts"
-    private val h = Handler(Looper.getMainLooper())
-    private var tts: TextToSpeech? = null
-    val state = mutableIntStateOf(0)                 // 0 chưa mở, 1 đang mở, 2 dùng được, 3 máy không có giọng tiếng Việt
-    var engine = ""                                  // gói của bộ đọc đang dùng
-    private var triedGoogle = false
-    private var waiting: ((TextToSpeech?) -> Unit)? = null
-    private var onDone: (() -> Unit)? = null
-    private var seq = 0
-    @Volatile var talking = false                    // 1.4.205: đang đọc một câu (để báo thời tiết chờ, không đè lên tiếng khác)
-    private var told = false
-    val note = androidx.compose.runtime.mutableStateOf("")                    // bộ đọc vừa làm gì (hiện ở trang Trợ lý), để dò khi không nghe thấy tiếng
-    private var focusReq: android.media.AudioFocusRequest? = null
+/** Bộ nhận giọng nói của máy. Nghe được gì thì gọi [Voice.results]; trạng thái ghi thẳng vào [Voice] và [S]. */
+interface MayNghe {
+    fun coQuyen(): Boolean = false
+    /** Bắt đầu một lượt nghe mới, bỏ lượt cũ. */
+    fun nghe() {}
+    /** Dừng hẳn, trả lại âm thanh của máy. */
+    fun tat() {}
+}
+var mayNghe: MayNghe = object : MayNghe {}
 
-    /**
-     * Xin / trả quyền phát tiếng tạm thời quanh mỗi câu đọc. Nhiều màn hình xe chỉ cho app đang giữ quyền phát tiếng ra loa
-     * (khi app bản đồ hay nhạc đang giữ thì câu trả lời của SK Light bị nuốt mất). Phỏng đoán theo mô tả của chủ dự án 25/11, chưa thử trên xe.
-     */
-    private fun focus(on: Boolean) {
-        try {
-            val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            if (on) {
-                if (focusReq != null) return
-                val r = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build()
-                focusReq = r; am.requestAudioFocus(r)
-            } else { focusReq?.let { am.abandonAudioFocusRequest(it) }; focusReq = null }
-        } catch (_: Exception) {}
-    }
-
-    private fun open(c: Context, pkg: String?) {
-        try {
-            tts = if (pkg == null) TextToSpeech(c) { st -> h.post { opened(c, st) } } else TextToSpeech(c, { st -> h.post { opened(c, st) } }, pkg)
-        } catch (e: Exception) { fail() }
-    }
-
-    private fun fail() {
-        try { tts?.shutdown() } catch (e: Exception) {}
-        tts = null
-        state.intValue = 3
-        val w = waiting; waiting = null
-        w?.invoke(null)
-    }
-
-    private fun use(ctx: Context, block: (TextToSpeech?) -> Unit) {
-        when (state.intValue) {
-            2 -> block(tts)
-            3 -> block(null)
-            1 -> waiting = block
-            else -> { state.intValue = 1; waiting = block; triedGoogle = false; open(ctx.applicationContext, null) }
-        }
-    }
-
-    private fun opened(c: Context, st: Int) {
-        val e = tts
-        var ok = false
-        if (st == TextToSpeech.SUCCESS && e != null) {
-            val r = try { e.setLanguage(Locale("vi", "VN")) } catch (x: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
-            ok = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
-        }
-        if (!ok || e == null) {
-            val def = try { e?.defaultEngine } catch (x: Exception) { null }
-            try { e?.shutdown() } catch (x: Exception) {}
-            tts = null
-            if (!triedGoogle && def != GOOGLE) { triedGoogle = true; open(c, GOOGLE) } else fail()
-            return
-        }
-        engine = if (triedGoogle) GOOGLE else (try { e.defaultEngine } catch (x: Exception) { null } ?: "")
-        state.intValue = 2
-        try {
-            val want = SA.ttsVoice
-            if (want.isNotEmpty()) e.voices?.firstOrNull { it.name == want }?.let { e.voice = it }
-        } catch (x: Exception) {}
-        e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) { h.post { note.value = "đang phát tiếng ($engine)" } }
-            override fun onDone(id: String?) { finished(id, true) }
-            @Deprecated("") override fun onError(id: String?) { finished(id, false) }
-        })
-        val w = waiting; waiting = null
-        w?.invoke(e)
-    }
-
-    private fun finished(id: String?, ok: Boolean) {
-        h.post { if (id == "sk$seq") { talking = false; focus(false); note.value = (if (ok) "đã đọc xong" else "bộ đọc báo lỗi") + " ($engine)"; val d = onDone; onDone = null; d?.invoke() } }
-    }
-
-    private fun noVoice(ctx: Context) {
-        if (told) return
-        told = true
-        Notice.show(ctx.applicationContext, L.tr("Máy chưa có giọng đọc tiếng Việt nên app chưa trả lời bằng tiếng được. Vào Cài đặt, mục Trợ lý SK Light (AI) để cài."), true)
-    }
-
-    private fun speak(e: TextToSpeech, text: String, then: (() -> Unit)?) {
-        onDone = then
-        val id = "sk${++seq}"
-        Voice.ensureSound()
-        focus(true)
-        val r = try { e.speak(text.replace("%", " phần trăm"), TextToSpeech.QUEUE_FLUSH, null, id) } catch (x: Exception) { TextToSpeech.ERROR }
-        talking = r == TextToSpeech.SUCCESS
-        val quietNow = try { val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as AudioManager; am.isStreamMute(AudioManager.STREAM_MUSIC) || am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 } catch (x: Exception) { false }
-        note.value = (if (r == TextToSpeech.SUCCESS) "đã gửi câu cho bộ đọc" else "bộ đọc từ chối đọc") + " ($engine)" + (if (quietNow) ", máy đang tắt tiếng hoặc âm lượng 0" else "")
-        if (r != TextToSpeech.SUCCESS) { focus(false); onDone = null; then?.invoke() }
-    }
-
-    /** Đọc [text]; đọc xong (hoặc không đọc được) thì gọi [then]. [force]: đọc cả khi đã tắt công tắc trả lời (nút Nghe thử). */
-    fun say(ctx: Context, text: String, force: Boolean = false, then: (() -> Unit)? = null) {
-        if (!force && !S.voiceReply.value) { if (then != null) h.postDelayed({ then() }, 1200); return }      // đã tắt trả lời bằng tiếng: chỉ hiện chữ trên thẻ
-        use(ctx) { e ->
-            if (e != null) speak(e, text, then)
-            else { noVoice(ctx); if (then != null) h.postDelayed({ then() }, 1200) }
-            Unit
-        }
-    }
-
-    private var lastErr = ""
-    private var lastErrAt = 0L
-
-    /**
-     * Đọc to một câu báo lỗi (luôn bật, không có công tắc). Chỉ đọc khi app đang để tiếng Việt, vì giọng đọc là tiếng Việt.
-     * Cùng một câu không đọc lại trong [gapMs] để lỗi lặp (tự nối lại hộp, gõ sai nhiều lần) không làm phiền.
-     */
-    fun err(ctx: Context, text: String, gapMs: Long = 8000L) {
-        if (L.cur.intValue != 0 || text.isBlank()) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (text == lastErr && now - lastErrAt < gapMs) return
-        lastErr = text; lastErrAt = now
-        use(ctx) { e -> if (e != null) speak(e, text, null) else noVoice(ctx); Unit }
-    }
-
-    /** Chuyển sang giọng tiếng Việt kế tiếp của máy rồi đọc [text] bằng giọng mới. */
-    fun changeVoice(ctx: Context, text: String) {
-        use(ctx) { e ->
-            if (e == null) { noVoice(ctx); return@use }
-            val l = try { e.voices?.filter { it.locale.language == "vi" && !it.features.contains("notInstalled") }?.sortedBy { it.name } } catch (x: Exception) { null } ?: emptyList()
-            if (l.size < 2) { speak(e, "Máy này chỉ có một giọng tiếng Việt", null); return@use }
-            val cur = try { e.voice?.name } catch (x: Exception) { null }
-            val v = l[(l.indexOfFirst { it.name == cur } + 1) % l.size]
-            try { e.voice = v; SA.ttsVoice = v.name } catch (x: Exception) {}
-            speak(e, text, null)
-        }
-    }
-
-    /** Mở bộ đọc để biết máy có giọng tiếng Việt không (cho trang Giọng nói AI). */
-    fun probe(ctx: Context) { if (state.intValue == 0) use(ctx) { } }
-
-    /** Đóng bộ đọc để lần sau dò lại từ đầu (sau khi người dùng cài thêm giọng). */
-    fun reset() {
-        onDone = null; waiting = null; told = false
-        try { tts?.shutdown() } catch (e: Exception) {}
-        tts = null
-        state.intValue = 0
-    }
-
-    /** Mở chỗ cài giọng đọc tiếng Việt: tải dữ liệu giọng của Google, không được thì mở cài đặt đọc chữ của máy, rồi CH Play. */
-    fun install(ctx: Context) {
-        val tries = listOf(
-            Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(GOOGLE),
-            Intent("com.android.settings.TTS_SETTINGS"),
-            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$GOOGLE")),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$GOOGLE"))
-        )
-        for (i in tries) { try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) {} }
-        Notice.show(ctx.applicationContext, L.tr("Máy này không mở được CH Play."), true)
-    }
-
-    fun stop() { onDone = null; talking = false; focus(false); try { tts?.stop() } catch (e: Exception) {} }
+/** Bộ đọc chữ thành tiếng của máy. */
+interface BoDoc {
+    /** 0 chưa mở, 1 đang mở, 2 dùng được, 3 máy không có giọng tiếng Việt. */
+    val state: androidx.compose.runtime.MutableIntState
+    val note: androidx.compose.runtime.MutableState<String>
+    val talking: Boolean
+    fun say(text: String, force: Boolean = false, then: (() -> Unit)? = null)
+    fun changeVoice(text: String)
+    fun probe()
+    fun reset()
+    fun install()
+    fun stop()
+}
+var boDoc: BoDoc = object : BoDoc {
+    override val state = mutableIntStateOf(3); override val note = mutableStateOf(""); override val talking = false
+    override fun say(text: String, force: Boolean, then: (() -> Unit)?) { then?.invoke() }
+    override fun changeVoice(text: String) {}
+    override fun probe() {}
+    override fun reset() {}
+    override fun install() {}
+    override fun stop() {}
 }
 
-private fun micAllowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-/** Việc của nút mic: chạm để nói, chạm lần nữa để hủy, chưa có quyền micro thì xin. */
-@Composable
-private fun micTap(): () -> Unit {
-    val ctx = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) Voice.start(ctx) else Notice.show(ctx, L.tr("Cần quyền micro để ra lệnh bằng giọng nói."), true)
+/** Việc của nút mic: chạm để nói, chạm lần nữa để hủy, chưa có quyền micro thì xin. Mỗi máy xin quyền một kiểu. */
+var chamMic: @Composable () -> (() -> Unit) = { {} }
+/** Hình trợ lý trong khung chat: cỡ, trạng thái, chặng nghe, độ lớn tiếng, tắt chuyển động. */
+var hinhTroLy: @Composable (Dp, Int, Int, Float, Boolean) -> Unit = { size, st, ph, lvl, still ->
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (st == 1 && ph >= 2 && !still) Box(Modifier.size(size * (0.8f + lvl * 0.2f)).clip(CircleShape).background(Color(0x2935E0FF)))
+        LogoMark(size * 0.7f)
     }
-    return { if (S.voiceState.intValue == 1) Voice.close() else if (micAllowed(ctx)) Voice.start(ctx) else ask.launch(Manifest.permission.RECORD_AUDIO) }
 }
 
 /** 1.4.269: nút gọi trợ lý trên màn hình chờ. [label] = kèm chữ (màn ngang), [dim] = nút mờ cho kiểu Tối giản. */
 @Composable
 fun IdleMic(modifier: Modifier, label: Boolean, dim: Boolean = false) {
-    val tap = micTap(); val sh = RoundedCornerShape(25.dp)
+    val tap = chamMic(); val sh = RoundedCornerShape(25.dp)
     Row(
-        modifier.height(50.dp).widthIn(min = 50.dp).clip(sh).then(if (dim) Modifier else Modifier.background(Pink)).clickable { S.lastTouch = System.currentTimeMillis(); tap() }.padding(horizontal = if (label) 18.dp else 12.dp),
+        modifier.height(50.dp).widthIn(min = 50.dp).clip(sh).then(if (dim) Modifier else Modifier.background(Pink)).clickable { S.lastTouch = gio(); tap() }.padding(horizontal = if (label) 18.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
     ) {
         Icon(Icons.Filled.Mic, "Ra lệnh bằng giọng nói", tint = if (dim) Color(0x99FFFFFF) else Color.White, modifier = Modifier.size(26.dp))
@@ -1002,7 +637,7 @@ fun IdleMic(modifier: Modifier, label: Boolean, dim: Boolean = false) {
 @Composable
 fun MicBtn(size: Int = 46) {
     val on = S.voiceState.intValue == 1
-    val tap = micTap()
+    val tap = chamMic()
     Box(
         Modifier.size(size.dp).orb(on)
             .clickable { tap() },
@@ -1051,13 +686,12 @@ private val CMD_SECS = listOf(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CmdChip(text: String, run: Boolean) {
-    val ctx = LocalContext.current
     Box(
         Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).background(if (run) Pink.copy(alpha = 0.10f) else ChipBg)
             .border(1.dp, if (run) Pink.copy(alpha = 0.5f) else Bd, RoundedCornerShape(18.dp))
             .clickable {
-                if (run) Notice.show(ctx, Voice.run(text) ?: "Chưa có lệnh này")
-                else Notice.show(ctx, "Hãy nói câu này vào micro: “$text”")
+                if (run) Notice.show(Voice.run(text) ?: "Chưa có lệnh này")
+                else Notice.show("Hãy nói câu này vào micro: “$text”")
             }.padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) { T(text, 13, color = if (run) Txt else SubTxt) }
@@ -1115,106 +749,22 @@ fun VoicePage() {
     Card {
         GroupTitle(Icons.Filled.Mic, "Nút mic trên app", 16)
         Spacer(Modifier.height(8.dp))
-        SwitchRow("Trả lời bằng tiếng nói", "", S.voiceReply.value) { S.voiceReply.value = it; if (!it) Speaker.stop(); S.saveSettings() }
-        val ctx = LocalContext.current
-        SwitchRow("Gọi “SK ơi” để hỏi trợ lý AI", "", Ai.on.value) { Ai.setOn(ctx, it) }
+        SwitchRow("Trả lời bằng tiếng nói", "", S.voiceReply.value) { S.voiceReply.value = it; if (!it) boDoc.stop(); S.saveSettings() }
+            SwitchRow("Gọi “SK ơi” để hỏi trợ lý AI", "", Ai.on.value) { Ai.setOn(it) }
         Hint("Ví dụ: “SK ơi, tôi chán quá”. Không gọi “SK ơi” thì lệnh chạy ngay trên máy, không qua AI. Cần có mạng.", 12)
-        if (co(TinhNang.BAO_THOI_TIET)) SwitchRow("Báo thời tiết khi lên xe", "", Weather.on.value) { Weather.setOn(ctx, it) }
-        val st = Speaker.state.intValue
-        LaunchedEffect(Unit) { Speaker.probe(ctx) }
+        if (co(TinhNang.BAO_THOI_TIET)) SwitchRow("Báo thời tiết khi lên xe", "", Weather.on.value) { Weather.setOn(it) }
+        val st = boDoc.state.intValue
+        LaunchedEffect(Unit) { boDoc.probe() }
         if (st != 2) T(when (st) { 2 -> ""; 3 -> "Máy chưa có giọng đọc tiếng Việt, nên app chưa trả lời bằng tiếng được."; else -> "Đang kiểm tra giọng đọc của máy…" }, 12, color = if (st == 3) Pink else Grey)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (st == 3) OutlineBtn("Cài giọng đọc tiếng Việt", Modifier.weight(1.6f)) { Speaker.install(ctx) }
+            if (st == 3) OutlineBtn("Cài giọng đọc tiếng Việt", Modifier.weight(1.6f)) { boDoc.install() }
             // chỉ đóng mở lại bộ đọc khi máy báo chưa có giọng (dò lại sau khi cài); đang dùng được thì đọc luôn
-            OutlineBtn(if (st == 3) "Kiểm tra lại" else "Nghe thử", Modifier.weight(1f)) { if (st == 3) Speaker.reset(); Speaker.say(ctx, "Xin chào, em là SK Light", force = true) }
+            OutlineBtn(if (st == 3) "Kiểm tra lại" else "Nghe thử", Modifier.weight(1f)) { if (st == 3) boDoc.reset(); boDoc.say("Xin chào, em là SK Light", force = true) }
         }
-        if (Speaker.note.value.isNotEmpty()) T("Bộ đọc: " + Speaker.note.value, 11, color = Grey)
+        if (boDoc.note.value.isNotEmpty()) T("Bộ đọc: " + boDoc.note.value, 11, color = Grey)
     }
 }
-
-/** Thẻ nhỏ dưới menu: đang nghe, kết quả, hoặc hướng dẫn. Ẩn khi không dùng. */
-@Composable
-fun VoicePanel(modifier: Modifier = Modifier) {
-    val st = S.voiceState.intValue
-    val tick = S.voiceTick.intValue
-    if (st != 5) return          // 1.4.196: mọi phản hồi khác hiện trong lớp phủ giọng nói; 1.4.194: đang nghe / đã làm / chưa có lệnh hiện ở lớp phủ đáy màn hình (VoiceOverlay)
-    val ctx = LocalContext.current
-    LaunchedEffect(st, tick) { if (st == 2) { delay(2000); if (S.voiceState.intValue == 2) S.voiceState.intValue = 0 } }
-    val again = { if (micAllowed(ctx)) Voice.start(ctx) else Voice.close() }
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(if (st == 1) tint(0.06f) else CardBg)
-            .border(1.dp, if (st == 1) tint(0.5f) else Bd, RoundedCornerShape(Theme.r(10))).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        when (st) {
-            1 -> {
-                val ph = Voice.phase.intValue
-                val heard = S.voiceHeard.value
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(if (ph == 0) Grey else Pink), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Mic, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        T(when (ph) { 0 -> "Đang mở micro…"; 2 -> "Đang nghe thấy tiếng…"; 3 -> "Đang xử lý…"; else -> "Mời nói" }, 16, FontWeight.ExtraBold)
-                        if (heard.isNotBlank()) T("Nghe được: “$heard”", 12, color = SubTxt)
-                        else Hint("Nói: “màu đỏ”, “sáng hơn”, “chế độ thở”", 12)
-                    }
-                    OutlineBtn("Hủy", Modifier.width(64.dp)) { Voice.close() }
-                }
-                // thanh báo độ lớn tiếng micro đang thu: nói mà thanh không nhúc nhích là máy chưa nghe thấy
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Bd)) {
-                    Box(Modifier.fillMaxWidth(Voice.level.floatValue.coerceIn(0.02f, 1f)).fillMaxHeight().background(Pink))
-                }
-            }
-            2 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFE3F5E6)), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null, tint = Color(0xFF2E8B3D), modifier = Modifier.size(24.dp)) }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { T("Nghe được: “${S.voiceHeard.value}”", 12, color = SubTxt); T(S.voiceMsg.value, 16, FontWeight.ExtraBold) }
-            }
-            3 -> {
-                T("Nghe được: “${S.voiceHeard.value}”", 12, color = SubTxt)
-                T("Chưa có lệnh này", 16, FontWeight.ExtraBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineBtn("Nói lại", Modifier.weight(1f), again)
-                    OutlineBtn("Xem các câu lệnh", Modifier.weight(1.6f)) { S.voiceState.intValue = 4 }
-                    OutlineBtn("Đóng", Modifier.weight(1f)) { Voice.close() }
-                }
-            }
-            4 -> {
-                CmdList()
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineBtn("Nói thử", Modifier.weight(1f), again)
-                    OutlineBtn("Đóng", Modifier.weight(1f)) { Voice.close() }
-                }
-            }
-            5 -> {
-                T("Máy này chưa có bộ nhận giọng nói", 16, FontWeight.ExtraBold)
-                T("Cài hoặc bật app Google từ CH Play, rồi quay lại chạm nút mic.", 13, color = SubTxt)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineBtn("Mở CH Play", Modifier.weight(1f)) {
-                        val id = "com.google.android.googlequicksearchbox"
-                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (e: Exception) {
-                            try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            catch (e2: Exception) { Notice.show(ctx, L.tr("Máy này không mở được CH Play."), true) }
-                        }
-                    }
-                    OutlineBtn("Đóng", Modifier.weight(1f)) { Voice.close() }
-                }
-            }
-            else -> {
-                T(S.voiceMsg.value, 15, FontWeight.Bold)
-                T("Bộ nhận giọng nói: ${Voice.engine}", 11, color = Grey)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineBtn("Nói lại", Modifier.weight(1f), again)
-                    OutlineBtn("Xem các câu lệnh", Modifier.weight(1.6f)) { S.voiceState.intValue = 4 }
-                    OutlineBtn("Đóng", Modifier.weight(1f)) { Voice.close() }
-                }
-            }
-        }
-    }
-}
-
 
 /**
  * 1.4.194: lớp phủ giọng nói kiểu trợ lý: bấm mic thì nền mờ đi, đáy màn hình hiện sóng âm (nhảy theo [Voice.level]) và câu nói.
@@ -1225,7 +775,6 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
     val st = S.voiceState.intValue
     val tick = S.voiceTick.intValue
     if (st == 0 || st == 5) return
-    val ctx = LocalContext.current
     LaunchedEffect(st, tick) { if (st == 2) { delay(if (Ai.live.value) 5000 else 1800); if (S.voiceState.intValue == 2) S.voiceState.intValue = 0 } }
     val ph = Voice.phase.intValue
     val heard = S.voiceHeard.value
@@ -1233,8 +782,7 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
     val thinking = st == 1 && ph == 3
     val listening = st == 1 && !thinking          // 1.4.204: tính cả lúc đang mở bộ nhận, để bấm micro là thấy phản hồi ngay
     val lvl = if (listening) Voice.level.floatValue.coerceIn(0f, 1f) else 0f
-    val cfgV = androidx.compose.ui.platform.LocalConfiguration.current
-    val wideV = cfgV.screenWidthDp > cfgV.screenHeightDp
+    val wideV = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { it.width > it.height }
     val dens = androidx.compose.ui.platform.LocalDensity.current.density
     val noRipple = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(modifier.fillMaxSize()) {
@@ -1245,14 +793,14 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { CmdList() }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineBtn("Nói thử", Modifier.weight(1f)) { if (micAllowed(ctx)) Voice.start(ctx) else Voice.close() }
+                OutlineBtn("Nói thử", Modifier.weight(1f)) { if (mayNghe.coQuyen()) Voice.start() else Voice.close() }
                 OutlineBtn("Đóng", Modifier.weight(1f)) { Voice.close() }
             }
         } else {
             // 1.4.203: khung chat chiếm không quá nửa màn hình; mở ra bằng chuyển động 3D (ngả từ dưới lên)
             val enter = remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0f) }
             LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(420)) }
-            val now by produceState(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
+            val now by produceState(gio()) { while (true) { delay(1000); value = gio() } }
             val left = Ai.leftSec(now)
             val status = when {
                 listening -> L.tr(if (ph >= 1) "Đang nghe… anh nói đi (bấm micro để dừng)" else "Đang mở micro…")
@@ -1261,7 +809,7 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
                 Ai.deep.value -> L.tr("Chuyên sâu đang bật: hỏi gì cũng được")
                 else -> L.tr("Sẵn sàng nhận lệnh đèn")
             }
-            val onMic: () -> Unit = { if (st == 1) Voice.pause() else if (micAllowed(ctx)) Voice.mic(ctx) else Voice.close() }
+            val onMic: () -> Unit = { if (st == 1) Voice.pause() else if (mayNghe.coQuyen()) Voice.mic() else Voice.close() }
             val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
             BoxWithConstraints(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.48f)
@@ -1278,19 +826,19 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
                 val hBox = maxHeight
                 if (wideV) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Column(Modifier.width(220.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
-                        VMascot((hBox - 150.dp).coerceIn(44.dp, 150.dp), st, ph, lvl, still)
+                        hinhTroLy((hBox - 150.dp).coerceIn(44.dp, 150.dp), st, ph, lvl, still)
                         VMicBtn(60.dp, listening, lvl, still, onMic)
                         VDeep()
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         VHead(status, null)
                         VChat(Modifier.weight(1f).fillMaxWidth(), true, st, heard, thinking, still)
-                        VChips(ctx)
+                        VChips()
                     }
                 } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VHead(status) { VMascot(48.dp, st, ph, lvl, still) }
+                    VHead(status) { hinhTroLy(48.dp, st, ph, lvl, still) }
                     VChat(Modifier.weight(1f).fillMaxWidth(), false, st, heard, thinking, still)
-                    VChips(ctx)
+                    VChips()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         VDeep()
                         VWave(Modifier.weight(1f).height(36.dp), listening, thinking, lvl, still)
@@ -1299,23 +847,6 @@ fun VoiceOverlay(modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
-}
-
-/** Nhân vật 3D đang chọn (Cài đặt > Khi lái xe > nút nổi): nghe thì phồng theo tiếng, xử lý thì lắc đầu, xong thì nhảy lên. */
-@Composable
-private fun VMascot(size: Dp, st: Int, ph: Int, lvl: Float, still: Boolean) {
-    val mk = SA.floatMascot.intValue
-    var mv by remember { mutableStateOf<android.webkit.WebView?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Mascot.free(mv); mv = null } }
-    LaunchedEffect(st, ph) { Mascot.mood(mv, if (st == 1 && ph == 3) "think" else if (st == 1 && ph >= 2) "listen" else "idle"); if (st == 2 || st == 7) Mascot.jump(mv) }
-    LaunchedEffect((lvl * 20).toInt()) { if (st == 1 && ph >= 2) Mascot.lvl(mv, lvl) }
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (st == 1 && ph >= 2 && !still) Box(Modifier.size(size * (0.8f + lvl * 0.2f)).clip(CircleShape).background(Color(0x2935E0FF)))
-        if (mk > 0) androidx.compose.ui.viewinterop.AndroidView(
-            factory = { c -> android.widget.FrameLayout(c).also { fl -> Mascot.view(c, mk)?.let { w -> fl.addView(w, android.widget.FrameLayout.LayoutParams(-1, -1)); mv = w } } },
-            modifier = Modifier.size(size)
-        ) else LogoMark(size * 0.7f)
     }
 }
 
@@ -1375,11 +906,11 @@ private fun VMsg(user: Boolean, text: String, tag: String, fs: Int, still: Boole
 }
 
 @Composable
-private fun VChips(ctx: Context) {
+private fun VChips() {
     val picks = remember { VOICE_SAMPLES.filter { cauDungDuoc(it) }.shuffled().take(6) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VChip(L.tr("Xem các câu lệnh"), true) { S.voiceState.intValue = 4; S.voiceTick.intValue++ }
-        for (t in picks) VChip("“" + L.tr(t) + "”", false) { Voice.tap(ctx, t) }
+        for (t in picks) VChip("“" + L.tr(t) + "”", false) { Voice.tap(t) }
     }
 }
 
@@ -1395,13 +926,12 @@ private fun VChip(text: String, strong: Boolean, onClick: () -> Unit) {
 /** Nút "Chuyên sâu": bật thì câu không phải lệnh có sẵn hỏi AI luôn, không cần gọi "SK ơi". */
 @Composable
 private fun VDeep() {
-    val ctx = LocalContext.current
     val on = Ai.deep.value && Ai.on.value
     val sh = RoundedCornerShape(24.dp)
     val x by androidx.compose.animation.core.animateDpAsState(if (on) 16.dp else 2.dp, label = "dk")
     Row(
         Modifier.heightIn(min = 46.dp).clip(sh).background(if (on) Color(0xFF123A5C) else Color.Transparent).border(1.5.dp, if (on) Color(0xFF35E0FF) else Color(0xFF3A4C9C), sh)
-            .clickable { if (!Ai.on.value) Ai.setOn(ctx, true); Ai.setDeep(ctx, !on) }.padding(start = 12.dp, end = 14.dp),
+            .clickable { if (!Ai.on.value) Ai.setOn(true); Ai.setDeep(!on) }.padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Box(Modifier.size(34.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color(0xFF1FA9D6) else Color(0xFF3A4C9C))) {
@@ -1441,9 +971,9 @@ private fun VWave(modifier: Modifier, listening: Boolean, thinking: Boolean, lvl
         val total = n * bw + (n - 1) * gap; val x0 = (size.width - total) / 2f
         for (i in 0 until n) {
             val d = (i - (n - 1) / 2f) / ((n - 1) / 2f)
-            val env = Math.exp((-d * d * 2.6f).toDouble()).toFloat()
+            val env = kotlin.math.exp((-d * d * 2.6f).toDouble()).toFloat()
             val ang = t * 6.2831855f
-            val wob = if (still) 0.5f else Math.abs(Math.sin((ang * 2 + i * 0.9f).toDouble()) * Math.sin((ang + i * 0.37f).toDouble())).toFloat()
+            val wob = if (still) 0.5f else kotlin.math.abs(kotlin.math.sin((ang * 2 + i * 0.9f).toDouble()) * kotlin.math.sin((ang + i * 0.37f).toDouble())).toFloat()
             val amp = if (listening) 0.2f + lvl * 0.8f else if (thinking) 0.45f else 0.06f
             val h = (4.dp.toPx() + env * size.height * amp * wob).coerceAtMost(size.height)
             drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(cyan, blue), (size.height - h) / 2f, (size.height + h) / 2f),

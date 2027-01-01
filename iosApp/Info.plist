@@ -15,6 +15,10 @@
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>NSBluetoothAlwaysUsageDescription</key><string>SK Light dùng Bluetooth để nối và điều khiển hộp đèn trong xe.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>SK Light dùng vị trí để đo tốc độ xe, hiện giới hạn tốc độ của đoạn đường đang chạy và tính giờ mặt trời lặn để giảm sáng ban đêm.</string>
+	<key>NSMicrophoneUsageDescription</key><string>SK Light nghe câu lệnh điều khiển đèn khi bạn bấm nút micro, và thu tiếng khi bạn quay video chỗ đèn lỗi.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>SK Light đổi câu bạn nói thành chữ để điều khiển đèn và trả lời câu hỏi.</string>
+	<key>NSCameraUsageDescription</key><string>SK Light dùng camera để chụp ảnh, quay video chỗ đèn lỗi gửi cho nơi lắp đặt.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>SK Light lưu ảnh chỗ đèn lỗi vào thư viện ảnh để bạn giữ lại ảnh nét.</string>
 	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>UIBackgroundModes</key><array><string>bluetooth-central</string></array>
 	<key>UILaunchScreen</key><dict/>

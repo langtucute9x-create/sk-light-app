@@ -144,7 +144,7 @@ class CarPanel(private val cc: CarContext) : SurfaceCallback {
     private fun voice() {
         val ok = try { cc.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED } catch (_: Exception) { false }
         if (!ok) { say("Mở SK Light trên điện thoại để cấp quyền micro trước."); return }
-        try { Voice.mic(cc.applicationContext) } catch (_: Exception) { say("Chưa mở được Trợ lý AI.") }
+        try { Voice.mic() } catch (_: Exception) { say("Chưa mở được Trợ lý AI.") }
     }
     private fun mediaKey(code: Int) {
         try {

@@ -184,7 +184,7 @@ private fun Cluster(v: CarView, has: Boolean, demo: Boolean, blink: Boolean, rol
             if (maxHeight >= 150.dp && more?.tpms != null) {
                 val top2d = flat || !car3dOn.value
                 // xe 3D góc nhìn mặc định: mũi xe hướng sang trái, sườn trái xe quay về phía người xem. Xe 2D: nhìn từ trên, mũi xe hướng lên.
-                val pos = if (top2d) listOf(-1f to -0.8f, 1f to -0.8f, -1f to 0.8f, 1f to 0.45f)
+                val pos = if (top2d) listOf(-1f to -0.8f, 1f to -0.8f, -1f to 0.8f, 1f to 0.8f)
                           else listOf(-0.3f to 1f, -1f to -0.75f, 1f to 0.3f, 0.5f to -1f)
                 // thẻ bám quanh xe chứ không dạt ra mép khi vùng xe rộng ngang; chữ to lên cùng tỉ lệ với đồng hồ (tagK)
                 val d0 = androidx.compose.ui.platform.LocalDensity.current
