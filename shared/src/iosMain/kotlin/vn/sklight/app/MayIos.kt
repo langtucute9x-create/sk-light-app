@@ -28,7 +28,7 @@ class MayIos : May {
     override fun noi(cau: String) = DocIos.noi(cau)
     private var loiCu = ""; private var loiLuc = 0L
     override fun noiLoi(cau: String) {
-        if (L.cur.intValue != 0 || cau.isBlank() || (cau == loiCu && daBat() - loiLuc < 8000L)) return
+        if (cau.isBlank() || (cau == loiCu && daBat() - loiLuc < 8000L)) return
         loiCu = cau; loiLuc = daBat(); noi(cau)
     }
     override val tenMay: String get() = tenMayIos()

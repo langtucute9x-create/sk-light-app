@@ -71,7 +71,7 @@ import java.util.Locale
 object Speaker : BoDoc {
     override fun say(text: String, force: Boolean, then: (() -> Unit)?) = say(SA.app, text, force, then)
     override fun changeVoice(text: String) = changeVoice(SA.app, text)
-    override fun probe() = probe(SA.app)
+    override fun probe() { if (CauDoc.tiengViet) probe(SA.app) else state.intValue = 2 }
     override fun install() = install(SA.app)
     private const val GOOGLE = "com.google.android.tts"
     private val h = Handler(Looper.getMainLooper())
@@ -91,7 +91,7 @@ object Speaker : BoDoc {
      * Xin / trả quyền phát tiếng tạm thời quanh mỗi câu đọc. Nhiều màn hình xe chỉ cho app đang giữ quyền phát tiếng ra loa
      * (khi app bản đồ hay nhạc đang giữ thì câu trả lời của SK Light bị nuốt mất). Phỏng đoán theo mô tả của chủ dự án 25/11, chưa thử trên xe.
      */
-    private fun focus(on: Boolean) {
+    internal fun focus(on: Boolean) {
         try {
             val am = SA.app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             if (on) {
@@ -181,6 +181,7 @@ object Speaker : BoDoc {
     /** Đọc [text]; đọc xong (hoặc không đọc được) thì gọi [then]. [force]: đọc cả khi đã tắt công tắc trả lời (nút Nghe thử). */
     fun say(ctx: Context, text: String, force: Boolean = false, then: (() -> Unit)? = null) {
         if (!force && !S.voiceReply.value) { if (then != null) h.postDelayed({ then() }, 1200); return }      // đã tắt trả lời bằng tiếng: chỉ hiện chữ trên thẻ
+        if (!CauDoc.tiengViet) { NoiNgoai.doc(ctx, text, then); return }
         use(ctx) { e ->
             if (e != null) speak(e, text, then)
             else { noVoice(ctx); if (then != null) h.postDelayed({ then() }, 1200) }
@@ -192,14 +193,15 @@ object Speaker : BoDoc {
     private var lastErrAt = 0L
 
     /**
-     * Đọc to một câu báo lỗi (luôn bật, không có công tắc). Chỉ đọc khi app đang để tiếng Việt, vì giọng đọc là tiếng Việt.
+     * Đọc to một câu báo lỗi (luôn bật, không có công tắc). Ngôn ngữ khác thì [NoiNgoai] đọc câu đã dịch.
      * Cùng một câu không đọc lại trong [gapMs] để lỗi lặp (tự nối lại hộp, gõ sai nhiều lần) không làm phiền.
      */
     fun err(ctx: Context, text: String, gapMs: Long = 8000L) {
-        if (L.cur.intValue != 0 || text.isBlank()) return
+        if (text.isBlank()) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (text == lastErr && now - lastErrAt < gapMs) return
         lastErr = text; lastErrAt = now
+        if (!CauDoc.tiengViet) { NoiNgoai.doc(ctx, text); return }
         use(ctx) { e -> if (e != null) speak(e, text, null) else noVoice(ctx); Unit }
     }
 
@@ -239,5 +241,5 @@ object Speaker : BoDoc {
         Notice.show(ctx.applicationContext, L.tr("Máy này không mở được CH Play."), true)
     }
 
-    override fun stop() { onDone = null; talking = false; focus(false); try { tts?.stop() } catch (e: Exception) {} }
+    override fun stop() { NoiNgoai.dung(); onDone = null; talking = false; focus(false); try { tts?.stop() } catch (e: Exception) {} }
 }

@@ -23,6 +23,7 @@ class BaoNoiTest {
         BaoNoi.ketNoi("A"); Cong.dangNap = { true }; BaoNoi.ngat(); g.qua(15_000); BaoNoi.ketNoi("A"); noi(BaoNoi.DA_NOI)
         Cong.dangNap = { false }; BaoNoi.ngat(true); noi(BaoNoi.DA_NOI, BaoNoi.DA_NGAT)
     }
-    @Test fun ngonNguKhacThiIm() { L.set(1); BaoNoi.ketNoi("A"); BaoNoi.ngat(true); noi() }
+    /** Câu vẫn đưa sang cho giọng máy; phần đọc tự dịch (CauDoc). */
+    @Test fun ngonNguKhacVanNoi() { L.set(1); BaoNoi.ketNoi("A"); BaoNoi.ngat(true); noi(BaoNoi.DA_NOI, BaoNoi.DA_NGAT) }
     @Test fun banApkCoLoiChaoRieng() { Cong.ban = Ban.APK; BaoNoi.ketNoi("A"); BaoNoi.ngat(true); noi() }
 }

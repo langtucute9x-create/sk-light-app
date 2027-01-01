@@ -2,7 +2,7 @@ package vn.sklight.app
 
 /**
  * Bản điện thoại (CH Play, iPhone) không có lời chào: chỉ nói đã kết nối và đã ngắt kết nối. Bản APK dùng lời chào riêng nên phần này im.
- * Hộp mất sóng rồi nối lại trong [CHO_MS] thì không nói gì, để đi đường không bị nhắc liên tục. Giọng đọc là tiếng Việt nên ngôn ngữ khác thì im.
+ * Hộp mất sóng rồi nối lại trong [CHO_MS] thì không nói gì, để đi đường không bị nhắc liên tục. Ngôn ngữ khác tiếng Việt thì giọng máy đọc câu đã dịch (xem [CauDoc]).
  */
 object BaoNoi {
     const val DA_NOI = "Đã kết nối với hộp đèn"
@@ -13,7 +13,7 @@ object BaoNoi {
 
     /** Đang nạp hộp hoặc app tự nối lại để đổi hộp: ngắt nối là việc của app, không phải tin cho người dùng. */
     private fun im() = S.quiet() || Cong.dangNap() || Cong.giuDuong()
-    private fun noi(cau: String) { if (!co(TinhNang.LOI_CHAO) && L.cur.intValue == 0) may.noi(cau) }
+    private fun noi(cau: String) { if (!co(TinhNang.LOI_CHAO)) may.noi(cau) }
 
     /** Vừa nối xong hộp [mac]. [im] = lần nối do app tự làm. */
     fun ketNoi(mac: String, im: Boolean = false) {

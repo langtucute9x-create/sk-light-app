@@ -66,7 +66,7 @@ object Greet {
     /** Màn hình ô tô: có nhạc mặc định và câu chào bằng giọng máy. Điện thoại: chỉ phát file mp3 người dùng đã chọn. */
     fun play(c: Context, k: Int, light: Boolean, test: Boolean = false) {
         val car = S.isCar.value || test          // nút Phát thử: điện thoại chưa chọn tệp cũng phát lời chào có sẵn (lỗi 30/11/2026: bấm không ra tiếng)
-        val f = if (file(c, k).exists()) file(c, k) else if (car) builtin(c, k) else null
+        val f = if (file(c, k).exists()) file(c, k) else if (car && CauDoc.tiengViet) builtin(c, k) else null      // lời chào có sẵn là tiếng Việt: ngôn ngữ khác thì giọng máy đọc
         if (f == null && !car) return
         if (light) flash()
         if (f != null && f.exists()) {

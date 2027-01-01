@@ -1475,3 +1475,11 @@ Mở Cài đặt	Open Settings	設定を開く	설정 열기	เปิดกา�
 iPhone không cho SK Light đọc Google Maps, Vietmap, nên không có báo rẽ, báo camera và biển.	iPhone does not let SK Light read Google Maps or Vietmap, so turn, camera and sign alerts are not available.	iPhoneではSK LightがGoogle MapsやVietmapを読み取れないため、右左折・カメラ・標識の通知はありません。	iPhone에서는 SK Light가 Google Maps나 Vietmap을 읽을 수 없어 회전, 카메라, 표지판 알림이 없습니다.	iPhone ไม่อนุญาตให้ SK Light อ่าน Google Maps หรือ Vietmap จึงไม่มีการเตือนเลี้ยว กล้อง และป้าย	iPhone មិនអនុញ្ញាតឱ្យ SK Light អាន Google Maps ឬ Vietmap ទេ ដូច្នេះគ្មានការជូនដំណឹងបត់ កាមេរ៉ា និងផ្លាកសញ្ញា។	iPhone ບໍ່ອະນຸຍາດໃຫ້ SK Light ອ່ານ Google Maps ຫຼື Vietmap ຈຶ່ງບໍ່ມີການເຕືອນລ້ຽວ ກ້ອງ ແລະ ປ້າຍ.
 Tốc độ đọc	Speaking speed	読み上げ速度	읽기 속도	ความเร็วในการอ่าน	ល្បឿនអាន	ຄວາມໄວໃນການອ່ານ
 Rất nhanh	Very fast	とても速い	매우 빠름	เร็วมาก	លឿនណាស់	ໄວຫຼາຍ
+Đã kết nối với hộp đèn	Connected to the light controller	ライトコントローラーに接続しました	조명 컨트롤러에 연결되었습니다	เชื่อมต่อกล่องไฟแล้ว	បានភ្ជាប់ជាមួយប្រអប់ភ្លើង	ເຊື່ອມຕໍ່ກັບກ່ອງໄຟແລ້ວ
+Đã ngắt kết nối với hộp đèn	Disconnected from the light controller	ライトコントローラーから切断しました	조명 컨트롤러 연결이 해제되었습니다	ตัดการเชื่อมต่อกล่องไฟแล้ว	បានផ្ដាច់ពីប្រអប់ភ្លើង	ຕັດການເຊື່ອມຕໍ່ກັບກ່ອງໄຟແລ້ວ
+Mã đúng	Code accepted	コードが確認されました	코드가 확인되었습니다	รหัสถูกต้อง	កូដត្រឹមត្រូវ	ລະຫັດຖືກຕ້ອງ
+Đã mở bằng mã đại lý	Unlocked with the dealer code	販売店コードでロックを解除しました	대리점 코드로 잠금이 해제되었습니다	ปลดล็อกด้วยรหัสตัวแทนจำหน่ายแล้ว	បានដោះសោដោយកូដអ្នកចែកចាយ	ປົດລັອກດ້ວຍລະຫັດຕົວແທນຈຳໜ່າຍແລ້ວ
+Xin chào, em là SK Light	Hello, I am SK Light	こんにちは、SK Lightです	안녕하세요, SK Light입니다	สวัสดี ฉันคือ SK Light	សួស្តី ខ្ញុំជា SK Light	ສະບາຍດີ, ຂ້ອຍແມ່ນ SK Light
+Xin chào, chúc anh chị một ngày tốt lành	Hello, have a nice day	こんにちは、良い一日をお過ごしください	안녕하세요, 좋은 하루 보내세요	สวัสดี ขอให้เป็นวันที่ดี	សួស្តី សូមឱ្យមានថ្ងៃល្អ	ສະບາຍດີ, ຂໍໃຫ້ເປັນມື້ທີ່ດີ
+Chào mừng anh chị lên xe	Welcome aboard	ご乗車ありがとうございます	탑승을 환영합니다	ยินดีต้อนรับขึ้นรถ	សូមស្វាគមន៍ឡើងរថយន្ត	ຍິນດີຕ້ອນຮັບຂຶ້ນລົດ
+Cảm ơn anh chị, hẹn gặp lại	Thank you, see you again	ありがとうございました。またお会いしましょう	감사합니다. 또 뵙겠습니다	ขอบคุณ แล้วพบกันใหม่	សូមអរគុណ ជួបគ្នាម្ដងទៀត	ຂອບໃຈ, ພົບກັນໃໝ່

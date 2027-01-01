@@ -41,6 +41,7 @@ object DocIos : BoDoc {
     private fun tatLoa() { loa?.stop(); loa = null; traTieng() }
     /** Phát câu có giọng thu. false = câu này chưa thu, hoặc máy không phát được: để giọng máy đọc. */
     private fun phatThu(cau: String): Boolean {
+        if (!CauDoc.tiengViet) return false          // giọng thu là tiếng Việt
         val tep = GiongThu.tep(cau)?.let(::duongTepIos) ?: return false
         if (UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive || !NSFileManager.defaultManager.fileExistsAtPath(tep)) return false
         if (!NgheIos.dangNghe) {                     // đang nghe mic thì phần âm thanh là của mic, không đụng vào
@@ -63,6 +64,7 @@ object DocIos : BoDoc {
     override fun datTocDo(muc: Int) { tocDo.intValue = muc.coerceIn(0, 2); may.kho("sklight").ghi { dat("ttsRate", tocDo.intValue) } }
 
     private fun cacGiong() = AVSpeechSynthesisVoice.speechVoices().filterIsInstance<AVSpeechSynthesisVoice>().filter { it.language.startsWith("vi") }.sortedBy { it.identifier }
+    private fun coGiong(ma: String) = AVSpeechSynthesisVoice.voiceWithLanguage(ma) != null
     private fun giong(): AVSpeechSynthesisVoice? {
         val chon = may.kho("sklight").chuoi("ttsVoice")
         return (if (chon.isNotEmpty()) AVSpeechSynthesisVoice.voiceWithIdentifier(chon) else null) ?: AVSpeechSynthesisVoice.voiceWithLanguage("vi-VN")
@@ -71,10 +73,12 @@ object DocIos : BoDoc {
     /** [chen] = bỏ câu đang đọc dở; false thì đọc nối sau. Trả false khi máy không đọc được. */
     fun doc(cau: String, chen: Boolean, then: (() -> Unit)? = null): Boolean {
         if (UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive) return false
-        val v = giong(); state.intValue = if (v == null) 3 else 2
+        val (chu, ma) = CauDoc.chon(cau, ::coGiong) ?: return false
+        val v = if (CauDoc.tiengViet) giong() else AVSpeechSynthesisVoice.voiceWithLanguage(ma)
+        state.intValue = if (v == null) 3 else 2
         if (v == null) return false
         if (chen) { hang.bo(); tatLoa(); xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
-        val u = AVSpeechUtterance(string = cau.replace("%", " phần trăm")).apply { voice = v; rate = TOC_DO[tocDo.intValue] }
+        val u = AVSpeechUtterance(string = if (CauDoc.tiengViet) chu.replace("%", " phần trăm") else chu).apply { voice = v; rate = TOC_DO[tocDo.intValue] }
         if (chen || then != null) { dangDoc = u; xong = then }
         may2.speakUtterance(u); return true
     }
@@ -88,7 +92,7 @@ object DocIos : BoDoc {
         val cu = giong()?.identifier; val moi = l[(l.indexOfFirst { it.identifier == cu } + 1) % l.size]
         may.kho("sklight").ghi { dat("ttsVoice", moi.identifier) }; say(text, true)
     }
-    override fun probe() { state.intValue = if (giong() == null) 3 else 2 }
+    override fun probe() { state.intValue = if (CauDoc.tiengViet && giong() == null) 3 else 2 }
     override fun reset() { stop(); state.intValue = 0 }
     override fun install() = Notice.show(L.tr("Vào Cài đặt iPhone, mục Trợ năng, Nội dung được đọc, Giọng nói, tải giọng Tiếng Việt."), true)
     override fun stop() { hang.bo(); tatLoa(); xong = null; dangDoc = null; if (may2.speaking) may2.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }

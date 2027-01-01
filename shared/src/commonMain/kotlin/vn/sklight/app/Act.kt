@@ -313,7 +313,7 @@ object Act {
                     if (mac == box) { this.code.value = cc; refresh(true, Net.OK) }
                 }
                 if (mac == box && ok.value) { S.sendBright(); S.sendEffect() }
-                if (L.cur.intValue == 0) may.noi(if (master.value.isNotEmpty()) "Đã mở bằng mã đại lý" else "Mã đúng")
+                may.noi(if (master.value.isNotEmpty()) "Đã mở bằng mã đại lý" else "Mã đúng")
             }
             done(res)
         }

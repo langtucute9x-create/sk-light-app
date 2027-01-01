@@ -49,6 +49,9 @@ object L {
         return r
     }
 
+    /** Dịch [text] sang ngôn ngữ số [lang], không phụ thuộc ngôn ngữ đang chọn. */
+    fun dich(text: String, lang: Int): String = if (lang == 0 || maps.isEmpty()) text else look(text, lang, 0)
+
     private fun get(key: String, lang: Int): String? = maps[lang - 1][key] ?: maps[0][key]
 
     private fun look(text: String, lang: Int, depth: Int): String {

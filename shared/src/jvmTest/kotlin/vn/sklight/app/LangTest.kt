@@ -1,11 +1,7 @@
 package vn.sklight.app
 
 import java.io.File
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class LangTest {
     private val bang = File("src/commonMain/composeResources/files/lang.tsv").readText()
@@ -34,5 +30,13 @@ class LangTest {
             assertEquals(so[i].replace("#", "17"), L.tr(so[0].replace("#", "17")))
             assertEquals(doan[i].replace("%s", "Zqx"), L.tr(doan[0].replace("%s", "Zqx")))
         }
+    }
+    /** Ngôn ngữ khác tiếng Việt: câu nào có giọng thu cũng phải có lời dịch để giọng máy đọc. */
+    @Test fun cauNoiCoBanDich() {
+        for (i in 1..6) { L.set(i); for (c in GiongThu.TEP.keys) { val r = CauDoc.chon(c) { true }; assertNotNull(r, "$i $c"); assertNotEquals(c, r.first) } }
+        L.set(2); assertEquals("ライトコントローラーに接続しました" to "ja-JP", CauDoc.chon(BaoNoi.DA_NOI) { true })
+        L.set(6); assertEquals("Connected to the light controller" to "en-US", CauDoc.chon(BaoNoi.DA_NOI) { it != "lo-LA" })      // máy không có giọng Lào
+        assertNull(CauDoc.chon("câu không có trong bảng") { true }); assertNull(CauDoc.chon(BaoNoi.DA_NOI) { false })
+        L.set(0); assertEquals(BaoNoi.DA_NOI to "vi-VN", CauDoc.chon(BaoNoi.DA_NOI) { false })
     }
 }
