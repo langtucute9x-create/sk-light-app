@@ -449,12 +449,12 @@ fun SkSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** Bóng màu nổi khối trong bảng chọn màu; bóng đang chọn to hơn, có vòng viền và quầng sáng theo màu của nó. */
 @Composable
-fun ColorOrb(col: Color, on: Boolean, gestures: Modifier, content: @Composable BoxScope.() -> Unit) {
+fun ColorOrb(col: Color, on: Boolean, gestures: Modifier, co: Modifier = Modifier.size(39.dp), content: @Composable BoxScope.() -> Unit) {
     val sc by animateFloatAsState(if (on) 1.12f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "orb")
     val ring = Txt
     val gapC = CardBg
     Box(
-        Modifier.size(39.dp).graphicsLayer { scaleX = sc; scaleY = sc }
+        co.graphicsLayer { scaleX = sc; scaleY = sc }
             .shadow(if (on) 9.dp else 3.dp, CircleShape, clip = false, ambientColor = col, spotColor = col)
             .clip(CircleShape)
             .drawBehind {

@@ -75,17 +75,18 @@ fun TxMain() {
         val z = Tx.zone.intValue
         TxHead("Độ sáng", "${Tx.bri[z]} / 9")
         Steps(Tx.bri[z], 0, 9) { Tx.bright(it) }
+        val vong = @Composable { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ColorWheel()
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(rgbColor(Tx.col[1]))); Spacer(Modifier.width(4.dp)); T(L.tr("Khu 1"), 12) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(rgbColor(Tx.col[2]))); Spacer(Modifier.width(4.dp)); T(L.tr("Khu 2"), 12) }
+            }
+        } }
+        val mau: @Composable RowScope.() -> Unit = { Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PAL.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { c -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Dot(c, Tx.col[z] == c) { Tx.color(c) } } } } }
+        } }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ColorWheel()
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(rgbColor(Tx.col[1]))); Spacer(Modifier.width(4.dp)); T(L.tr("Khu 1"), 12) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(rgbColor(Tx.col[2]))); Spacer(Modifier.width(4.dp)); T(L.tr("Khu 2"), 12) }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PAL.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { c -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Dot(c, Tx.col[z] == c) { Tx.color(c) } } } } }
-            }
+            if (manDoc()) { mau(); vong() } else { vong(); mau() }
         }
     }
 }

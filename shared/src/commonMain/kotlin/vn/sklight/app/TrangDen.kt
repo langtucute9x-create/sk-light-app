@@ -64,8 +64,7 @@ fun LedMain() {
         ZoneTabs(S.czone.intValue) { S.setColorZone(it) }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            ColorWheel()
-            Swatches(Modifier.weight(1f))
+            if (manDoc()) { Swatches(Modifier.weight(1f)); ColorWheel() } else { ColorWheel(); Swatches(Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(14.dp))
         val c = S.col[S.czone.intValue]
@@ -232,12 +231,17 @@ fun EffectGroupCard(g: EffectGroup, cols: Int = 3, hint: Boolean = false) {
     }
 }
 
+/** Màn dọc: vòng màu nằm bên phải. Cầm điện thoại tay trái, vuốt trang ở nửa trái thì không chạm nhầm vào vòng làm đổi màu. */
+@Composable
+fun manDoc() = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { it.height >= it.width }
+
 @Composable
 fun ColorWheel() {
     val z = S.czone.intValue
     val hsv = rgbHsv(S.col[z])
+    val hep = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width < with(androidx.compose.ui.platform.LocalDensity.current) { 350.dp.toPx() }
     Canvas(
-        Modifier.size(168.dp)
+        Modifier.size(if (hep) 132.dp else 168.dp)          // màn rất hẹp: vòng nhỏ lại để ô màu còn đủ to mà bấm
             .pointerInput(Unit) { detectTapGestures { o -> wheelPick(o, size.width.toFloat()) } }
             .pointerInput(Unit) { detectDragGestures { ch, _ -> wheelPick(ch.position, size.width.toFloat()) } }
     ) {
@@ -270,20 +274,23 @@ private val PRESETS = listOf(0xFF2A48, 0xFF7A1A, 0xFFE114, 0x41E01F, 0x17F4EA, 0
 fun Swatches(modifier: Modifier = Modifier) {
     val cur = S.col[S.czone.intValue]
     val cells: List<Int> = PRESETS + S.customs + listOf(-1)      // -1 = ô thêm màu
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    // 3 cột trải kín bề ngang, ô to tối đa 50dp nên 3 hàng cao bằng vòng màu (168dp); màn hẹp thì ô tự nhỏ lại
+    Box(modifier) { Column(Modifier.widthIn(max = 230.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         cells.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                row.forEach { c ->
+                for (i in 0..2) Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.BiasAlignment(i - 1f, 0f)) {
+                    val c = row.getOrNull(i) ?: return@Box
+                    val co = Modifier.widthIn(max = 50.dp).fillMaxWidth().aspectRatio(1f)
                     if (c < 0) {
-                        Box(Modifier.size(39.dp).clip(RoundedCornerShape(Theme.r(6))).background(CardBg).border(1.dp, Bd, RoundedCornerShape(Theme.r(6))).clickable { S.addCustom() }, contentAlignment = Alignment.Center) {
+                        Box(co.clip(RoundedCornerShape(Theme.r(6))).background(CardBg).border(1.dp, Bd, RoundedCornerShape(Theme.r(6))).clickable { S.addCustom() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Add, "Thêm màu tùy chỉnh", tint = Txt, modifier = Modifier.size(20.dp))
                         }
                     } else {
                         val on = c == cur
-                        if (Fx) ColorOrb(rgbColor(c), on, Modifier.pointerInput(c) { detectTapGestures(onLongPress = { if (!PRESETS.contains(c)) S.removeCustom(c) }, onTap = { S.setColor(c) }) }) {
+                        if (Fx) ColorOrb(rgbColor(c), on, Modifier.pointerInput(c) { detectTapGestures(onLongPress = { if (!PRESETS.contains(c)) S.removeCustom(c) }, onTap = { S.setColor(c) }) }, co) {
                             if (on) Icon(Icons.Filled.Check, null, tint = if (c == 0xFFFFFF || c == 0xFFE114) Color(0xFF172032) else Color.White, modifier = Modifier.size(20.dp))
                         } else Box(
-                            Modifier.size(39.dp).clip(RoundedCornerShape(Theme.r(6))).background(rgbColor(c))
+                            co.clip(RoundedCornerShape(Theme.r(6))).background(rgbColor(c))
                                 .border(if (on) 2.dp else 1.dp, if (on) Txt else Bd, RoundedCornerShape(Theme.r(6)))
                                 .pointerInput(c) { detectTapGestures(onLongPress = { if (!PRESETS.contains(c)) S.removeCustom(c) }, onTap = { S.setColor(c) }) },
                             contentAlignment = Alignment.Center
@@ -292,7 +299,7 @@ fun Swatches(modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
+    } }
 }
 
 // ===================== DẢI MÀU XEM TRƯỚC =====================
