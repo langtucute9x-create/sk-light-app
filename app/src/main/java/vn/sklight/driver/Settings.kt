@@ -26,9 +26,9 @@ import kotlin.math.roundToInt
  */
 object Updater {
     // 0.7.3 (13/12/2026): tải thẳng từ kho công khai sk-light-app (nơi GitHub Actions dựng và phát hành), bỏ kho phụ tai_apk_sk.
-    // Kho mới chưa có bản thì hỏi kho cũ (dùng được tới khi tai_apk_sk bị xoá); tải file từ đúng kho vừa trả lời.
-    private const val BASE = "https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-latest/"
-    private const val OLD_BASE = "https://github.com/langtucute9x-create/tai_apk_sk/releases/download/sk-driver-latest/"
+    // 0.9.5: tài khoản GitHub đã đổi tên thành sk-light; địa chỉ mới lỗi thì thử lại bằng tên cũ (GitHub tự chuyển hướng), tải file từ đúng nơi vừa trả lời.
+    private const val BASE = "https://github.com/sk-light/sk-light-app/releases/download/sk-driver-latest/"
+    private const val OLD_BASE = "https://github.com/langtucute9x-create/sk-light-app/releases/download/sk-driver-latest/"
     @Volatile private var from = BASE
 
     private fun open(url: String): HttpURLConnection {
