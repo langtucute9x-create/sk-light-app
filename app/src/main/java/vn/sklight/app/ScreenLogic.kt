@@ -184,12 +184,12 @@ object ScreenLogic {
     }
     /** Đọc bong bóng trong ảnh cả màn hình; null = không thấy. */
     internal fun timBong(bmp: Bitmap, xong: (BongBong.Kq?) -> Unit) {
-        val cho = ArrayList<Rect>(); var daTim = false
+        val cho = ArrayList<Rect>(); var daTim = false; var khongBien: BongBong.Kq? = null; val doNen = HashSet<Int>()
         bongO?.let { cho.add(it) }
         // vùng đọc quanh biển đủ rộng cho cả bốn kiểu: tốc độ có thể ở dưới, bên trái hoặc bên phải biển
         fun tim() {
             daTim = true
-            for (r in timDo(bmp, TimBien::mangDo)) { val m = minOf(r.width(), r.height()) / 8; cho.add(Rect(r.left - m, r.top - m, r.right + m, r.bottom + m)) }          // đang chạy quá: cả nền bong bóng đỏ
+            for (r in timDo(bmp, TimBien::mangDo)) { repeat(2) { lan -> val m = minOf(r.width(), r.height()) / (if (lan == 0) 24 else 8); if (lan == 0) doNen.add(cho.size); cho.add(Rect(r.left - m, r.top - m, r.right + m, r.bottom + m)) } }          // đang chạy quá: cả nền bong bóng đỏ
             for (r in findRedRings(bmp).filter { !bienNha(it) }.sortedByDescending { it.width() }.take(3)) {
                 val d = r.width()
                 cho.add(Rect(r.left - d / 6, r.top - d / 8, r.right + d / 6, r.bottom + d * 11 / 2))          // kiểu cột dọc: cắt hẹp để không lẫn nhãn "VIETMAP LIVE" nằm dọc
@@ -199,18 +199,48 @@ object ScreenLogic {
         }
         fun thu(i: Int) {
             if (i >= cho.size && !daTim) tim()
-            if (i >= cho.size) { if (bongO != null && ++bongHut >= 3) { bongO = null; bongHut = 0 }; xong(null); return }
+            if (i >= cho.size) { if (bongO != null && ++bongHut >= 3) { bongO = null; bongHut = 0 }; xong(khongBien); return }
             val c = crop(bmp, cho[i]) ?: return thu(i + 1)
-            val z = (1000f / maxOf(c.width, c.height)).coerceIn(1f, 3f)
-            val to = Bitmap.createScaledBitmap(c, (c.width * z).toInt(), (c.height * z).toInt(), true)
+            val z = (1000f / maxOf(c.width, c.height)).coerceIn(1f, if (i in doNen) 4f else 3f)
+            val to = Bitmap.createScaledBitmap(c, (c.width * z).toInt(), (c.height * z).toInt(), true).let { if (i in doNen) kenhLuc(it) else it }
+            val le = if (i in doNen) LE_BONG else 0; val gx = cho[i].left.coerceAtLeast(0); val gy = cho[i].top.coerceAtLeast(0)
             recognizer.process(InputImage.fromBitmap(to, 0)).addOnSuccessListener { t ->
-                val k = BongBong.doc(t.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { b -> BongBong.Chu(l.text, b.left, b.top, b.right, b.bottom) } })
+                val k = BongBong.doc(t.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { b -> BongBong.Chu(l.text, b.left, b.top, b.right, b.bottom) } }) { so ->
+                    nenTrang(to, so) && !bienNha(Rect(gx + ((so.trai - le) / z).toInt(), gy + ((so.tren - le) / z).toInt(), gx + ((so.phai - le) / z).toInt(), gy + ((so.duoi - le) / z).toInt()))
+                }
+                // có "km/h" mà không có biển: có thể là đồng hồ của chính SK Light hay app khác, thử tiếp các chỗ còn lại
+                if (k != null && k.gioiHan == 0) { if (khongBien == null) khongBien = k.copy(hinh = k.hinh.filter { laCamera(to, it) }); return@addOnSuccessListener thu(i + 1) }
                 if (k == null) return@addOnSuccessListener thu(i + 1)
                 bongO = cho[i]; bongHut = 0
                 xong(k.copy(hinh = k.hinh.filter { laCamera(to, it) }))
             }.addOnFailureListener { thu(i + 1) }
         }
         thu(0)
+    }
+    /**
+     * Chữ trắng trên nền đỏ dễ bị bỏ sót: chỉ lấy kênh xanh lục thì nền đỏ thành tối, chữ và ruột biển vẫn sáng; kèm viền [LE_BONG] bốn phía vì ảnh quá hẹp cũng bị bỏ sót.
+     * Đo 02/01/2027 trên ảnh xe thật: để nguyên màu đọc được 6 trên 16 cách cắt, làm như này được cả 8 trên 8.
+     */
+    private fun kenhLuc(b: Bitmap): Bitmap {
+        val w = b.width; val cao = b.height; val px = IntArray(w * cao); b.getPixels(px, 0, w, 0, 0, w, cao)
+        val rw = w + LE_BONG * 2; val rh = cao + LE_BONG * 2
+        val ra = IntArray(rw * rh) { k ->
+            val g = (((px[(k / rw - LE_BONG).coerceIn(0, cao - 1) * w + (k % rw - LE_BONG).coerceIn(0, w - 1)] shr 8) and 255) * 3 / 2 - 60).coerceIn(0, 255)
+            (255 shl 24) or (g shl 16) or (g shl 8) or g
+        }
+        return Bitmap.createBitmap(ra, rw, rh, Bitmap.Config.ARGB_8888)
+    }
+    private const val LE_BONG = 160
+    /** Quanh số là nền trắng (ruột biển giới hạn), không phải nền tối của đồng hồ hay nền đỏ của bong bóng. */
+    private fun nenTrang(b: Bitmap, o: BongBong.Chu): Boolean {
+        val d = ((o.duoi - o.tren) / 8).coerceAtLeast(1); var sang = 0; var tot = 0
+        fun xem(x: Int, y: Int) {
+            if (x !in 0 until b.width || y !in 0 until b.height) return
+            val c = b.getPixel(x, y); val cr = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255; tot++
+            if (minOf(cr, g, bl) >= 140 && maxOf(cr, g, bl) - minOf(cr, g, bl) <= 60) sang++
+        }
+        for (i in 0..10) { val x = o.trai + (o.phai - o.trai) * i / 10; xem(x, o.tren - d); xem(x, o.duoi + d) }
+        return tot > 0 && sang * 100 / tot >= 60
     }
     /** Hình nằm trên số mét là đĩa cam có máy quay trắng = camera. */
     private fun laCamera(b: Bitmap, o: List<Int>): Boolean {

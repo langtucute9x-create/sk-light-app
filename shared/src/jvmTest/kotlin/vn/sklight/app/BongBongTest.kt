@@ -30,4 +30,10 @@ class BongBongTest {
     @Test fun oVuong() { val k = BongBong.doc(listOf(c("60", 1535, 865, 50, 34), c("00", 1661, 847, 60, 34), c("km/h", 1660, 886, 54, 20), c("80", 1537, 987, 34, 22), c("200m", 1538, 1042, 74, 24), c("400m", 1656, 1043, 74, 24)))!!
         assertEquals(listOf(60, 0, 80, 200), listOf(k.gioiHan, k.tocDo, k.sapToi, k.con)); assertEquals(400, k.hinh.single()[0]) }
     @Test fun oVuongMatBienDangApDung() = assertEquals(0, BongBong.doc(listOf(c("00", 1661, 847, 60, 34), c("km/h", 1660, 886, 54, 20), c("80", 1537, 987, 34, 22)))!!.gioiHan)
+    @Test fun dongHoCuaSkLightKhongPhaiBien() {
+        // ảnh xe thật 02/01/2027: vạch 80 và 120 trên mặt đồng hồ tốc độ nằm sát "69 km/h"
+        fun c(s: String, x: Int, y: Int, w: Int, h: Int) = BongBong.Chu(s, x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        val ds = listOf(c("69", 215, 590, 70, 46), c("km/h", 215, 645, 46, 18), c("80", 160, 525, 18, 14), c("120", 235, 510, 28, 14))
+        assertEquals(0, BongBong.doc(ds) { false }!!.gioiHan); assertEquals(69, BongBong.doc(ds) { false }!!.tocDo)
+    }
 }

@@ -17,7 +17,8 @@ object BongBong {
     private val MET = Regex("^(\\d{1,4})\\s?(?:m|rn|nn)$", RegexOption.IGNORE_CASE)
     private fun bien(s: String) = s.toIntOrNull()?.takeIf { it in 10..130 && it % 5 == 0 } ?: 0
 
-    fun doc(tho: List<Chu>): Kq? {
+    /** [laBien]: số này có nằm trên nền trắng của biển không (khi đọc từ ảnh). Không có thì vạch số trên đồng hồ tốc độ của chính SK Light cũng bị tưởng là biển. */
+    fun doc(tho: List<Chu>, laBien: (Chu) -> Boolean = { true }): Kq? {
         // "200m 400m" nằm cùng hàng có lúc bị đọc thành một dòng: cắt ra theo khoảng trắng, chia bề ngang theo số chữ
         val ds = tho.flatMap { c ->
             val s = c.chu.trim(); val p = Regex("\\S+").findAll(s).toList()
@@ -38,7 +39,7 @@ object BongBong {
             }
             // biển đang áp dụng nằm trên, bên trái hoặc bên phải tốc độ, không bao giờ nằm dưới
             val g = so.filter { it !in dung && bien(it.chu) > 0 && it.cy < k.cy + h / 2 && k.cy - it.cy <= h * 10 && abs(it.cx - k.cx) <= h * 9 && (abs(it.cx - k.cx) <= h * 2 || abs(it.cy - toc.cy) <= h * 3) }
-                .minByOrNull { abs(it.cx - toc.cx) + abs(it.cy - toc.cy) }
+                .filter(laBien).minByOrNull { abs(it.cx - toc.cx) + abs(it.cy - toc.cy) }
             return Kq(g?.let { bien(it.chu) } ?: 0, toc.chu.toInt(), sapToi, con, hinh)
         }
         return null
