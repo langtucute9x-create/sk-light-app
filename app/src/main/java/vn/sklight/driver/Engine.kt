@@ -417,7 +417,7 @@ object Engine {
         }
         lastLevel = level; wasOver = over
         Trip.feed(spd, level, if (l == null) -1f else smooth, if (limSrc == 3) 0 else lim)
-        Link.send(app, cfg.link, level, smooth, camAt, minD)
+        Link.send(app, cfg.link, level, smooth, camAt, minD, lech)
         val fr = Frame(bmp, boxes, l, smooth, err, spd, minD, level, fps, inferMs, if (sc.hoc >= 0f) sc.hoc else hy, vpx, laneK, hf, detGpu, hot, start, calibFlag, teleRect, lim, limSrc, over, sens, spdCar = carKmh >= 0, rev = rev, turn = Link.turn(now), toi = if (rev) Float.NaN else dau?.toi ?: Float.NaN, som = level != mucCach, lech = lech)
         ui?.invoke(fr)
         mirror?.invoke(fr)

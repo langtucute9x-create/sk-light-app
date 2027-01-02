@@ -651,7 +651,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private fun drawChips(cv: Canvas, fr: Frame, u: Float, W: Float, port: Boolean, imgH: Float) {
         val h = 30f * u; val right = W - (if (port) 14f else 24f) * u; val y = if (port) imgH - h - 10f * u else 22f * u + 56f * u + 10f * u
         val lk = if (!Link.enabled) 0 else if (!Link.installed) 1 else if (Link.sending) 2 else 3
-        val s = "SK Light " + arrayOf("đang tắt", "chưa cài", "đã nối", "đang chờ")[lk] + " · hình " + Engine.camFps.roundToInt() + "/s, nhận diện " + fr.fps.roundToInt() + "/s" + (if (LanMay.hien) ", làn " + LanMay.fps.roundToInt() + "/s" else "") + (if (fr.hot) " · máy nóng" else "")
+        val s = "SK Light " + arrayOf("đang tắt", "chưa cài", "đã nối", "đang chờ")[lk] + " · hình " + Engine.camFps.roundToInt() + "/s, nhận diện " + fr.fps.roundToInt() + "/s" + (if (LanMay.hien) ", làn " + LanMay.fps.roundToInt() + "/s" else "") + (if (Engine.cfg.lech > 0 && LanMay.tuCan == null) " · chưa báo lệch làn (đang tự căn)" else "") + (if (fr.hot) " · máy nóng" else "")
         p.textSize = 13f * u; val l = right - p.measureText(s) - 40f * u
         p.style = Paint.Style.FILL; p.color = 0xB3141416.toInt(); cv.drawRoundRect(l, y, right, y + h, h / 2f, h / 2f, p)
         p.color = if (fr.hot) Ui.AMBER else Ui.WHITE; cv.drawText(s, l + 28f * u, y + h / 2f + 4.5f * u, p)

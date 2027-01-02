@@ -66,6 +66,7 @@ object Link {
     private var checkedAt = 0L
     private var lastAt = 0L
     private var lastLevel = -1
+    private var lastLech = 0
 
     @Volatile private var out: Messenger? = null
     @Volatile private var bound = false
@@ -102,24 +103,24 @@ object Link {
     }
 
     /**
-     * [level] 0 không có vật, 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ. [dist] mét (-1 = không có). [camAt] = lúc bắt đầu xử lý khung hình
+     * [level] 0 không có vật, 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ. [dist] mét (-1 = không có). [lech] lệch làn: 0 không, 1 trái, 2 phải (SK Light từ 1.4.278 nháy đèn theo). [camAt] = lúc bắt đầu xử lý khung hình
      * (đồng hồ elapsedRealtime, hai app trên cùng máy dùng chung) để SK Light đo độ trễ.
      * Đổi mức thì gửi ngay; không đổi thì gửi cách nhau ít nhất 180 ms (khoảng 5 lần mỗi giây) để SK Light biết SK Driver còn chạy.
      */
-    fun send(c: Context, on: Boolean, level: Int, dist: Float, camAt: Long, minD: Float = -1f) {
+    fun send(c: Context, on: Boolean, level: Int, dist: Float, camAt: Long, minD: Float = -1f, lech: Int = 0) {
         val now = SystemClock.elapsedRealtime()
         check(c, now)
         enabled = on
         if (!on || !installed) { sending = false; if (!on) unbind(); return }
         ensure(c, now)
         val m = out ?: run { sending = false; return }
-        if (level == lastLevel && now - lastAt < 180) return
-        lastLevel = level; lastAt = now
+        if (level == lastLevel && lech == lastLech && now - lastAt < 180) return
+        lastLevel = level; lastLech = lech; lastAt = now
         try {
             m.send(Message.obtain(null, 1).apply {
                 replyTo = inbox
                 data = Bundle().apply {
-                    putInt("level", level); putFloat("dist", dist); putLong("cam", camAt); putFloat("min", minD); putLong("sent", SystemClock.elapsedRealtime())
+                    putInt("level", level); putFloat("dist", dist); putLong("cam", camAt); putFloat("min", minD); putInt("lech", lech); putLong("sent", SystemClock.elapsedRealtime())
                     putBoolean("hien", MainActivity.shown)          // 0.8.1: màn này đang hiện thì SK Light ẩn biển nổi, khỏi thấy hai biển
                 }
             })
