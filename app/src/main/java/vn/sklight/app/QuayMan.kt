@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -29,16 +30,17 @@ import androidx.compose.runtime.mutableStateOf
 /**
  * Android 10 trở xuống: dịch vụ Hỗ trợ tiếp cận không chụp được màn hình, nên xin quyền quay màn hình để lấy ảnh thay (chỉ bản APK, mặc định tắt).
  * Android hỏi người dùng mỗi lần app khởi động lại; bị từ chối thì không hỏi nữa cho tới khi người dùng tự bấm.
- * Ảnh chỉ lấy lúc cần đọc, giữa hai lần đọc màn hình ảo không có chỗ vẽ nên máy không phải dựng hình thừa.
+ * Ảnh chỉ lấy lúc cần đọc: mỗi lần dựng một màn hình ảo mới rồi bỏ ngay, giữa hai lần máy không phải dựng hình thừa.
+ * Đo 02/01/2027 trên Android 10: giữ một màn hình ảo rồi gắn lại chỗ vẽ thì màn hình đứng yên không có hình nào tới.
+ * (Android 14 trở lên cấm dựng nhiều màn hình ảo trong một lần cho phép, nhưng máy đó chụp được bằng Hỗ trợ tiếp cận nên không dùng tới đây.)
  */
 object QuayMan {
     val bat = mutableStateOf(false)                 // công tắc trong cài đặt
     val dang = mutableStateOf(false)                // đã được phép và đang lấy ảnh được
     private var daHoi = false                       // mỗi lần app chạy chỉ tự hỏi một lần
-    internal var epThu = false                      // bàn thử trên máy Android mới
 
     /** Máy này cần cách quay màn hình không. */
-    fun can() = co(TinhNang.DOC_MAN_HINH) && (Build.VERSION.SDK_INT < 30 || epThu)
+    fun can() = co(TinhNang.DOC_MAN_HINH) && Build.VERSION.SDK_INT < 30
     /** Lấy được ảnh màn hình không, bằng cách nào cũng được. */
     fun chupDuoc() = if (can()) dang.value else Build.VERSION.SDK_INT >= 30
 
@@ -75,8 +77,6 @@ class QuayService : Service() {
     private val chinh = Handler(Looper.getMainLooper())
     private var luong: HandlerThread? = null
     private var quay: MediaProjection? = null
-    private var man: VirtualDisplay? = null
-    private var doc: ImageReader? = null
     private var ban = false
     private val khiDung = object : MediaProjection.Callback() { override fun onStop() { chinh.post { stopSelf() } } }
 
@@ -96,9 +96,6 @@ class QuayService : Service() {
             if (q == null) { stopSelf(); return START_NOT_STICKY }
             q.registerCallback(khiDung, chinh); quay = q
             luong = HandlerThread("quay").also { it.start() }
-            val m = co()
-            doc = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2)
-            man = q.createVirtualDisplay("SK Light", m.widthPixels, m.heightPixels, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, chinh)
             inst = this; QuayMan.dang.value = true
         } catch (e: Exception) { stopSelf() }
         return START_NOT_STICKY
@@ -108,39 +105,42 @@ class QuayService : Service() {
     private fun co() = DisplayMetrics().also { (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(it) }
 
     fun chup(cb: (Bitmap?) -> Unit) {
-        val v = man; val l = luong; var d = doc
-        if (ban || v == null || l == null || d == null) { cb(null); return }
+        val q = quay; val l = luong
+        if (ban || q == null || l == null) { cb(null); return }
+        ban = true
+        var d: ImageReader? = null; var v: VirtualDisplay? = null; var xong = false
+        fun tra(b: Bitmap?) {                       // luôn ở luồng chính
+            if (xong) return
+            xong = true; ban = false
+            try { v?.release() } catch (_: Exception) {}
+            try { d?.close() } catch (_: Exception) {}
+            cb(b)
+        }
         try {
             val m = co()
-            if (d.width != m.widthPixels || d.height != m.heightPixels) {      // máy vừa xoay
-                v.resize(m.widthPixels, m.heightPixels, m.densityDpi); d.close()
-                d = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2); doc = d
-            }
-            ban = true
-            var xong = false
-            fun tra(b: Bitmap?) { if (xong) return; xong = true; ban = false; cb(b) }          // luôn ở luồng chính
-            d.setOnImageAvailableListener({ r ->
-                val b = try { r.acquireLatestImage()?.use { a ->
-                    val p = a.planes[0]; val rong = p.rowStride / p.pixelStride
-                    val full = Bitmap.createBitmap(rong, a.height, Bitmap.Config.ARGB_8888); 
-                    // có máy bỏ phần đệm ở hàng cuối nên bộ đệm ngắn hơn ảnh vài điểm
-                    val du = p.rowStride * a.height; val bo = p.buffer
-                    full.copyPixelsFromBuffer(if (bo.remaining() >= du) bo else java.nio.ByteBuffer.allocate(du).also { it.put(bo); it.rewind() })
-                    if (rong == a.width) full else Bitmap.createBitmap(full, 0, 0, a.width, a.height)
-                } } catch (_: Throwable) { null }
-                if (b != null) { r.setOnImageAvailableListener(null, null); try { v.setSurface(null) } catch (_: Exception) {}; chinh.post { tra(b) } }
+            val doc = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2); d = doc
+            doc.setOnImageAvailableListener({ r ->
+                val b = try { r.acquireLatestImage()?.use(::chep) } catch (_: Throwable) { null }
+                if (b != null) { r.setOnImageAvailableListener(null, null); chinh.post { tra(b) } }
             }, Handler(l.looper))
-            v.setSurface(d.surface)
-            chinh.postDelayed({ if (!xong) { try { d.setOnImageAvailableListener(null, null); v.setSurface(null) } catch (_: Exception) {}; tra(null) } }, 1500)
-        } catch (_: Exception) { ban = false; cb(null) }
+            v = q.createVirtualDisplay("SK Light", m.widthPixels, m.heightPixels, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, doc.surface, null, chinh)
+            chinh.postDelayed({ tra(null) }, 1500)
+        } catch (_: Exception) { tra(null) }
+    }
+
+    private fun chep(a: Image): Bitmap {
+        val p = a.planes[0]; val rong = p.rowStride / p.pixelStride; val bo = p.buffer
+        val full = Bitmap.createBitmap(rong, a.height, Bitmap.Config.ARGB_8888)
+        // có máy bỏ phần đệm ở hàng cuối nên bộ đệm ngắn hơn ảnh vài điểm
+        val du = p.rowStride * a.height
+        full.copyPixelsFromBuffer(if (bo.remaining() >= du) bo else java.nio.ByteBuffer.allocate(du).also { it.put(bo); it.rewind() })
+        return if (rong == a.width) full else Bitmap.createBitmap(full, 0, 0, a.width, a.height)
     }
 
     private fun don() {
         inst = null; ban = false; QuayMan.dang.value = false
-        try { man?.release() } catch (_: Exception) {}
-        try { doc?.close() } catch (_: Exception) {}
         try { quay?.unregisterCallback(khiDung); quay?.stop() } catch (_: Exception) {}
-        luong?.quitSafely(); man = null; doc = null; quay = null; luong = null
+        luong?.quitSafely(); quay = null; luong = null
     }
     override fun onDestroy() { don(); super.onDestroy() }
 }

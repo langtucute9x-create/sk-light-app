@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
 class QuayManTest {
     @Test fun chupLienTiep() {
         val may = InstrumentationRegistry.getInstrumentation(); val c = may.targetContext
-        may.runOnMainSync { SA.init(c); QuayMan.epThu = true; QuayMan.bat.value = true }
+        may.runOnMainSync { SA.init(c); QuayMan.bat.value = true }
+        assumeTrue(QuayMan.can())
         c.startActivity(Intent(c, XinQuayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val t0 = System.currentTimeMillis(); while (!QuayMan.dang.value && System.currentTimeMillis() - t0 < 40000) Thread.sleep(200)
         assumeTrue(QuayMan.dang.value)
@@ -30,7 +31,7 @@ class QuayManTest {
                     android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN, -1))
             }
             Thread.sleep(3000)
-            repeat(5) { i ->
+            repeat(12) { i ->
                 var b: Bitmap? = null; val x = CountDownLatch(1); val t = System.currentTimeMillis()
                 may.runOnMainSync { QuayMan.chup { b = it; x.countDown() } }
                 assertTrue(x.await(5, TimeUnit.SECONDS)); val ms = System.currentTimeMillis() - t
@@ -42,6 +43,6 @@ class QuayManTest {
             }
             may.runOnMainSync { QuayMan.datBat(c, false) }; Thread.sleep(1000)
             assertTrue(!QuayMan.dang.value && QuayService.inst == null)
-        } finally { may.runOnMainSync { QuayMan.bat.value = false; QuayMan.epThu = false } }
+        } finally { may.runOnMainSync { QuayMan.bat.value = false } }
     }
 }
