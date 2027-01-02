@@ -23,7 +23,7 @@ class TheoXeTest {
             val v = Vat(tam - w / 2, day - w * 0.85f, tam + w / 2, day, kind, cao * f / duoi, (tam - vp) / (lk * duoi) * 1.75f, true)
             theo.nhin(listOf(v), minh, ms); val l = theo.chon(listOf(v))
             mm = l?.loc ?: -1f
-            if (Rules.level(mm, min) == 3) { n++; if (dau < 0) dau = d }
+            if (Rules.level(mm, min) >= 2) { n++; if (dau < 0) dau = d }
             d -= (minh - vx) / 3.6f * dt; ms += 110; i++
         }
         return n to dau

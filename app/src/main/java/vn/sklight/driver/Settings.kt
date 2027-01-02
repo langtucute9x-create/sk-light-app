@@ -104,6 +104,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
     private lateinit var srcHint: TextView
     private lateinit var probeMsg: TextView
     private val lanTinh by lazy { Ui.text(act, "", 12f, Ui.GREEN) }
+    private val xiTinh by lazy { Ui.text(act, "", 12f, Ui.MUTED) }
     private lateinit var fmtRow: LinearLayout
     private lateinit var srcSeg: LinearLayout
     private lateinit var manual: LinearLayout
@@ -113,6 +114,8 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         override fun run() {
             if (visibility != VISIBLE) return
             srcStatus.text = if (!DriverService.running) "Chưa chạy" else Engine.status.ifEmpty { "Đang kết nối…" } + (if (Engine.frames > 0) " · camera ${Engine.camFps.toInt()} hình/giây${Engine.kieu}" else "")
+            val coXe = Link.carSpeed() >= 0; xiTinh.setTextColor(if (coXe) Ui.GREEN else Ui.MUTED)          // 0.9.6: cho biết xi nhan của xe có tới được đây không
+            xiTinh.text = if (!coXe) "Chưa nhận được xi nhan của xe nên chuyển làn vẫn báo. Cần SK Light trên chính màn hình này nối hộp CAN có phần mềm SK" else when (Link.turn()) { 1 -> "Xi nhan trái đang bật: không báo lệch làn"; 2 -> "Xi nhan phải đang bật: không báo lệch làn"; 3 -> "Đèn khẩn cấp đang bật: không báo lệch làn"; else -> "Đã nhận xi nhan của xe: bật xi nhan thì không báo lệch làn" }
             lanTinh.text = if (!DriverService.running) "" else "Vạch làn: " + LanMay.tinh + "\n" + LanMay.tinhCan()
             postDelayed(this, 700)
         }
@@ -249,7 +252,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
             },
             Ui.row(act, "Bắt đầu cảnh báo từ", "Dưới tốc độ này chỉ hiện số, không báo",
                 Ui.seg(act, listOf("30", "40", "60 km/h"), starts.indexOf(cfg.startKmh).coerceAtLeast(0)) { cfg.startKmh = starts[it]; cfg.save() }),
-            Ui.row(act, "Mức báo \"Gần\"", "Báo vàng khi còn cách mức tối thiểu: sớm 30%, tiêu chuẩn 15%, muộn 5% (ít nhất 5 m). Chỉnh nhanh ngay trên màn Lái xe", null),
+            Ui.row(act, "Mức báo \"Gần\"", "Vàng khi gần hơn mức tối thiểu (sớm: trước 15%, muộn: sau 15%), chỉ nhắc rõ 4 giây đầu. Đỏ khi sát dưới 1,2 giây hoặc đang áp sát nhanh. Chỉnh nhanh ngay trên màn Lái xe", null),
             Ui.seg(act, listOf("Sớm", "Tiêu chuẩn", "Muộn"), cfg.sens) { Engine.setSens(it) })
 
         // chọn loại vật thể: bấm để bật tắt, Ô tô luôn bật
@@ -292,6 +295,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
             Ui.row(act, "Giảm xử lý khi máy nóng", "Tự bỏ bớt một nửa số khung hình", Ui.switch(act, cfg.thermal) { cfg.thermal = it; cfg.save() }),
             Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h). Cần Vạch làn xanh đang chạy và camera đã tự căn xong. Xi nhan lấy từ SK Light; không nối SK Light thì chuyển làn cũng báo",
                 Ui.seg(act, listOf("Tắt", "40", "50", "60"), listOf(0, 40, 50, 60).indexOf(cfg.lech).coerceAtLeast(0)) { cfg.lech = listOf(0, 40, 50, 60)[it]; cfg.save() }),
+            xiTinh,
             Ui.row(act, "Tự mở khi khởi động xe", "Cần quyền Hiện trên ứng dụng khác", Ui.soon(act)),
             // bản CH Play không tự cập nhật (Google không cho phép); cập nhật qua CH Play
             *(if (BuildConfig.PLAY) emptyArray<View>() else arrayOf<View>(upRow)))

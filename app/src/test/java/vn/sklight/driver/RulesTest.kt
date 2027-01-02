@@ -42,17 +42,18 @@ class RulesTest {
     }
 
     @Test fun nguongGan() {
-        assertEquals(40.25f, Rules.nearDist(35f), 0.01f)    // 15% của 35 là 5,25
-        assertEquals(115f, Rules.nearDist(100f), 0.01f)
-        assertEquals(25f, Rules.nearDist(20f), 0.01f)      // 15% của 20 là 3 → dùng 5 m
+        assertEquals(35f, Rules.nearDist(35f), 0.01f)
+        assertEquals(100f, Rules.nearDist(100f), 0.01f)
+        assertEquals(20f, Rules.nearDist(20f), 0.01f)
     }
 
     @Test fun mucCanhBao() {
         assertEquals(0, Rules.level(-1f, 55f))    // không có vật phía trước
         assertEquals(4, Rules.level(30f, -1f))    // chưa đủ tốc độ
-        assertEquals(3, Rules.level(54.9f, 55f))  // quá gần
-        assertEquals(2, Rules.level(55f, 55f))    // đúng mức tối thiểu: gần
-        assertEquals(2, Rules.level(63f, 55f))    // 55 + 8,25 = 63,25
+        assertEquals(2, Rules.level(54.9f, 55f, 1, 70f)); assertEquals(3, Rules.level(23f, 55f, 1, 70f)); assertEquals(2, Rules.level(23.6f, 55f, 1, 70f))  // vàng dưới mức tối thiểu, đỏ dưới 1,2 giây
+        assertEquals(3, Rules.level(25f, 55f, 1, 70f, 3)); assertEquals(2, Rules.level(57f, 55f, 1, 70f, 2)); assertEquals(3, Rules.level(20f, 22f, 0, 50f))  // đang báo thì giữ thêm một chút
+        assertEquals(1, Rules.level(55f, 55f))    // đúng mức tối thiểu: đạt
+        assertEquals(2, Rules.level(63f, 55f, 0))    // báo sớm: 55 x 1,15 = 63,25
         assertEquals(1, Rules.level(63.3f, 55f))  // an toàn
     }
 
@@ -93,7 +94,7 @@ class RulesTest {
     }
 
     @Test fun soLuiTamDungCanhBao() {
-        assertEquals(3, Rules.levelDrive(10f, 35f, 1, false))
+        assertEquals(3, Rules.levelDrive(10f, 35f, 1, false, 60f))
         assertEquals(0, Rules.levelDrive(10f, 35f, 1, true))
         assertEquals(0, Rules.levelDrive(-1f, 35f, 1, true))
     }

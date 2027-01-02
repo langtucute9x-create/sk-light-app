@@ -13,7 +13,13 @@ class KetLan(
     val pTrai: Float, val pPhai: Float,                  // độ chắc 0..1
     val v: Float, val vy: Float, val vz: Float, val yaw: Float,          // xe mình đi, theo mô hình: m/s; quay rad/s, dương = sang phải
     val luc: Long,                                       // lúc khung hình về tới app
-)
+) {
+    /** Hai vạch nhìn từ chỗ xe đang đứng sau [t] giây, theo tốc độ và góc quay mô hình thấy lúc chụp (0.9.6, máy yếu nhìn làn gần 1 giây một lần). */
+    fun dich(t: Float): KetLan {
+        fun d(l: FloatArray) = FloatArray(66) { j -> val x = LanMau.X[j / 2]; if (j % 2 == 0) LanMau.tai(l, x + v * t, 0) - vy * t - yaw * t * x else LanMau.tai(l, x + v * t, 1) }
+        return KetLan(d(trai), d(phai), pTrai, pPhai, v, vy, vz, yaw, luc)
+    }
+}
 
 object LanMau {
     val X = FloatArray(33) { 192f * (it / 32f) * (it / 32f) }
@@ -192,10 +198,10 @@ class LanMuot {
     fun toi(k: KetLan?, ms: Long) {
         val dt = (ms - luc).coerceIn(0L, 500L) / 1000f; luc = ms
         val a = 1f - exp(-dt / 0.15f); val b = 1f - exp(-dt / 0.25f)
-        val tuoi = if (k == null) 9f else (ms - k.luc) / 1000f; val t = tuoi.coerceIn(0f, 1f)
+        val tuoi = if (k == null) 9f else (ms - k.luc) / 1000f; val t = tuoi.coerceIn(0f, 1.8f)
         for (i in 0..1) {
             val n = if (k == null) null else if (i == 0) k.trai else k.phai
-            var dich = if (k == null || tuoi > 1.4f) 0f else if (i == 0) k.pTrai else k.pPhai
+            var dich = if (k == null || tuoi > 2f) 0f else if (i == 0) k.pTrai else k.pPhai
             if (n != null && k != null && dich > 0f) {
                 fun y(x: Float) = LanMau.tai(n, x + k.v * t, 0) - k.vy * t - k.yaw * t * x
                 val dau = ro(i) == 0f
@@ -266,12 +272,14 @@ class LechLan {
 
 /**
  * Chia máy giữa nhận xe và nhận làn: nhận xe luôn được ưu tiên. Mới mở thì đo nhận xe chạy một mình, rồi mới bật nhận làn; nhận làn chậm hoặc làm nhận xe chậm đi thì giãn nhịp ra,
- * vẫn không được thì tắt. [che] 0 tự động, 1 luôn bật (thưa nhất cũng còn 600 ms một lần), 2 tắt. [nho] kết quả lần trước: -1 chưa đo, 0 máy yếu, số khác = nhịp (ms).
+ * thưa nhất là 900 ms một lần (0.9.6: màn xe của anh cần vạch làn để biết xe trước ở làn nào và để tự căn camera, nên không tắt hẳn như trước). Mỗi lần nhìn mất trên 600 ms thì mới tắt; khi đó mà camera chưa tự căn ([canCan]) thì chạy tạm thật thưa ([tam]) cho tới khi căn xong rồi mới nghỉ. [che] 0 tự động, 1 luôn bật (thưa nhất cũng còn 600 ms một lần), 2 tắt. [nho] kết quả lần trước: -1 chưa đo, 0 máy yếu, số khác = nhịp (ms).
  */
-class NhipLan(private val che: Int, nho: Int) {
-    @Volatile var ky = if (nho > 0) nho else 200; private set
+class NhipLan(private val che: Int, nho: Int, private val canCan: Boolean = false) {
+    /** Máy yếu, chỉ chạy tạm để căn camera; không vẽ vạch làn. */
+    @Volatile var tam = che == 0 && nho == 0 && canCan; private set
+    @Volatile var ky = if (tam) KY_TAM else if (nho > 0) nho else 200; private set
     @Volatile var yeu = che == 0 && nho == 0; private set
-    @Volatile var chay = che != 2 && !yeu && nho > 0; private set
+    @Volatile var chay = tam || che != 2 && !yeu && nho > 0; private set
     /** Đã chạy đủ lâu để nhớ kết quả. */
     @Volatile var xong = false; private set
     private var goc = -1f; private var dau = 0L; private var n = 0; private var san = 0; private var boQua = 3; private val ms = ArrayList<Float>(); private var moc = 0L; private var nXe = 0
@@ -284,13 +292,17 @@ class NhipLan(private val che: Int, nho: Int) {
     }
     /** Vừa nhận làn xong, mất [m] mili giây. */
     @Synchronized fun lan(m: Float, luc: Long) {
+        if (tam) return
         if (boQua > 0) { boQua--; moc = luc; nXe = 0; ms.clear(); return }
         ms.add(m); if (luc - moc < 5000 || ms.size < 5) return
         val g = ms.sorted()[ms.size / 2]; val fps = nXe * 1000f / (luc - moc); ms.clear(); moc = luc; nXe = 0
-        fun bac(k: Int) = when { k < 400 -> 400; k < 600 -> 600; else -> 9999 }
+        fun bac(k: Int) = when { k < 400 -> 400; k < 600 -> 600; else -> KY_THUA }
         if (goc > 0f && fps < 0.7f * goc && fps < 8f) san = bac(ky)          // nhận xe bị chậm đi rõ
-        val k = maxOf(san, if (g <= 100f) 200 else if (g <= 220f) 400 else if (g <= 400f) 600 else 9999)
-        if (k > 600 && che == 0) { yeu = true; chay = false } else ky = minOf(k, 600)
+        val k = maxOf(san, if (g <= 100f) 200 else if (g <= 220f) 400 else if (g <= 400f) 600 else if (g <= 600f) KY_THUA else 9999)
+        if (k > KY_THUA && che == 0) { yeu = true; if (canCan) { tam = true; ky = KY_TAM } else chay = false } else ky = minOf(k, if (che == 0) KY_THUA else 600)
         xong = true
     }
+    /** Đã căn xong camera (hoặc thôi không căn nữa): máy yếu thì nghỉ. */
+    @Synchronized fun nghiTam() { if (tam) { tam = false; chay = false } }
+    private companion object { const val KY_TAM = 1000; const val KY_THUA = 900 }
 }

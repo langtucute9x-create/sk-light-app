@@ -10,12 +10,12 @@ import org.junit.Test
 class LogicTest {
     @Test fun mucBaoGan() {
         assertEquals(Rules.nearDist(55f), Rules.nearDist(55f, 1), 0f)   // mặc định = tiêu chuẩn như trước
-        assertEquals(71.5f, Rules.nearDist(55f, 0), 0.01f)              // sớm: +30%
-        assertEquals(60f, Rules.nearDist(55f, 2), 0.01f)                // muộn: 5% của 55 là 2,75 → dùng 5 m
-        assertEquals(105f, Rules.nearDist(100f, 2), 0.01f)
-        assertEquals(2, Rules.level(70f, 55f, 0))
-        assertEquals(1, Rules.level(70f, 55f, 1))
-        assertEquals(3, Rules.level(54f, 55f, 2))                       // dưới mức tối thiểu luôn là quá gần
+        assertEquals(63.25f, Rules.nearDist(55f, 0), 0.01f)              // sớm: +15%
+        assertEquals(46.75f, Rules.nearDist(55f, 2), 0.01f)                // muộn: -15%
+        assertEquals(85f, Rules.nearDist(100f, 2), 0.01f)
+        assertEquals(2, Rules.level(63f, 55f, 0))
+        assertEquals(1, Rules.level(63f, 55f, 1))
+        assertEquals(2, Rules.level(46f, 55f, 2)); assertEquals(1, Rules.level(48f, 55f, 2)); assertEquals(3, Rules.level(15f, 55f, 2, 70f))
     }
 
     @Test fun gioiHanTocDo() {

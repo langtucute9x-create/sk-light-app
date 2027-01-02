@@ -50,7 +50,7 @@ class Gate(private val gapMs: Long) {
 object Speak {
     fun phrase(prevLevel: Int, level: Int, kind: Int, wasOver: Boolean, over: Boolean, limit: Int): String? {
         if (level == 3 && prevLevel != 3) return when (kind) { 3 -> "Có người phía trước"; 4 -> "Có động vật phía trước"; 2 -> "Phanh, xe đạp phía trước"; else -> "Phanh" }
-        if (level == 2 && prevLevel != 2 && prevLevel != 3) return "Chú ý xe phía trước"
+        if (level == 2 && prevLevel != 2 && prevLevel != 3) return when (kind) { 3 -> "Chú ý người phía trước"; 4 -> "Chú ý động vật phía trước"; else -> "Chú ý xe phía trước" }
         if (over && !wasOver) return "Quá tốc độ, giới hạn $limit"
         return null
     }
@@ -217,6 +217,28 @@ object ApSat {
     }
 }
 
+/**
+ * Cảnh báo "gần hơn mức quy định" kéo dài thì chỉ nhắc rõ lúc đầu (0.9.6): [GIAY] giây đầu hiện băng chữ và phủ màu, sau đó chỉ còn ô số mét đổi màu. Hết rồi vào lại thì nhắc lại,
+ * nhưng hết chưa tới 3 giây thì coi như vẫn lần đó.
+ */
+class NhacGan {
+    private var tu = -1L; private var cuoi = -99_999L
+    fun hien(muc: Int, apSat: Boolean, ms: Long): Boolean {
+        if (muc == 3) { tu = -1L; return true }
+        if (muc != 2) return false
+        if (tu < 0 || ms - cuoi > 3000) tu = ms
+        cuoi = ms; return apSat || ms - tu < GIAY
+    }
+    private companion object { const val GIAY = 4000L }
+}
+
+/**
+ * Camera chưa tự căn hướng ([roLan] false) thì chưa biết chắc xe trước ở làn mình hay làn bên (ảnh cao tốc 02/01/2027: xe làn trái bị hô PHANH), nên khoảng cách gần chỉ báo vàng.
+ * Vẫn báo đỏ khi đang áp sát nhanh ([apSat] 3) và khi là người, động vật ([loai] từ 3). Người, động vật còn ở ngoài vạch làn mình ([x] mét lệch tim làn, đã rõ làn) thì báo vàng, vào làn mới đỏ.
+ */
+fun mucRoLan(muc: Int, roLan: Boolean, apSat: Int, loai: Int, x: Float = 0f): Int =
+    if (muc != 3) muc else if (loai >= 3) (if (roLan && kotlin.math.abs(x) > 1.75f) 2 else 3) else if (!roLan && apSat < 3) 2 else 3
+
 /** Ghép mức theo khoảng cách với mức áp sát, lấy mức nặng hơn. Không có xe, đang lùi (0) hoặc chưa đủ tốc độ cảnh báo (4) thì giữ nguyên. */
 fun gopMuc(muc: Int, apSat: Int): Int = if (muc in 1..3) maxOf(muc, apSat) else muc
 
@@ -290,6 +312,16 @@ fun metXa(day: Float, goc: Float, hoc: Float, rong: Float, camH: Float, f: Float
     if (gan < 0f) return xa
     val t = ((xa - 8f) / 8f).coerceIn(0f, 1f)
     return Math.exp((1 - t) * Math.log(gan.toDouble()) + t * Math.log(xa.toDouble())).toFloat()
+}
+
+/**
+ * Chặn số mét theo bề ngang (0.9.6). Chân trời căn lệch 3% thì số đo theo đáy khung của xe ở 50 m tụt còn một nửa (xe buýt trên cao tốc 02/01/2027: thật chừng 45 m, báo 24 m rồi hô PHANH).
+ * Ô tô nào cũng rộng ít nhất chừng này mét nên không thể gần hơn số suy từ bề ngang khung; nhìn thẳng đuôi ([giua]) thì cũng không thể rộng quá 2,6 m. Chỉ dùng từ 8 m trở ra, gần hơn thì theo số căn tay.
+ */
+fun metRong(met: Float, rong: Float, ten: String, giua: Boolean, f: Float): Float {
+    if (rong <= 0f) return met
+    val it = (when (ten) { "bus" -> 2.2f; "truck" -> 1.7f; else -> 1.6f }) * f / rong; val nhieu = (if (ten == "car") 2.1f else 2.6f) * f / rong
+    return if (it > 8f && met < it) it else if (giua && met > nhieu && nhieu > 8f) nhieu else met
 }
 
 /**

@@ -227,7 +227,8 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
         cv.restore()
 
         // ---- phủ màu cả màn: cam khi gần, đỏ khi quá gần (nhạt dần khi hết)
-        val want = if (fr.level == 3) 1f else if (fr.level == 2) 0.6f else 0f
+        nhacRo = nhac.hien(fr.level, fr.som, ll)
+        val want = if (fr.level == 3) 1f else if (fr.level == 2 && nhacRo) 0.6f else 0f
         if (fr.level == 3) tintCol = 0xFFE61E19.toInt() else if (fr.level == 2) tintCol = 0xFFFF9620.toInt()
         tintA += (want - tintA) * 0.15f
         if (tintA > 0.02f) { p.color = tintCol; p.alpha = (0x60 * tintA).toInt().coerceIn(0, 255); cv.drawRect(0f, 0f, W, H, p); p.alpha = 255 }
@@ -604,9 +605,11 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
     private fun fmtSec(s: Float) = if (abs(s - s.roundToInt()) < 0.05f) s.roundToInt().toString() else String.format("%.1f", s).replace('.', ',')
 
     /** Băng cảnh báo giữa trên (thay thông báo trượt cũ): tiêu đề lớn + một dòng giải thích. Quá gần > gần > quá tốc độ. */
+    private val nhac = NhacGan(); private var nhacRo = false
     private fun drawBanner(cv: Canvas, fr: Frame, u: Float, W: Float, port: Boolean, sr: Float) {
         val lv = fr.level
-        val show = lv == 2 || lv == 3 || fr.over || fr.lech != 0
+        val gan = lv == 3 || lv == 2 && nhacRo          // 0.9.6: nhắc gần kéo dài thì thôi hiện băng chữ
+        val show = gan || fr.over || fr.lech != 0
         toastA += ((if (show) 1f else 0f) - toastA) * 0.18f
         if (toastA < 0.02f || !show) return
         val dm = fr.dist.roundToInt(); val mm = fr.minD.roundToInt()
@@ -614,7 +617,7 @@ class DriveView(c: Context, private val onCalib: () -> Unit, private val onSetti
             fr.som -> Triple(if (lv == 3) (when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }) else "Chú ý xe phía trước", "Đang áp sát nhanh, còn $dm m", if (lv == 3) Ui.RED else Ui.AMBER)
             lv != 3 && fr.lech != 0 -> Triple(if (fr.lech == 1) "Lệch làn trái" else "Lệch làn phải", "Xe đang lấn vạch bên ${if (fr.lech == 1) "trái" else "phải"} mà chưa bật xi nhan", Ui.AMBER)
             lv == 3 -> Triple(when (fr.lead?.kind) { 3 -> "CÓ NGƯỜI PHÍA TRƯỚC"; 4 -> "CÓ ĐỘNG VẬT PHÍA TRƯỚC"; else -> "PHANH!" }, "Xe phía trước $dm m, dưới mức $mm m", Ui.RED)
-            lv == 2 -> Triple("Chú ý xe phía trước", "Còn $dm m, tối thiểu $mm m", Ui.AMBER)
+            gan -> Triple(when (fr.lead?.kind) { 3 -> "Chú ý người phía trước"; 4 -> "Chú ý động vật phía trước"; else -> "Chú ý xe phía trước" }, "Còn $dm m, tối thiểu $mm m", Ui.AMBER)
             else -> Triple("Quá tốc độ", "Đang chạy ${fr.speed.roundToInt()} km/h, giới hạn ${fr.limit}", Ui.AMBER)
         }
         // màn ngang: giữa hai cụm góc (biển bên trái, nút bên phải); màn dọc: hàng riêng dưới biển

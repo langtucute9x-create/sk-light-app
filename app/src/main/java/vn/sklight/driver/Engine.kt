@@ -280,7 +280,7 @@ object Engine {
         val laneK = sc.laneK
         val fpx = sc.fXa
         val hf = sc.hf
-        val lk = if (tu == null) null else LanMay.ket?.takeIf { t0 - it.luc < 1000 }          // vạch làn còn mới
+        val lk = if (tu == null) null else LanMay.ket?.takeIf { t0 - it.luc < 1900 }?.let { it.dich((t0 - it.luc) / 1000f) }          // vạch làn còn mới, dời theo quãng xe đã đi từ lúc chụp
         val kinds = cfg.kinds or 1
         val tocDo = Rules.pickSpeed(xeKmh(t0), if (t0 - speedAt < 4000) speedKmh else -1f)
         val spd0 = tocDo
@@ -346,7 +346,7 @@ object Engine {
             val tenDung = suaTen(q.name, bb.width(), bb.height(), Rules.distance(sc.caoXa, fpx, bb.bottom - (if (hoc >= 0f) hoc else hy)), abs(bb.centerX() - vpx) < 0.12f * w, q.cut || bb.left < 3f || bb.right > w - 3f, fpx)
             val rongDo = if (sau) bb.width() else if (nhinSau && q.kind == 0 && hoc < 0f) bb.width() * 1.8f / (if (tenDung == "car") 1.8f else 2.2f) else -1f
             val dist0 = metXa(bb.bottom, sc.goc, hoc, rongDo, sc.camH, sc.f, sc.caoXa, sc.fXa)
-            val dist = if (tenDung == "car" && dist0 > 0f) metCham(dist0, bb.width(), asp, (bb.centerX() - vpx) / fpx * dist0, spd0, fpx) else dist0
+            val dist = if (tenDung == "car" && dist0 > 0f) metCham(dist0, bb.width(), asp, (bb.centerX() - vpx) / fpx * dist0, spd0, fpx) else if (q.kind == 0 && dist0 > 0f && !q.cut && bb.left > 3f && bb.right < w - 3f) metRong(dist0, bb.width(), tenDung, abs(bb.centerX() - vpx) < 0.12f * w, fpx) else dist0
             val duoi = if (dist > 0f) hf / dist else below          // số điểm ảnh dưới chân trời ứng với khoảng cách này, để tính lệch làn
             val bx = Box(bb, tenDung, q.kind, q.score, Rules.fromBumper(dist, cfg.front))
             boxes.add(bx)
@@ -361,6 +361,7 @@ object Engine {
             if (sau && q.moi) {
                 if (tocDo > 15f && tu != null) LanMay.thayXe((bb.bottom - tu.cam.cy * h) / net, bb.width() / net)
                 if (tocDo > 15f) canLai.them(Rules.horizonFromCar(bb.bottom, bb.width(), cfg.camH) / h, bb.width() / w, cfg.horizon, t0)
+                if (canLai.hz > 0f) LanMay.soChanTroi(canLai.hz)
                 // chân trời suy từ chính xe này (không phụ thuộc tiêu cự; làm cả khi chân trời hiện tại sai hẳn); giữ 60 mẫu gần nhất, lấy trung vị
                 hzs.add(Rules.horizonFromCar(bb.bottom, bb.width(), cfg.camH) / h); if (hzs.size > 60) hzs.removeAt(0)
                 if (canLai.hz < 0f && tu == null && below > 2f && dist < 150f) cw = cfg.camH * bb.width() / (1.8f * below)
@@ -391,10 +392,10 @@ object Engine {
         val rev = Link.reverse(now)
         val start = cfg.startKmh
         val minD = cfg.minDist(spd)
-        // "Gần": còn cách mức tối thiểu chưa tới 15% (ít nhất 5 m); mức báo sớm / muộn đổi phần cộng thêm này
+        // vàng: gần hơn mức tối thiểu; đỏ: dưới 1,2 giây hoặc đang áp sát nhanh (xem Rules.level)
         val sens = cfg.sens
-        val mucCach = Rules.levelDrive(if (l == null) -1f else smooth, minD, sens, rev)
-        val level = gopMuc(mucCach, dau?.apSat ?: 0)          // 0.8.5: đang áp sát nhanh thì báo sớm hơn
+        val mucCach = Rules.levelDrive(if (l == null) -1f else smooth, minD, sens, rev, spd, lastLevel)
+        val level = mucRoLan(gopMuc(mucCach, dau?.apSat ?: 0), tu != null || !cfg.autoH || cfg.lan == 2, dau?.apSat ?: 0, l?.kind ?: 0, dau?.x ?: 0f)          // 0.8.5: đang áp sát nhanh thì báo sớm hơn
         val (lim, limSrc) = synchronized(limits) { limits.pick(Link.limit(now), Link.limitSure) }
         val over = spd > 0f && baoQuaTocDo(spd, lim, limSrc)
         // Lệch làn (0.9.5): cần camera đã tự căn xong thì số mét tới vạch mới đúng

@@ -174,9 +174,10 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
     private val autoTxt = Ui.text(act, "", 13f, Ui.MUTED)
     private val frontTxt = Ui.text(act, "", 20f, Ui.WHITE, true)
     private val live5 = Ui.text(act, "Chưa thấy xe phía trước", 20f, Ui.GREEN, true)
-    private val camTxt5 = Ui.text(act, "", 18f, Ui.WHITE, true)
-    private val back = Ui.pill(act, "Quay lại") { if (n > 1) { n--; render() } }
-    private val next = Ui.pill(act, "Tiếp tục", true) { if (n < 5) { n++; render() } else onExit() }
+    private val khopNhac = Ui.text(act, "", 13f, Ui.AMBER)
+    private var cuoi5 = -1f; private var gap5 = 5f          // bước 5: số mét đang hiện, số mét thật người dùng chọn
+    private val back = Ui.pill(act, "Quay lại") { if (n > 1) { thoiDo(); n--; render() } }
+    private val next = Ui.pill(act, "Tiếp tục", true) { thoiDo(); if (n < 5) { n++; render() } else onExit() }
     private var barH: SeekBar? = null
     private var barV: SeekBar? = null
     private var barL: SeekBar? = null
@@ -194,6 +195,8 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
     private val autoStat = Ui.text(act, "Chưa thấy ô tô con phía trước", 14f, Ui.MUTED, true)
     private val autoFront = Ui.text(act, "", 18f, Ui.WHITE, true)
     private val autoRes = Ui.text(act, "", 13f, Ui.GREEN)
+    private val khopBtn: android.widget.TextView = Ui.pill(act, "Khớp số đo", true) { startCollect() }
+    private val khopRes = Ui.text(act, "", 13f, Ui.MUTED)
     private val goBtn = Ui.pill(act, "Căn ngay", true) { startCollect() }
     private lateinit var autoPage: View
     private val guide = GuideView(act, { gapM }, { cfg.front })
@@ -203,7 +206,7 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
         "Kiểm tra tốc độ xử lý" to "Xử lý càng nhanh, số mét cập nhật càng kịp. Có thể thử GPU; máy không hợp thì app tự quay về CPU.",
         "Căn làn và chân trời" to "Kéo trên hình (hoặc ba thanh dưới) đến khi hai mép xanh trùng hai vạch làn. Chỗ hai mép gặp nhau là chân trời.",
         "Nhập độ cao camera" to "Đo từ mặt đường lên ống kính. Xe con thường 110 đến 140 cm, xe gầm cao hơn.",
-        "Thử với xe đỗ phía trước" to "Đỗ sau một xe cách đúng 10 m. Bấm cộng trừ đến khi số đo hiện 10,0 m. Thử thêm ở 30 m: nếu lệch nhiều, quay lại bước 3 chỉnh chân trời."
+        "Thử với xe đỗ phía trước" to "Đỗ xe sau một ô tô con. Dùng thước dây đo từ đầu xe mình tới đuôi xe đó, chọn đúng số mét bên dưới rồi bấm Khớp số đo."
     )
 
     init {
@@ -244,18 +247,19 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
             Ui.pill(act, "Căn theo xe vừa thấy") { val e = Engine.autoEst; if (e in 0.2f..0.8f) { cfg.horizon = e; cfg.save(); syncBars(); view.invalidate() } }
         ))
         pages.add(col(bar("Độ cao camera", 80, 200, { (cfg.camH * 100).roundToInt() }, { cfg.camH = it / 100f }, { "$it cm" }, 3)))
-        val pm = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        pm.addView(Ui.text(act, "Độ cao camera", 15f, Ui.WHITE, true), LayoutParams(0, -2, 1f))
-        pm.addView(Ui.pill(act, "−") { cfg.camH = (cfg.camH - 0.01f).coerceAtLeast(0.8f); syncBars() }, LayoutParams(d(52f), d(48f)))
-        pm.addView(camTxt5, LayoutParams(-2, -2).apply { leftMargin = d(12f); rightMargin = d(12f) })
-        pm.addView(Ui.pill(act, "+") { cfg.camH = (cfg.camH + 0.01f).coerceAtMost(2f); syncBars() }, LayoutParams(d(52f), d(48f)))
         val fm = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fm.addView(Ui.text(act, "Camera tới đầu xe", 15f, Ui.WHITE, true), LayoutParams(0, -2, 1f))
         fm.addView(Ui.pill(act, "−") { cfg.front = (cfg.front - 0.1f).coerceAtLeast(0f); cfg.save(); syncBars() }, LayoutParams(d(52f), d(48f)))
         fm.addView(frontTxt, LayoutParams(-2, -2).apply { leftMargin = d(12f); rightMargin = d(12f) })
         fm.addView(Ui.pill(act, "+") { cfg.front = (cfg.front + 0.1f).coerceAtMost(4f); cfg.save(); syncBars() }, LayoutParams(d(52f), d(48f)))
         val frontHelp = Ui.text(act, "Đo từ camera tới đầu xe (mép trước nắp ca-pô). Số mét báo ra sẽ tính từ đầu xe mình tới đuôi xe phía trước.", 12f, Ui.MUTED)
-        pages.add(col(live5, pm, fm, frontHelp))
+        val sm = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        sm.addView(Ui.text(act, "Cách thật", 15f, Ui.WHITE, true), LayoutParams(0, -2, 1f)); sm.addView(Ui.seg(act, listOf("5 m", "8 m", "10 m"), 0) { gap5 = if (it == 0) 5f else if (it == 1) 8f else 10f }, LayoutParams(-2, -2))
+        val tm = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tm.addView(Ui.text(act, "Chỉnh tay số đo", 15f, Ui.WHITE, true), LayoutParams(0, -2, 1f))
+        tm.addView(Ui.pill(act, "−") { chinhMet(-0.2f) }, LayoutParams(d(52f), d(48f)))
+        tm.addView(Ui.pill(act, "+") { chinhMet(0.2f) }, LayoutParams(d(52f), d(48f)).apply { leftMargin = d(12f) })
+        pages.add(col(live5, khopNhac, fm, frontHelp, sm, khopBtn, khopRes, tm))
         for (pg in pages) body.addView(pg, FrameLayout.LayoutParams(-1, -2))
         val gapSeg = Ui.seg(act, listOf("3 m", "5 m", "8 m"), 1) { gapM = if (it == 0) 3f else if (it == 1) 5f else 8f; guide.invalidate() }
         val gm = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -308,7 +312,7 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
 
     private fun col(vararg vs: View) = LinearLayout(act).apply {
         orientation = VERTICAL
-        for (v in vs) addView(v, LayoutParams(-1, -2).apply { topMargin = Ui.dp(act, 4f) })
+        for (v in vs) addView(v, LayoutParams(-1, if (v is android.widget.Button) Ui.dp(act, 48f) else -2).apply { topMargin = Ui.dp(act, 4f) })
     }
 
     /** Một thanh kéo có nhãn và số bên phải. which: 0 chân trời, 1 hướng, 2 bề rộng làn, 3 độ cao camera. */
@@ -334,7 +338,6 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
         syncing = true
         barH?.progress = (cfg.horizon * 100).roundToInt(); barV?.progress = (cfg.vx * 1000).roundToInt()
         barL?.progress = (cfg.laneK * 100).roundToInt(); barC?.progress = (cfg.camH * 100).roundToInt()
-        camTxt5.text = "${(cfg.camH * 100).roundToInt()} cm"
         autoFront.text = "%.1f m".format(cfg.front).replace('.', ',')
         frontTxt.text = "%.1f m".format(cfg.front).replace('.', ',')
         syncing = false
@@ -375,9 +378,36 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
         }.maxByOrNull { it.r.width() * it.r.height() }
     }
 
+    private fun thoiDo() { collecting = false; khopBtn.text = "Khớp số đo"; khopBtn.alpha = 1f; khopRes.text = "" }
+    private fun resT() = if (autoMode) autoRes else khopRes
+    private fun btnT() = if (autoMode) goBtn else khopBtn
     private fun startCollect() {
-        smp.clear(); collecting = true; autoRes.text = ""
-        goBtn.text = "Đang đo…"; goBtn.alpha = 0.5f
+        if (Engine.tocDoThat() > 3f) { resT().text = "Xe đang chạy. Đỗ xe lại rồi mới căn."; resT().setTextColor(Ui.AMBER); return }
+        smp.clear(); collecting = true; resT().text = ""
+        btnT().text = "Đang đo…"; btnT().alpha = 0.5f
+    }
+
+    /** Bước 5: tăng giảm số mét đang hiện bằng cách đổi góc nhìn, vì số mét của ô tô con tính theo bề ngang, độ cao camera gần như không làm nó đổi. */
+    private fun chinhMet(them: Float) {
+        val m = cuoi5; if (m < 0f) { khopRes.text = "Chưa thấy xe phía trước nên chưa chỉnh được."; khopRes.setTextColor(Ui.AMBER); return }
+        if (Engine.tocDoThat() > 3f) { khopRes.text = "Xe đang chạy. Đỗ xe lại rồi mới căn."; khopRes.setTextColor(Ui.AMBER); return }
+        val cu = m + cfg.front; cfg.vfov = Rules.vfovTheoMet(cfg.vfov, cu, cu + them); cfg.save()
+    }
+
+    /** Gom đủ 12 hình thì khớp góc nhìn và chân trời theo số mét thật; giữ hướng thẳng và làn đã căn ở bước 3. */
+    private fun khopFrame(fr: Frame) {
+        if (!collecting) return
+        val b = pick(fr)
+        if (b == null) { khopRes.text = "Chưa thấy ô tô con phía trước. Xe tải, xe buýt thì chọn xe khác."; khopRes.setTextColor(Ui.AMBER); return }
+        smp.add(floatArrayOf(b.r.bottom, b.r.width(), b.r.centerX(), fr.bmp.width.toFloat(), fr.bmp.height.toFloat()))
+        khopRes.text = "Đang đo: ${smp.size}/12 mẫu"; khopRes.setTextColor(Ui.MUTED)
+        if (smp.size < 12) return
+        collecting = false; khopBtn.text = "Khớp lại"; khopBtn.alpha = 1f
+        fun med(i: Int) = smp.map { it[i] }.sorted()[smp.size / 2]
+        val r = Rules.calFromCar(med(0), med(1), med(2), med(3), med(4), gap5 + cfg.front, cfg.camH)
+        if (r == null) { khopRes.text = "Số đo ra lạ, chưa đặt. Kiểm tra lại số mét, độ cao camera (bước 4), camera tới đầu xe."; khopRes.setTextColor(Ui.AMBER); return }
+        cfg.horizon = r.horizon; cfg.vfov = r.vfov; cfg.save(); syncBars(); view.invalidate()
+        khopRes.text = "Đã khớp theo ${gap5.roundToInt()} m. Số đo ở trên phải hiện gần đúng số này."; khopRes.setTextColor(Ui.GREEN)
     }
 
     private fun autoFrame(fr: Frame) {
@@ -422,7 +452,12 @@ class CalibScreen(private val act: MainActivity, private val onExit: () -> Unit)
                         lvl.setTextColor(if (a < 1f) Ui.GREEN else Ui.AMBER)
                     } else { lvl.text = "Nhìn vạch chân trời trên hình để chỉnh camera cho cân"; lvl.setTextColor(Ui.MUTED) }
                 }
-                5 -> live5.text = if (fr.lead != null) "Đo được " + "%.1f".format(fr.dist).replace('.', ',') + " m" else "Chưa thấy xe phía trước"
+                5 -> {
+                    cuoi5 = if (fr.lead != null) fr.dist else -1f
+                    live5.text = if (fr.lead != null) "Đo được " + "%.1f".format(fr.dist).replace('.', ',') + " m" else "Chưa thấy xe phía trước"
+                    khopNhac.text = if (abs(cfg.vfov - 50f) < 0.05f && LanMay.tuCan == null) "Camera chưa căn, số mét mới là ước chừng." else ""
+                    khopFrame(fr)
+                }
             }
         }
     }

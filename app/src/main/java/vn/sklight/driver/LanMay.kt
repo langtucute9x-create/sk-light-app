@@ -39,7 +39,7 @@ object LanMay {
         fun s(x: Float) = "%.1f".format(x).replace('.', ',')
         val t = tuCan
         return if (!Engine.cfg.autoH) "Tự căn đang tắt" else if (t != null) "Đã tự căn: chân trời ${Math.round(t.cam.cy * 100)}%, hướng ${s((t.cam.cx - 0.5f) * 100)}%" + (if (t.cao > 0f) ", camera cao ${s(t.cao)} m" else "") + (if (t.thuoc < 0f) ". Chưa có tốc độ xe nên chưa chỉnh được thước đo mét" else "")
-            else if (hien) "Đang tự căn: chạy thẳng trên 20 km/h ở đường có vạch làn, khoảng một phút" else "Chưa tự căn được vì phần nhận làn không chạy. App vẫn tự chỉnh chân trời theo ô tô"
+            else if (hien || nhip.tam) "Đang tự căn: chạy thẳng trên 20 km/h ở đường có vạch làn, khoảng một phút" else "Chưa tự căn được vì phần nhận làn không chạy. App vẫn tự chỉnh chân trời theo ô tô"
     }
     @Volatile var hien = false; private set
     private lateinit var app: Context
@@ -60,8 +60,10 @@ object LanMay {
     private fun khoaDo() = "$BAN ${BuildConfig.VERSION_CODE}"
     private fun dat() {
         val nho = (sp.getString("lanDo", "") ?: "").split('|').let { if (it.size == 2 && it[0] == khoaDo()) it[1].toInt() else -1 }
-        nhip = NhipLan(Engine.cfg.lan, nho)
+        nhip = NhipLan(Engine.cfg.lan, nho, Engine.cfg.autoH && !daCan())
     }
+    /** Lần trước đã căn xong cả hướng lẫn thước với đúng camera và số căn tay này. */
+    private fun daCan(): Boolean { val s = (sp.getString("lanCam${Engine.cfg.src}", "") ?: "").split('|'); return s.size == 7 && s[0] == khoaCam() && s[4] == "1" && (s[5].toFloatOrNull() ?: -1f) > 0f }
     private fun tat(s: String) { nghi(s); tuCan = null }          // không chạy nữa thì không biết camera có bị xê dịch không: về cách đo cũ
     private fun nghi(s: String) { hien = false; ket = null; fps = 0f; tinh = s }
 
@@ -71,30 +73,36 @@ object LanMay {
         if (sp.getInt("lanDang", 0) >= 2) { tat("Đã tắt vì app từng dừng đột ngột ở phần này. Chọn lại Tự động hoặc Bật để thử lại"); while (d == doi) Thread.sleep(500); return }
         val am = app.getSystemService(ActivityManager::class.java); val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         if (cfg.lan == 0 && mi.totalMem < 2_500_000_000L) { tat("Máy ít RAM nên tự tắt để dành sức cho nhận xe"); while (d == doi) Thread.sleep(500); return }
-        while (!nh.chay && d == doi) { if (nh.yeu) tat("Máy yếu nên tự tắt để dành sức cho nhận xe") else tinh = "Đang đo sức máy"; Thread.sleep(300) }
+        var daNap = false
+        while (!nh.chay && d == doi) {
+            if (!nh.yeu) tinh = "Đang đo sức máy"
+            else if (!daNap && Engine.srcW > 0) { daNap = true; nghi("Máy yếu nên tự tắt để dành sức cho nhận xe"); if (cfg.autoH) napCam() else tuCan = null }          // 0.9.6: số đã căn vẫn dùng; camera bị xê dịch thì [soChanTroi] phát hiện
+            Thread.sleep(300)
+        }
         if (d != doi) return
         val tep = chep() ?: run { tat("Bản này không kèm mô hình nhận làn"); while (d == doi) Thread.sleep(500); return }
         tinh = "Đang mở mô hình"
         sp.edit().putInt("lanDang", sp.getInt("lanDang", 0) + 1).commit()          // thư viện lỗi nặng thì app tắt hẳn: đếm lại để lần sau không vào nữa
-        var chayRoi = 0
+        var chayRoi = 0; var lanTam = 0
         Phien(tep).use { m ->
             val can = napCam(); val ls = LichSu(); val dac = FloatArray(128 * 512); val anh = Anh(); var cu = ByteArray(2 * LanMau.ANH); var cuLuc = 0L; var moi = ByteArray(2 * LanMau.ANH); var cuoi = 0L
             var thuoc = ThuocDuong(goc(can.cam)); var thuocGoc = goc(can.cam); if (thuocNho > 0f) thuoc.nho(thuocNho); var dich = can.xeDich; var doLuc = 0L; var tocCu = -1f; var tocLuc = 0L
             while (d == doi && nh.chay) {
                 if (Engine.ui == null && Engine.mirror == null && !(cfg.lech > 0 && Engine.tocDoThat() >= cfg.lech - 10)) { ket = null; hien = false; Thread.sleep(300); continue }          // không ai xem: để dành máy
                 if (Engine.nong) { nghi("Máy đang nóng, tạm nghỉ"); Thread.sleep(1000); continue }
+                if (nh.tam && Engine.tocDoThat() < 20f) { tinh = "Chờ xe chạy trên 20 km/h để tự căn camera"; ket = null; hien = false; Thread.sleep(500); continue }
                 val now = SystemClock.elapsedRealtime(); val hen = cuoi + nh.ky; if (now < hen) { Thread.sleep(minOf(hen - now, 100)); continue }
                 if (now - Engine.lastFrameAt > 1500) { ket = null; hien = false; Thread.sleep(100); continue }
                 // mô hình so hai hình cách nhau 0,2 giây: hình lần trước vừa đúng thì dùng lại, không thì chụp một hình rồi chờ
                 if (now - cuLuc !in 150..270) { cuLuc = anh.lay(can.cam, cu); if (cuLuc == 0L) { Thread.sleep(50); continue }; Thread.sleep((cuLuc + 200 - SystemClock.elapsedRealtime()).coerceIn(0, 200)) }
                 val luc = anh.lay(can.cam, moi); if (luc == 0L || luc <= cuLuc) { Thread.sleep(30); continue }
                 val t0 = SystemClock.elapsedRealtime(); ls.dien(luc, dac); cach = luc - cuLuc
-                val ra = m.chay(moi, cu, dac, ls, luc); val xong = SystemClock.elapsedRealtime(); val ms = (xong - t0).toFloat()
+                val ra = m.chay(moi, cu, dac, ls, luc); if (BuildConfig.DEBUG && thuCham > 0) Thread.sleep(thuCham); val xong = SystemClock.elapsedRealtime(); val ms = (xong - t0).toFloat()
                 if (cuoi != 0L) { val f = 1000f / (t0 - cuoi).coerceAtLeast(1); fps = if (fps == 0f) f else fps * 0.8f + f * 0.2f }
                 cuoi = if (nh.ky < ms * 1.5f) t0 + (ms * 1.5f).toLong() - nh.ky else t0
                 val k = LanMau.doc(ra, luc)
                 if (d != doi) return
-                ket = k; hien = k != null; Engine.soiLan?.invoke(ra, ms)
+                ket = if (nh.tam) null else k; hien = k != null && !nh.tam; Engine.soiLan?.invoke(ra, ms)
                 if (k != null && can.them(k, Engine.tocDoThat(), Engine.srcW.toFloat() / Engine.srcH.coerceAtLeast(1), cach)) {
                     cam = can.cam
                     if (can.xeDich != dich || abs(goc(can.cam) / thuocGoc - 1f) > 0.12f) {          // hướng vừa đổi nhiều: thước và độ cao đo theo hướng cũ không dùng được nữa
@@ -111,7 +119,8 @@ object LanMay {
                 }
                 if (gio - tocLuc > 1000) { tocLuc = gio; tocCu = kmh }
                 val g = cu; cu = moi; moi = g; cuLuc = luc
-                nh.lan(ms, xong); tinh = "Đang chạy ${"%.1f".format(fps).replace('.', ',')} lần mỗi giây, mỗi lần ${ms.toInt()} ms"
+                nh.lan(ms, xong); if (nh.tam && (can.chac && thuoc.so > 0f || ++lanTam > 900)) { nh.nghiTam(); if (!can.chac) tuCan = null }          // căn xong thì nghỉ; 15 phút chạy đường mà không xong thì thôi lần này
+                tinh = if (nh.tam) "Đang chạy tạm để tự căn camera" else "Đang chạy ${"%.1f".format(fps).replace('.', ',')} lần mỗi giây, mỗi lần ${ms.toInt()} ms"
                 if (++chayRoi == 10) sp.edit().putInt("lanDang", 0).apply()
                 if (nh.xong && chayRoi % 50 == 0 && !nh.yeu) sp.edit().putString("lanDo", "${khoaDo()}|${nh.ky}").apply()
             }
@@ -141,7 +150,17 @@ object LanMay {
         return c0
     }
     /** Người dùng vừa căn lại hoặc đổi cỡ hình thì làm lại từ đầu. */
-    fun kiemCan() { if (hien && khoaDang.isNotEmpty() && khoaDang != "${Engine.cfg.src}|" + khoaCam()) lamLai() }
+    fun kiemCan() { val k = "${Engine.cfg.src}|" + khoaCam(); if (khoaDang.isNotEmpty() && khoaDang != k) { khoaDang = k; tuCan = null; lechN = 0; if (nhip.yeu) dat(); lamLai() } }
+    /** Chỉ bản thử: giả màn xe yếu, mỗi lần nhìn làn lâu thêm chừng này mili giây. */
+    @Volatile var thuCham = 0L
+    private var lechN = 0; private var canLuc = 0L
+    /** 0.9.6: phần nhận làn đang nghỉ vì máy yếu nên không tự biết camera bị xê dịch. Chân trời học từ ô tô ([hz], 0..1) lệch hẳn số đã căn nhiều lần liền thì bỏ số cũ, căn lại. */
+    fun soChanTroi(hz: Float) {
+        val t = tuCan ?: return; val nay = SystemClock.elapsedRealtime()
+        if (!nhip.yeu || nhip.tam || abs(hz - t.cam.cy) < 0.04f) { lechN = 0; return }
+        if (++lechN < 100 || canLuc != 0L && nay - canLuc < 600_000) return
+        lechN = 0; canLuc = nay; sp.edit().remove("lanCam${Engine.cfg.src}").apply(); tuCan = null; dat(); lamLai()
+    }
 
     /** Chép mô hình ra bộ nhớ trong (trong APK nó được nén). Chép xong mới đổi tên để không dùng nhầm tệp dở. */
     private fun chep(): String? {

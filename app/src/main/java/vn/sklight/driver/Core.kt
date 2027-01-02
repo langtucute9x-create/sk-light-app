@@ -197,10 +197,10 @@ object Rules {
     }
 
     /**
-     * Ngưỡng "Gần": mức tối thiểu cộng thêm một phần theo mức báo [sens] (0.7.0): 0 sớm +30%, 1 tiêu chuẩn +15%, 2 muộn +5%; luôn ít nhất 5 m.
-     * Mức báo chỉ đổi lúc báo "Gần", không đổi mức tối thiểu theo quy định.
+     * Ngưỡng "Gần" (vàng) theo mức báo [sens]: 0 sớm +15%, 1 tiêu chuẩn đúng mức tối thiểu, 2 muộn -15% (0.9.6; trước là +30, +15, +5% nên báo cả khi còn đủ khoảng cách).
+     * Không đổi mức tối thiểu hiện trên màn.
      */
-    fun nearDist(minD: Float, sens: Int = 1): Float = minD + maxOf(5f, minD * when (sens) { 0 -> 0.30f; 2 -> 0.05f; else -> 0.15f })
+    fun nearDist(minD: Float, sens: Int = 1): Float = minD * when (sens) { 0 -> 1.15f; 2 -> 0.85f; else -> 1f }
 
     /** Khoảng cách từ đầu xe mình tới vật: khoảng cách đo từ camera trừ phần từ camera tới đầu xe. Không xuống dưới 0,1 m; -1 giữ nguyên (không có vật). */
     fun fromBumper(distCam: Float, front: Float): Float = if (distCam < 0f) distCam else maxOf(0.1f, distCam - front)
@@ -228,12 +228,23 @@ object Rules {
     fun pickSpeed(car: Int, gps: Float): Float = if (car >= 0) car.toFloat() else gps
 
     /** 0.7.4: đang lùi (số R) thì tạm dừng cảnh báo xe phía trước: mức 0, không đọc, không bíp, SK Light không nháy đèn. */
-    fun levelDrive(dist: Float, minD: Float, sens: Int, reverse: Boolean): Int = if (reverse) 0 else level(dist, minD, sens)
+    fun levelDrive(dist: Float, minD: Float, sens: Int, reverse: Boolean, kmh: Float = 0f, cu: Int = 0): Int = if (reverse) 0 else level(dist, minD, sens, kmh, cu)
 
-    fun level(dist: Float, minD: Float, sens: Int = 1): Int = if (dist < 0f) 0 else if (minD < 0f) 4 else if (dist < minD) 3 else if (dist < nearDist(minD, sens)) 2 else 1
+    /**
+     * 0.9.6: đỏ (PHANH) chỉ khi thật sự sát: dưới [giayDo] giây theo tốc độ [kmh]. Gần hơn mức tối thiểu [minD] mà chưa sát thì vàng. Trước đây cứ dưới mức quy định (70 m ở 87 km/h) là hô
+     * PHANH, trên cao tốc thành ra báo suốt. [cu] mức đang báo: nới thêm một chút để số đo rung quanh ngưỡng không báo đi báo lại.
+     */
+    fun level(dist: Float, minD: Float, sens: Int = 1, kmh: Float = 0f, cu: Int = 0): Int =
+        if (dist < 0f) 0 else if (minD < 0f) 4 else if (dist < minOf(minD, kmh / 3.6f * giayDo(sens)) * (if (cu == 3) 1.1f else 1f)) 3
+        else if (dist < nearDist(minD, sens) * (if (cu == 2 || cu == 3) 1.05f else 1f)) 2 else 1
+    fun giayDo(sens: Int) = when (sens) { 0 -> 1.5f; 2 -> 1f; else -> 1.2f }
 
     /** Tiêu cự tính bằng điểm ảnh từ chiều cao hình và góc nhìn dọc (độ). */
     fun focalPx(imgH: Float, vfovDeg: Float): Float = (imgH / 2f) / kotlin.math.tan(Math.toRadians(vfovDeg / 2.0)).toFloat()
+
+    /** Góc nhìn dọc mới để số đo đổi từ [cu] sang [moi] mét (cùng tính từ camera): số mét tỉ lệ thuận với tiêu cự. */
+    fun vfovTheoMet(vfov: Float, cu: Float, moi: Float): Float =
+        if (cu < 1f || moi < 1f) vfov else Math.toDegrees(2.0 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(vfov / 2.0)) * cu / moi)).toFloat().coerceIn(25f, 100f)
 
     /** Khoảng cách (m) tới vật có đáy khung nằm dưới chân trời [belowPx] điểm ảnh; -1 khi đáy ở sát hoặc trên chân trời. */
     fun distance(camH: Float, focalPx: Float, belowPx: Float): Float = if (belowPx > 2f) camH * focalPx / belowPx else -1f

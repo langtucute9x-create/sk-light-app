@@ -118,10 +118,58 @@ class NhanLanTest {
     @Test fun doNhanXeMotMinhTruocRoiMoiBatLan() { val n = NhipLan(0, -1); assertFalse(n.chay); var t = 0L; while (t < 1000) { n.xe(t); t += 50 }; assertFalse(n.chay); while (t < 5000) { n.xe(t); t += 50 }; assertTrue(n.chay) }
     @Test fun mayManhNhinLan5LanMoiGiay() { val n = nhip(xe0 = 26f, xeCung = 24.8f, lan = 32f); assertTrue(n.chay); assertEquals(200, n.ky) }
     @Test fun mayVuaGiamNhip() { val n = nhip(xe0 = 12f, xeCung = 10f, lan = 160f); assertTrue(n.chay); assertEquals(400, n.ky) }
-    @Test fun mayYeuNhanXeBiChamLaiThiTatLan() { val n = nhip(xe0 = 4.9f, xeCung = 2.4f, lan = 180f); assertFalse(n.chay); assertTrue(n.yeu) }
+    @Test fun manXeYeuVanNhinLanNhungThua() { for (ms in listOf(180f, 246f, 500f)) { val n = nhip(xe0 = 4.9f, xeCung = 2.4f, lan = ms); assertTrue(n.chay); assertFalse(n.yeu); assertEquals(900, n.ky) } }
     @Test fun lanQuaChamThiTat() { assertTrue(nhip(xe0 = 12f, xeCung = 12f, lan = 700f).yeu) }
     @Test fun nguoiDungBatThiVanChayNhungThuaNhat() { val n = nhip(1, 4.9f, 2.4f, 300f); assertTrue(n.chay); assertEquals(600, n.ky) }
     @Test fun nguoiDungTatThiKhongChay() { assertFalse(nhip(2, 26f, 26f, 30f).chay) }
+    @Test fun mayYeuChuaCanThiChayTamRoiNghi() {
+        val n = NhipLan(0, 0, true); assertTrue(n.yeu); assertTrue(n.tam); assertTrue(n.chay); assertEquals(1000, n.ky)
+        var t = 0L; repeat(60) { t += 1000; n.lan(900f, t) }; assertTrue(n.chay); assertEquals(1000, n.ky)          // chậm mấy cũng không tự tắt giữa chừng
+        n.nghiTam(); assertFalse(n.chay); assertFalse(n.tam); assertTrue(n.yeu)
+        val m = NhipLan(0, 400, true); assertFalse(m.tam); m.nghiTam(); assertTrue(m.chay)          // máy khoẻ không bị ảnh hưởng
+    }
+    @Test fun dangChayMaThayMayYeuThiChuyenSangChayTam() {
+        fun lam(can: Boolean): NhipLan { val n = NhipLan(0, 200, can); var t = 0L; repeat(30) { t += 1000; n.lan(700f, t) }; return n }
+        lam(true).let { assertTrue(it.tam); assertTrue(it.chay); assertTrue(it.yeu) }; lam(false).let { assertFalse(it.chay); assertTrue(it.yeu) }
+    }
+    @Test fun dichVachTheoQuangDaDi() {          // đường cong đều: nhìn lại sau 1,5 giây ở 25 m/s thì vạch phải khớp với chỗ mới
+        val a = FloatArray(66); val b = FloatArray(66); fun y(x: Float) = x * x / 2000f
+        for (i in 0..32) { a[2 * i] = y(LanMau.X[i]) - 1.75f; b[2 * i] = y(LanMau.X[i]) + 1.75f }
+        val k = KetLan(a, b, 0.9f, 0.9f, 25f, 0f, 0f, 0f, 0L).dich(1.5f); assertEquals(y(37.5f + 30f) - 1.75f, LanMau.tai(k.trai, 30f, 0), 0.06f); assertEquals(3.5f, LanMau.tai(k.phai, 50f, 0) - LanMau.tai(k.trai, 50f, 0), 0.02f)
+    }
+    /** Hai ảnh trên cao tốc 02/01/2027: xe buýt và ô tô con ở xa bị đo còn một nửa vì chân trời căn lệch. */
+    @Test fun xeOXaKhongBiDoGanHonBeNgangChoPhep() {
+        val f = 820f; assertEquals(46.3f, metRong(25f, 39f, "bus", true, f), 0.2f); assertEquals(20.2f, metRong(14f, 65f, "car", true, f), 0.2f)
+        assertEquals("số đo hợp lý thì giữ", 50f, metRong(50f, 39f, "bus", true, f), 0f); assertEquals("đo xa quá", 54.7f, metRong(90f, 39f, "bus", true, f), 0.2f)
+        assertEquals("nhìn chéo sườn xe thì không chặn trên", 90f, metRong(90f, 39f, "bus", false, f), 0f); assertEquals("sát xe theo số căn tay", 5f, metRong(5f, 250f, "car", true, f), 0f)
+    }
+    @Test fun chuaCanCameraThiKhongHoPhanhViXeLanBen() {
+        assertEquals(2, mucRoLan(3, false, 0, 0)); assertEquals(3, mucRoLan(3, true, 0, 0)); assertEquals("áp sát nhanh", 3, mucRoLan(3, false, 3, 0)); assertEquals("người", 3, mucRoLan(3, false, 0, 3)); assertEquals("người ngoài làn", 2, mucRoLan(3, true, 3, 3, -2.3f)); assertEquals("người trong làn", 3, mucRoLan(3, true, 0, 3, 1.2f)); assertEquals(1, mucRoLan(1, false, 0, 0))
+    }
+    /** Xe làn bên ở 20 m: hướng camera đã căn thì vạch thật cho thấy nó lệch hơn nửa làn, không phải xe phía trước. */
+    @Test fun xeLanBenTinhTheoVachThat() {
+        val k = ket(); val w = 1280f; val h = 720f; val cam = CamLan(0.56f, 0.45f, 0.62f); val o = FloatArray(2); val z = LanMau.tai(k.trai, 20f, 1)
+        cam.chieu(-3.5f, z, 20f, w, h, o); val x = lechLan(k, cam, o[0], o[1], w, h)!!; assertTrue("$x", x < -2.5f)
+        cam.chieu(0f, z, 20f, w, h, o); assertEquals(0f, lechLan(k, cam, o[0], o[1], w, h)!!, 0.3f)
+    }
+    @Test fun nhacGanKeoDaiThiThoi() {
+        val n = NhacGan(); assertFalse(n.hien(1, false, 0)); assertTrue(n.hien(2, false, 1000)); assertTrue(n.hien(2, false, 2800)); assertTrue(n.hien(2, false, 4500)); assertFalse(n.hien(2, false, 5200)); assertTrue("áp sát nhanh vẫn nhắc", n.hien(2, true, 5400))
+        assertFalse(n.hien(1, false, 6000)); assertFalse("rung quanh ngưỡng", n.hien(2, false, 7000)); assertTrue(n.hien(3, false, 7500)); assertTrue(n.hien(2, false, 8000)); assertTrue(n.hien(2, false, 20_000))
+    }
+    @Test fun chinhGocNhinTheoSoMet() {
+        val v = Rules.vfovTheoMet(50f, 16.5f, 13f); assertEquals(13f, 1.8f * Rules.focalPx(720f, v) / (1.8f * Rules.focalPx(720f, 50f) / 16.5f), 0.02f)
+        assertEquals(50f, Rules.vfovTheoMet(50f, -1f, 10f), 0f)
+    }
+    @Test fun khopMotXeThiSoDoRaDung() {          // camera thật nhìn rộng 62 độ, app đang để 50: khớp ở 10 m thì 10 m và 25 m đều đúng
+        val f = Rules.focalPx(720f, 62f)
+        val cam = 1.45f
+        fun day(d: Float): Float { return 340f + cam * f / d }
+        fun rong(d: Float): Float { return 1.8f * f / d }
+        fun soDo(d: Float, hz: Float, v: Float) = Rules.focalPx(720f, v).let { k -> metXa(day(d), hz * 720f, -1f, rong(d), cam, k) }
+        assertTrue(soDo(25f, 340f / 720f, 50f) > 31f)
+        val r = Rules.calFromCar(day(10f), rong(10f), 640f, 1280f, 720f, 10f, cam)!!
+        assertEquals(10f, soDo(10f, r.horizon, r.vfov), 0.05f); assertEquals(25f, soDo(25f, r.horizon, r.vfov), 0.1f)
+    }
     @Test fun nhoKetQuaLanTruoc() { assertTrue(NhipLan(0, 400).chay); assertEquals(400, NhipLan(0, 400).ky); assertTrue(NhipLan(0, 0).yeu); assertFalse(NhipLan(0, 0).chay) }
 
     @Test fun hinhDangMuonDeNhinLanKhongBiGhiDe() {
