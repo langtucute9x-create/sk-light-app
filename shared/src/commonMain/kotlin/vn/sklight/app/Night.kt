@@ -12,9 +12,13 @@ object Night {
     var active = false
         private set
 
-    /** Giờ mặt trời mọc và lặn hôm nay (phút tính từ 0 giờ, giờ của máy), null nếu chưa có vị trí. */
+    /** Máy chưa biết vị trí nhưng để giờ Việt Nam: tính theo điểm giữa nước (Đà Nẵng), lệch thực tế chừng 20 phút. */
+    fun tamTinh() = (S.lat.isNaN() || S.lon.isNaN()) && lich().lechPhut == 420
+
+    /** Giờ mặt trời mọc và lặn hôm nay (phút tính từ 0 giờ, giờ của máy), null nếu chưa có vị trí và máy không để giờ Việt Nam. */
     fun sunToday(): Pair<Int, Int>? {
-        val lat = S.lat; val lon = S.lon
+        val tam = tamTinh()
+        val lat = if (tam) 16.05 else S.lat; val lon = if (tam) 108.2 else S.lon
         if (lat.isNaN() || lon.isNaN()) return null
         val nay = lich()
         val g = 2 * PI / 365 * (nay.ngayTrongNam - 1)

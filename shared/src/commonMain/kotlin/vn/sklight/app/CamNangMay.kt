@@ -68,7 +68,7 @@ private fun mucAndroid(play: Boolean) = listOf(
         "Cảnh báo chỉ hỗ trợ tham khảo, không phải hệ thống an toàn.",
         listOf(
             "Tự dịu đèn ban đêm: theo giờ mặt trời hoặc giờ tự đặt, kéo thanh Độ sáng ban đêm.",
-            "Màn hình chờ tự mở khi xe chạy từ 10 km/h và 10 giây không chạm; chạm màn hình để quay lại.",
+            "Màn hình chờ tự mở khi xe chạy từ 10 km/h và 60 giây không chạm; chạm màn hình để quay lại.",
             "Nút nổi SK: bật tắt, chỉnh sáng, đổi bối cảnh trên app khác; kéo xuống dấu X để tắt.",
             "Điện thoại: app ngừng chạy nền khi mất hộp quá 1 phút; màn hình xe nên bật Luôn chạy nền.")),
     Quick("Giọng nói", "Ra lệnh bằng micro", Res.drawable.man_mic, Res.drawable.man_mic, listOf(

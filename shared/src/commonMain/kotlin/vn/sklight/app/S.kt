@@ -105,7 +105,7 @@ object S {
     val alertZone = mutableStateListOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  // khu nháy riêng từng loại cảnh báo (3..7): 0 = cả xe, 1 = khu vực 1, 2 = khu vực 2
     val camDist = mutableIntStateOf(300)                  // báo camera khi còn tới (m)
     val speedWarn = mutableStateOf(false)                 // nháy đỏ khi quá tốc độ
-    val idleDelay = mutableIntStateOf(10)                 // số giây không chạm trước khi vào màn hình chờ
+    val idleDelay = mutableIntStateOf(60)                 // số giây không chạm trước khi vào màn hình chờ
     val limitOsm = mutableStateOf(true)                   // tra giới hạn tốc độ theo vị trí (dữ liệu OpenStreetMap, cần mạng)
     val speedLimit = mutableIntStateOf(0)                 // giới hạn tốc độ đọc được (km/h), 0 = chưa biết
     val limitNoData = mutableStateOf(false)               // đã tra bản đồ mở nhưng đoạn đang đi chưa có giới hạn (hiện chữ thay vì để trống)
@@ -139,13 +139,13 @@ object S {
     fun quiet() = gio() < quietUntil
     fun switching() { if (connected.value || ble.busy) quietUntil = gio() + 20000L }
     var lostAt = 0L                                       // lúc mất kết nối hộp gần nhất (0 = chưa mất lần nào từ khi app chạy)
-    val nightOn = mutableStateOf(false)                   // tự dịu đèn ban đêm
+    val nightOn = mutableStateOf(true)                    // tự dịu đèn ban đêm
     val nightMode = mutableIntStateOf(0)                  // 0 theo giờ mặt trời, 1 theo giờ tự đặt
     val nightFrom = mutableIntStateOf(18 * 60)            // phút tính từ 0 giờ
     val nightTo = mutableIntStateOf(6 * 60)
     val nightBri = mutableIntStateOf(30)
     var dayBri: IntArray? = null                          // độ sáng ban ngày đang được giữ lại trong lúc dịu đèn
-    val idleOn = mutableStateOf(false)                    // tự mở màn hình chờ khi xe chạy
+    val idleOn = mutableStateOf(true)                     // tự mở màn hình chờ khi xe chạy
     val idleStyle = mutableIntStateOf(0)                  // 0 đồng hồ + tốc độ, 1 chỉ đồng hồ, 2 tốc độ lớn, 3 ảnh của tôi
     val idlePhotoVer = mutableIntStateOf(0)
     val idleShow = mutableStateOf(false)
@@ -224,13 +224,14 @@ object S {
         kho.chuoi("bri").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) bri[i] = v.coerceIn(0, 100) }
         on.value = kho.co("on", true)
         dayBri = kho.chuoi("dayBri").split(",").mapNotNull { it.toIntOrNull() }.let { if (it.size == 3) it.toIntArray() else null }
-        nightOn.value = kho.co("nightOn", false)
+        // 02/01/2027 (chủ dự án): cài mới thì tự dịu đèn theo giờ mặt trời và màn hình chờ sau 60 giây bật sẵn; máy đang dùng giữ nguyên cài đặt đã lưu
+        nightOn.value = kho.co("nightOn", true)
         nightMode.intValue = kho.so("nightMode", 0)
         nightFrom.intValue = kho.so("nightFrom", 18 * 60)
         nightTo.intValue = kho.so("nightTo", 6 * 60)
         nightBri.intValue = kho.so("nightBri", 30)
-        idleOn.value = kho.co("idleOn", false)
-        idleDelay.intValue = kho.so("idleDelay", 10).coerceIn(3, 120); limitOsm.value = kho.co("limitOsm", true)
+        idleOn.value = kho.co("idleOn", true)
+        idleDelay.intValue = kho.so("idleDelay", 60).coerceIn(3, 120); limitOsm.value = kho.co("limitOsm", true)
         idleStyle.intValue = kho.so("idleStyle", 0)
         menuTop.value = kho.co("menuTop2", true)
         voiceReply.value = kho.co("voiceReply", true)

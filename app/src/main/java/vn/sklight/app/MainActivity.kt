@@ -133,7 +133,7 @@ fun Root() {
     LaunchedEffect(Unit) { delay(4000); Updater.auto(ctx0) }
     // nút Quay lại của máy: thoát màn hình chờ, hoặc ra khỏi trang con
     BackHandler(enabled = S.idleShow.value || S.subPage.intValue != 0) { if (S.idleShow.value) S.idleShow.value = false else S.subPage.intValue = 0 }
-    // xe đang chạy và 10 giây không chạm: tự chuyển sang màn hình chờ
+    // xe đang chạy và quá số giây đã đặt không chạm: tự chuyển sang màn hình chờ
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)

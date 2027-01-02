@@ -147,7 +147,7 @@ fun NightRows(chonGio: (Int, (Int) -> Unit) -> Unit) {
     }
     if (S.nightOn.value) {
         S.placeVer.intValue                       // đọc để vẽ lại khi có vị trí
-        if (!laIphone) listOf("Theo giờ mặt trời lặn và mọc (tự tính theo vị trí)", "Theo giờ tự đặt").forEachIndexed { i, label ->
+        listOf("Theo giờ mặt trời lặn và mọc (tự tính theo vị trí)", "Theo giờ tự đặt").forEachIndexed { i, label ->
             val on = S.nightMode.intValue == i
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { S.nightMode.intValue = i; S.saveSettings(); Night.tick() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(18.dp).border(2.dp, if (on) Pink else Grey, CircleShape), contentAlignment = Alignment.Center) {
@@ -157,7 +157,7 @@ fun NightRows(chonGio: (Int, (Int) -> Unit) -> Unit) {
                 T(label, 13, if (on) FontWeight.Bold else FontWeight.Medium)
             }
         }
-        if (S.nightMode.intValue == 1 || laIphone) {
+        if (S.nightMode.intValue == 1) {
             fun ask(cur: Int, set: (Int) -> Unit) = chonGio(cur) { set(it); S.saveSettings(); Night.tick() }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                 OutlineBtn("Từ ${Night.hm(S.nightFrom.intValue)}", Modifier.weight(1f)) { ask(S.nightFrom.intValue) { S.nightFrom.intValue = it } }
@@ -173,9 +173,10 @@ fun NightRows(chonGio: (Int, (Int) -> Unit) -> Unit) {
         SkSlider((S.nightBri.intValue - 5) / 95f, { Night.setLevel(5 + (it * 19).roundToInt() * 5) }, Pink, tint(0.2f), Pink,
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp), 8.dp, 21.dp)
         val w = Night.window()
-        val noPlace = !laIphone && S.nightMode.intValue == 0 && Night.sunToday() == null
+        val noPlace = S.nightMode.intValue == 0 && Night.sunToday() == null
+        val tam = S.nightMode.intValue == 0 && Night.tamTinh()
         T(
-            (if (noPlace) "Chưa có vị trí của máy, tạm dùng giờ tự đặt: " else "Hôm nay dịu đèn ") + "từ ${Night.hm(w.first)} đến ${Night.hm(w.second)}. Mức sáng ban đêm đặt riêng ở thanh bên dưới, không đổi theo thanh độ sáng ở trang Đèn.",
+            (if (noPlace) "Chưa có vị trí của máy, tạm dùng giờ tự đặt: " else if (tam) "Chưa có vị trí của máy, tạm tính theo giờ Việt Nam: " else "Hôm nay dịu đèn ") + "từ ${Night.hm(w.first)} đến ${Night.hm(w.second)}.",
             11, color = Grey, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
         )
     }

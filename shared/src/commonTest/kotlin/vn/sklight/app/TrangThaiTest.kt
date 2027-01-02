@@ -36,6 +36,26 @@ class TrangThaiTest {
         try { k.d.clear(); S.docCaiDat(); assertEquals(Theme.GLASS, Theme.style.intValue); assertEquals(true, k.d["uiGlass1"]); assertEquals(6, listOf(S.turnDir.intValue).first().countOneBits()) }
         finally { k.d.clear(); k.d.putAll(truoc) }
     }
+    @Test fun caiMoiBatSanDiuDenVaManHinhCho() {
+        val k = MayGia.kho("sklight"); val truoc = HashMap(k.d)
+        try {
+            k.d.clear(); S.docCaiDat()
+            assertTrue(S.nightOn.value); assertEquals(0, S.nightMode.intValue); assertTrue(S.idleOn.value); assertEquals(60, S.idleDelay.intValue)
+            k.d.putAll(mapOf("nightOn" to false, "idleOn" to false, "idleDelay" to 10)); S.docCaiDat()
+            assertEquals(listOf(false, false, 10), listOf(S.nightOn.value, S.idleOn.value, S.idleDelay.intValue), "máy đang dùng thì giữ nguyên")
+        } finally { k.d.clear(); k.d.putAll(truoc); S.docCaiDat() }
+    }
+    @Test fun gioMatTroi() {
+        val cu = S.lat to S.lon
+        try {
+            S.lat = 21.03; S.lon = 105.83; val (moc, lan) = Night.sunToday()!!
+            if (lich().lechPhut == 420) {
+                assertTrue(moc in 300..410 && lan in 1030..1130, "Hà Nội: ${Night.hm(moc)} ${Night.hm(lan)}")
+                S.lat = Double.NaN; S.lon = Double.NaN; assertTrue(Night.tamTinh()); val (m2, l2) = Night.sunToday()!!
+                assertTrue(kotlin.math.abs(m2 - moc) <= 45 && kotlin.math.abs(l2 - lan) <= 45, "tạm tính: ${Night.hm(m2)} ${Night.hm(l2)}")
+            }
+        } finally { S.lat = cu.first; S.lon = cu.second }
+    }
     @Test fun chuaDocKhoiThiKhongGhi() {
         S.blk = null; S.got06 = false; S.got08 = false
         S.setBlk(4, 0x80, 0x80); S.setLed(1, 77); S.setWDir(2, true); g.qua(3000)

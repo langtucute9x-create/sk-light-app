@@ -43,7 +43,7 @@ object HoiDap {
         Cau(listOf("mot cua khong sang", "canh cua khong sang", "cua khong sang", "ghep noi hop phu", "ghep hop phu"),
             "Anh bật nguồn xe, vào Cài đặt, Cài đặt nhà máy, Ghép nối hộp phụ, bấm Bắt đầu ghép nối và đợi tối đa 60 giây."),
         Cau(listOf("khong bao re"), "Anh kiểm tra đủ quyền ở trang Dẫn đường, và app bản đồ phải đang dẫn đường."),
-        Cau(listOf("man hinh cho"), "Màn hình chờ tự mở khi xe chạy từ 10 km/h và 10 giây không chạm. Anh vào Cài đặt, Màn hình chờ khi xe chạy để bật và chọn bố cục, đồng hồ, hình nền."),
+        Cau(listOf("man hinh cho"), "Màn hình chờ tự mở khi xe chạy từ 10 km/h và 60 giây không chạm. Anh vào Cài đặt, Màn hình chờ khi xe chạy để bật tắt, đổi số giây và chọn bố cục, đồng hồ, hình nền."),
         Cau(listOf("luu boi canh", "tao boi canh", "them boi canh"), "Anh chỉnh đèn vừa ý rồi bấm Thêm ở đầu trang Đèn. Lưu được tối đa 12 bối cảnh."),
         Cau(listOf("xoa boi canh", "doi ten boi canh", "sua boi canh"), "Anh giữ lâu một bối cảnh ở trang Đèn để đổi tên, cập nhật hoặc xóa."),
         Cau(listOf("them mau rieng", "tao mau rieng", "them mau"), "Ở trang Đèn, anh chọn màu trên vòng màu rồi bấm dấu cộng cạnh các màu mẫu để thêm màu riêng."),
