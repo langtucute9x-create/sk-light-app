@@ -172,7 +172,7 @@ object ScreenLogic {
     }
     /** Bong bóng không lộ chữ: chụp màn hình, tìm biển viền đỏ rồi đọc cột chữ bên dưới. Chỉ chạy khi máy có Vietmap và xe đang lăn bánh. */
     private fun quetBong(now: Long) {
-        if (Build.VERSION.SDK_INT < 30 || now - bongChu < 6000 || now - bongQuet < (if (bongO != null) 2500L else 5000L)) return
+        if (!QuayMan.chupDuoc() || now - bongChu < 6000 || now - bongQuet < (if (bongO != null) 2500L else 5000L)) return
         val c = app ?: return; val s = src ?: return
         if (coVietmapAt == 0L || now - coVietmapAt > 600_000L) {
             coVietmapAt = now
@@ -288,7 +288,7 @@ object ScreenLogic {
         // Waze (1.4.212): dải chỉ đường là hình vẽ, không lộ chữ cho dịch vụ hỗ trợ tiếp cận. Chụp màn hình rồi nhận dạng chữ ở nửa trên cửa sổ Waze.
         if (dist < 0 && pkg.contains("waze")) {
             val wn = f.win
-            if (wn != null && Build.VERSION.SDK_INT >= 30 && now - wazeAt > 1200L) { wazeAt = now; wazeRead(wn) }
+            if (wn != null && QuayMan.chupDuoc() && now - wazeAt > 1200L) { wazeAt = now; wazeRead(wn) }
             if (wazeDist >= 0 && now - wazeSeen < 4000L) { dist = wazeDist; f.road = wazeRoad }
         }
         var sp = f.spd.filter { it.isDigit() }.toIntOrNull()
@@ -315,7 +315,7 @@ object ScreenLogic {
         S.appSpeed.intValue = sp ?: -1
         // Gofa cho sẵn ô biển tốc độ nhưng biển camera thì vẽ thẳng lên bản đồ: vẫn phải quét, và khi không đi theo chỉ đường thì đây cũng là chỗ đọc biển tốc độ
         val canQuet = f.sign == null || dist < 0 || S.camWarn.value || S.redCamWarn.value || S.banWarn.value || S.limitChgWarn.value
-        if (canQuet && Build.VERSION.SDK_INT >= 30 && now - lastScan > 2500L) { lastScan = now; scanScreen() }
+        if (canQuet && QuayMan.chupDuoc() && now - lastScan > 2500L) { lastScan = now; scanScreen() }
         Limit.update()
         if (dist < 0) { AlertBridge.refresh(); info(); return }
         val changed = f.road != lastRoad
@@ -324,7 +324,7 @@ object ScreenLogic {
         pushNav(pkg, dist, f.road)
         h.removeCallbacks(offRun)
         h.postDelayed(offRun, 12000)
-        if (Build.VERSION.SDK_INT >= 30 && (f.arrow != null || f.sign != null) &&
+        if (QuayMan.chupDuoc() && (f.arrow != null || f.sign != null) &&
             now - lastScan > 500L &&          // Android không cho chụp hai lần sát nhau, lần sau hỏng
             now - lastShot > (if (changed || dirNow == '?') 600L else 2500L)) {
             lastShot = now
@@ -353,7 +353,7 @@ object ScreenLogic {
     }
 
     private fun shoot(pkg: String, arrow: Rect?, sign: Rect?, road: String, dist: Int, seek: Boolean = false, arrow2: Rect? = null) {
-        if (Build.VERSION.SDK_INT < 30) return
+        if (!QuayMan.chupDuoc()) return
         val s = src ?: return
         s.shot { bmp ->
                 try {
@@ -522,7 +522,7 @@ object ScreenLogic {
 
     /** App bản đồ không lộ biển qua giao diện (Vietmap, Google Maps...): chụp màn hình, tìm hình tròn viền đỏ rồi đọc số bên trong. */
     private fun scanScreen() {
-        if (Build.VERSION.SDK_INT < 30) return
+        if (!QuayMan.chupDuoc()) return
         val s = src ?: return
         s.shot { bmp ->
                 try {

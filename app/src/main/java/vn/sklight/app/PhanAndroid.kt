@@ -31,7 +31,7 @@ fun boPhanThieu(ban: Ban = Cong.ban) {
     tat(TinhNang.TU_MO_APP, SA.autoOpen)
     tat(TinhNang.NUT_NOI, SA.floatOn)
     tat(TinhNang.MAN_HINH_CHO, S.idleOn)
-    tat(TinhNang.DOC_MAN_HINH, SA.screenAuto)
+    tat(TinhNang.DOC_MAN_HINH, SA.screenAuto, QuayMan.bat)
     tat(TinhNang.CANH_BAO_RE, S.warnOn)
     tat(TinhNang.QUA_TOC_DO_BIEN, S.speedWarn)
     tat(TinhNang.CAMERA_PHAT_NGUOI, S.camWarn)

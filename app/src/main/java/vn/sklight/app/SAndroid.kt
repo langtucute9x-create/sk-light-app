@@ -113,13 +113,13 @@ object SA {
             floatMascot.intValue = 4; floatSize.intValue = 150; floatStyle.intValue = 5
             kho.ghi { dat("floatDef2", true); dat("floatMascot", 4); dat("floatSize", 150); dat("floatStyle2", 5) }
         }
-        micKey.intValue = kho.so("micKey", 0)
+        micKey.intValue = kho.so("micKey", 0); QuayMan.bat.value = kho.co("quayMan", false)
     }
 
     private fun luu(g: GhiKho) = g.run {
         dat("screenAuto2", screenAuto.value); dat("alwaysBg", alwaysBg.value); dat("autoBoot", autoBoot.value)
         dat("autoOpen", autoOpen.value); dat("floatSize", floatSize.intValue); dat("floatMascot", floatMascot.intValue)
-        dat("floatOn", floatOn.value); dat("bienNoi", bienNoi.value); dat("floatStyle2", floatStyle.intValue); dat("micKey", micKey.intValue)
+        dat("floatOn", floatOn.value); dat("bienNoi", bienNoi.value); dat("floatStyle2", floatStyle.intValue); dat("micKey", micKey.intValue); dat("quayMan", QuayMan.bat.value)
     }
 
     private fun u(d: ByteArray, i: Int) = d[i].toInt() and 0xFF

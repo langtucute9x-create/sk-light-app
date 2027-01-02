@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); if (crashShown) return; Split.inSplit.value = isInMultiWindowMode; S.appVisible = true; S.lastTouch = System.currentTimeMillis(); FloatButton.sync(this)
         // vừa bấm mic ở màn hình nổi: nghe ngay khi app mở lên
         if (SA.pendingMic) { SA.pendingMic = false; if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) Voice.start() else Notice.show(this, L.tr("SK Light chưa có quyền micro. Bấm nút micro trong app để cấp quyền.")) }
+        QuayMan.khiMoApp(this)
     }
     override fun onPause() { if (!crashShown) { S.appVisible = false; Voice.close(); FloatButton.sync(this) }; super.onPause() }
 }
@@ -257,6 +258,14 @@ fun NavBottom(granted: Boolean, openAccess: () -> Unit, sim: Boolean = true) {
 
     TheGioiHan({ SA.syncService() }) {
         if (co(TinhNang.NUT_NOI)) SwitchRow("Biển tốc độ nổi trên app khác", "Hiện khi app bản đồ không có biển. Kéo biển xuống dấu X để tắt.", SA.bienNoi.value) { SA.bienNoi.value = it; S.saveSettings(); LimitSign.sync() }
+        if (QuayMan.can()) {
+            SwitchRow("Đọc bong bóng Vietmap bằng quay màn hình", "Cho máy Android 10 trở xuống, cần quyền Hỗ trợ tiếp cận. Mỗi lần app khởi động lại, máy sẽ hỏi cho phép quay màn hình. Ảnh chỉ đọc trong máy, không gửi đi đâu.", QuayMan.bat.value) { QuayMan.datBat(ctx, it) }
+            if (QuayMan.bat.value && !QuayMan.dang.value) {
+                T("Chưa được phép quay màn hình nên chưa đọc được bong bóng.", 12, color = Pink)
+                Spacer(Modifier.height(6.dp))
+                OutlineBtn("Cho phép quay màn hình", Modifier.fillMaxWidth()) { QuayMan.xin(ctx) }
+            }
+        }
     }
 }
 

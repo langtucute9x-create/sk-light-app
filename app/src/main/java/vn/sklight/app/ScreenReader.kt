@@ -36,7 +36,7 @@ class ScreenReader : AccessibilityService(), ScreenSource {
     }
 
     override fun shot(cb: (Bitmap?) -> Unit) {
-        if (Build.VERSION.SDK_INT < 30) { cb(null); return }
+        if (QuayMan.can()) { QuayMan.chup(cb); return }          // Android 10 trở xuống không có takeScreenshot
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(r: ScreenshotResult) {

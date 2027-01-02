@@ -25,6 +25,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Android 10 trở xuống: lấy ảnh màn hình bằng quyền quay màn hình (xem QuayMan), người dùng tự bật -->
+        <activity android:name=".XinQuayActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:excludeFromRecents="true" />
+        <service android:name=".QuayService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- KHÔNG khai VoiceInteractionService: thiếu RecognitionService thì Android 11 trở xuống có thể khởi động lặp khi chọn làm trợ lý
              (cảnh báo của chính Android, thấy khi thử 30/12/2026). Màn hình xe gọi qua biểu tượng hoặc lệnh ASSIST / VOICE_COMMAND ở trên là đủ. -->
     </application>

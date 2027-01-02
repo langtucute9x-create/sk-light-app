@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chỉ để chạy thử phần quay màn hình trên máy Android 14 trở lên; bản phát hành chỉ dùng phần này từ Android 10 trở xuống nên không cần quyền này. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+</manifest>

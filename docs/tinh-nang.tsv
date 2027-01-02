@@ -49,7 +49,7 @@ Chế độ khí hậu	Có	Có	Có
 Chức năng xe (cài qua hộp CAN)	Có	Có	Có	
 Báo rẽ theo Google Maps, Vietmap (thông báo)	Có	Không	Có	
 Cảnh báo báo rẽ	Có	Không	Có	
-Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	Đọc bong bóng Vietmap: đã phát hành 1.4.278, chờ thử xe
+Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	Bản sửa đọc bong bóng và công tắc cho Android 10: làm xong, chưa phát hành, chờ thử xe
 Cảnh báo quá tốc độ (theo biển)	Không	Không	Có	
 Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	Đã sửa để nhận biển camera trên Gofa, chờ phát hành và thử trên xe. Công tắc này mặc định tắt
 Cảnh báo camera vượt đèn đỏ	Không	Không	Có	
