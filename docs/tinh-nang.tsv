@@ -51,7 +51,7 @@ Báo rẽ theo Google Maps, Vietmap (thông báo)	Có	Không	Có
 Cảnh báo báo rẽ	Có	Không	Có	
 Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	
 Cảnh báo quá tốc độ (theo biển)	Không	Không	Có	
-Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	
+Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	Đã sửa để nhận biển camera trên Gofa, chờ phát hành và thử trên xe. Công tắc này mặc định tắt
 Cảnh báo camera vượt đèn đỏ	Không	Không	Có	
 Cảnh báo biển cấm (cấm vượt...)	Không	Không	Có	
 Cảnh báo giới hạn tốc độ giảm	Không	Không	Có	
@@ -75,7 +75,7 @@ CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời t
 Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Khu kiểm tra, chế độ nghiên cứu	Có	Có	Có	CH Play: đã làm ở nhánh thử, chờ phát hành. iPhone: đã làm, chưa thử máy thật
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
-Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật
+Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật. Mỗi hộp một mã, hộp thứ hai dùng lại thông tin đã khai: đã làm ở nhánh thử, chờ SK Core bản thật
 Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật
 Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), chưa thử trên iPhone
 Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), chưa thử trên iPhone
