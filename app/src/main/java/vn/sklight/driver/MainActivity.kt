@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         shown = true
         // điện thoại: dịch vụ đã tự dừng vì rời màn hình quá 1 phút, mở lại app thì chạy tiếp
-        if (began && !DriverService.running) DriverService.start(this)
+        if (began && !DriverService.running && !CaiDat.dang) DriverService.start(this)
         if (Engine.status.isNotEmpty()) drive.note = Engine.status
         Engine.noteCb = { s -> drive.note = s; drive.postInvalidate() }
         Engine.hinhMoi = { when (screen) { 0 -> drive.postInvalidateOnAnimation(); 1 -> calib.veLai() } }

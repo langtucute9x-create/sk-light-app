@@ -342,7 +342,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
                 setUp(3, "Đang tải 0%", "0%")
                 thread {
                     try {
-                        val f = Updater.download(File(act.cacheDir, "upd")) { pct -> post { upSub.text = "Đang tải $pct%"; upBtn.text = "$pct%" } }
+                        val f = Updater.download(File(act.filesDir, "upd")) { pct -> post { upSub.text = "Đang tải $pct%"; upBtn.text = "$pct%" } }
                         apk = f
                         post { setUp(4, "Đã tải xong (${(f.length() / 1048576f).roundToInt()} MB), bấm để cài", "Cài đặt") }
                     } catch (e: Throwable) { post { setUp(2, "Tải lỗi, thử lại (${e.message ?: e.javaClass.simpleName})", "Tải lại") } }
@@ -361,6 +361,13 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
                 act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName)))
                 return
             }
+            CaiDat.cai(act, f, { chu, xong -> setUp(if (xong) 4 else 3, chu, if (xong) "Cài đặt" else "Đang cài") }) { moTrinhCai(f) }
+        } catch (e: Throwable) { upSub.text = "Không mở được trình cài đặt: ${e.javaClass.simpleName}" }
+    }
+
+    /** Cách cũ: nhờ trình cài của máy tự chép và cài. Chỉ dùng khi máy không tạo được phiên cài. */
+    private fun moTrinhCai(f: File) {
+        try {
             val uri = FileProvider.getUriForFile(act, act.packageName + ".files", f)
             act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
