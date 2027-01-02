@@ -1,6 +1,6 @@
 Tính năng	CH Play	App Store	APK	Còn phải làm
 Kết nối hộp đèn qua Bluetooth	Có	Có	Có	
-Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	iPhone: đã thử máy thật 2/1/2027, app ở nền vẫn chạy hiệu ứng, thoát hẳn app thì dừng.
+Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	
 Tự mở app khi khởi động xe	Không	Không	Có	
 Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có	
 Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
@@ -10,7 +10,7 @@ Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: phần nạp củ
 Báo có firmware CAN mới	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	CH Play và APK: đã ghép vào nhánh thử 2/1/2027, chỉ hiện trong chế độ nghiên cứu; 2/1 nạp thử hộp CTH2-10: hộp từ chối vì khóa của tệp không khớp, CHƯA nạp trọn lần nào, chưa phát hành. iPhone: chưa có, làm sau khi Android nạp đạt
 Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	CH Play và APK: đã sửa ở nhánh thử, chưa phát hành. iPhone: đã có trong bản cài thử
-Chế độ tự tạo chạy bằng app	Có	Có	Có	iPhone: đã thử máy thật 2/1/2027, app ở nền đèn vẫn chạy, thoát hẳn app thì mất hiệu ứng
+Chế độ tự tạo chạy bằng app	Có	Có	Có	
 Hướng ánh sáng chạy, hiệu ứng đuổi	Có	Có	Có	
 Nháy theo nhạc	Có	Có	Có	
 Đèn thích ứng môi trường, tự dịu đèn ban đêm	Có	Có	Có	
