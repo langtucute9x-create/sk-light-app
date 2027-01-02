@@ -49,7 +49,7 @@ Chế độ khí hậu	Có	Có	Có
 Chức năng xe (cài qua hộp CAN)	Có	Có	Có	
 Báo rẽ theo Google Maps, Vietmap (thông báo)	Có	Không	Có	
 Cảnh báo báo rẽ	Có	Không	Có	
-Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	Đọc bong bóng Vietmap: đã làm, chờ phát hành và thử xe
+Đọc màn hình Gofa, Vietmap, Waze	Không	Không	Có	Đọc bong bóng Vietmap: đã phát hành 1.4.278, chờ thử xe
 Cảnh báo quá tốc độ (theo biển)	Không	Không	Có	
 Cảnh báo camera phạt nguội / AI / đo tốc độ	Không	Không	Có	Đã sửa để nhận biển camera trên Gofa, chờ phát hành và thử trên xe. Công tắc này mặc định tắt
 Cảnh báo camera vượt đèn đỏ	Không	Không	Có	
@@ -59,7 +59,7 @@ Chụp mẫu màn hình bản đồ (gửi người sửa)	Không	Không	Có
 Mô phỏng cảnh báo	Có	Không	Có	
 Cảnh báo quá tốc độ theo GPS + OpenStreetMap	Có	Không	Có	
 Liên kết SK Driver	Không	Không	Có	
-Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	Nháy đèn khi lệch làn: đã làm, chờ phát hành và thử xe
+Cảnh báo khoảng cách từ SK Driver (Gần / Quá gần)	Không	Không	Có	Nháy đèn khi lệch làn: đã phát hành 1.4.278, chờ thử xe
 Nút nổi và màn hình nổi	Không	Không	Có	
 Chia đôi màn hình với app đang mở	Không	Không	Có	
 Màn hình chờ khi xe chạy	Không	Không	Có	
