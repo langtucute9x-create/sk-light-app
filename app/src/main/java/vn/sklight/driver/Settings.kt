@@ -286,7 +286,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         upBtn.layoutParams = LayoutParams(d(150f), d(46f)).apply { leftMargin = d(12f) }
         card(right, "Khác",
             *(if (cfg.isCar) emptyArray<View>() else arrayOf<View>(Ui.row(act, "Luôn chạy nền", "Tắt: rời SK Driver quá 1 phút thì tự dừng, kể cả cảnh báo, mở app là chạy lại. Bật: vẫn chạy và cảnh báo khi mở app khác", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() }))),
-            Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h). Camera phải tự căn xong mới báo. Xi nhan lấy từ SK Light; không nối SK Light thì chuyển làn cũng báo",
+            Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h)",
                 Ui.seg(act, listOf("Tắt", "40", "50", "60"), listOf(0, 40, 50, 60).indexOf(cfg.lech).coerceAtLeast(0)) { cfg.lech = listOf(0, 40, 50, 60)[it]; cfg.save() }),
             lanTinh, xiTinh,
             // bản CH Play không tự cập nhật (Google không cho phép); cập nhật qua CH Play
