@@ -277,8 +277,7 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         card(right, "Cách báo",
             Ui.row(act, "Đọc cảnh báo bằng giọng nói", voiceSub, Ui.switch(act, cfg.voice) { cfg.voice = it; cfg.save(); if (it) Voice.init(act) }),
             Ui.row(act, "Tiếng báo khi quá gần", "Một tiếng bíp ngắn, nhắc lại mỗi 2 giây (có giọng đọc thì bíp sau câu đọc)", Ui.switch(act, cfg.beep) { cfg.beep = it; cfg.save() }),
-            Ui.row(act, "Gửi tín hiệu sang SK Light", "Chọn màu, khu vực và bật nháy đèn trong SK Light, trang Khoảng cách. SK Light 1.4.214 trở lên gửi lại giới hạn tốc độ để hiện biển", Ui.switch(act, cfg.link) { cfg.link = it; cfg.save() }),
-            Ui.row(act, "Cửa sổ nổi trên app bản đồ", "Hiện số mét khi đang mở app khác", Ui.soon(act)))
+            Ui.row(act, "Gửi tín hiệu sang SK Light", "Chọn màu, khu vực và bật nháy đèn trong SK Light, trang Khoảng cách. SK Light 1.4.214 trở lên gửi lại giới hạn tốc độ để hiện biển", Ui.switch(act, cfg.link) { cfg.link = it; cfg.save() }))
 
         upBtn = Ui.pill(act, "Kiểm tra") { onUpdateClick() }
         val upRow = Ui.row(act, "Cập nhật ứng dụng", "", upBtn)
@@ -286,17 +285,10 @@ class SettingsScreen(private val act: MainActivity, onDrive: () -> Unit, onCalib
         ((upRow.getChildAt(0)) as LinearLayout).addView(upSub)
         upBtn.layoutParams = LayoutParams(d(150f), d(46f)).apply { leftMargin = d(12f) }
         card(right, "Khác",
-            (if (cfg.isCar) Ui.row(act, "Luôn chạy nền", "Máy này là màn hình xe / Android box nên app luôn chạy nền", null)
-            else Ui.row(act, "Luôn chạy nền", "Tắt: rời SK Driver quá 1 phút thì tự dừng, kể cả cảnh báo, mở app là chạy lại. Bật: vẫn chạy và cảnh báo khi mở app khác", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() })),
-            Ui.row(act, "Nhìn xa", "Soi thêm một ô nhỏ ở cuối đường để thấy xe ở xa. Hình rõ hơn nên máy làm việc nhiều hơn", Ui.switch(act, cfg.tele) { cfg.tele = it; cfg.save(); act.restartSource() }),
-            Ui.row(act, "Vạch làn xanh", "Hai dải xanh bám vạch của làn đang đi. Tự động: đo sức máy, máy yếu thì giảm nhịp hoặc tắt để dành sức cho nhận xe", Ui.seg(act, listOf("Tự động", "Bật", "Tắt"), cfg.lan) { cfg.lan = it; cfg.save(); LanMay.doiCheDo() }),
-            lanTinh,
-            Ui.row(act, "Nhận diện dải giữa hình", "Vật ở xa rõ hơn; vật sát đầu xe (dưới 3 m) bị cắt đáy", Ui.switch(act, cfg.roi) { cfg.roi = it; cfg.save() }),
-            Ui.row(act, "Giảm xử lý khi máy nóng", "Tự bỏ bớt một nửa số khung hình", Ui.switch(act, cfg.thermal) { cfg.thermal = it; cfg.save() }),
-            Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h). Cần Vạch làn xanh đang chạy và camera đã tự căn xong. Xi nhan lấy từ SK Light; không nối SK Light thì chuyển làn cũng báo",
+            *(if (cfg.isCar) emptyArray<View>() else arrayOf<View>(Ui.row(act, "Luôn chạy nền", "Tắt: rời SK Driver quá 1 phút thì tự dừng, kể cả cảnh báo, mở app là chạy lại. Bật: vẫn chạy và cảnh báo khi mở app khác", Ui.switch(act, cfg.alwaysBg) { cfg.alwaysBg = it; cfg.save() }))),
+            Ui.row(act, "Cảnh báo lệch làn", "Báo khi xe lấn vạch mà chưa bật xi nhan, từ tốc độ đã chọn (km/h). Camera phải tự căn xong mới báo. Xi nhan lấy từ SK Light; không nối SK Light thì chuyển làn cũng báo",
                 Ui.seg(act, listOf("Tắt", "40", "50", "60"), listOf(0, 40, 50, 60).indexOf(cfg.lech).coerceAtLeast(0)) { cfg.lech = listOf(0, 40, 50, 60)[it]; cfg.save() }),
-            xiTinh,
-            Ui.row(act, "Tự mở khi khởi động xe", "Cần quyền Hiện trên ứng dụng khác", Ui.soon(act)),
+            lanTinh, xiTinh,
             // bản CH Play không tự cập nhật (Google không cho phép); cập nhật qua CH Play
             *(if (BuildConfig.PLAY) emptyArray<View>() else arrayOf<View>(upRow)))
 

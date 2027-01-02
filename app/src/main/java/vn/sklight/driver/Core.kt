@@ -140,10 +140,11 @@ class Cfg(c: Context) {
     @Volatile var beep = sp.getBoolean("beep", true)
     @Volatile var voice = sp.getBoolean("voice", true)       // 0.7.0: đọc cảnh báo bằng giọng tiếng Việt
     @Volatile var sens = sp.getInt("sens", 1).coerceIn(0, 2) // 0.7.0: mức báo "Gần": 0 sớm, 1 tiêu chuẩn, 2 muộn
-    @Volatile var thermal = sp.getBoolean("thermal", true)
-    @Volatile var roi = sp.getBoolean("roi", true)           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
-    @Volatile var tele = sp.getBoolean("tele", true)         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
-    @Volatile var lan = sp.getInt("lan", 0).coerceIn(0, 2)      // 0.9.0: vạch làn xanh: 0 tự động theo sức máy, 1 luôn bật, 2 tắt
+    // 0.9.6: giảm xử lý khi máy nóng, nhận diện dải giữa, nhìn xa và vạch làn luôn bật, không còn nút trong Cài đặt (anh chốt 02/01/2027)
+    @Volatile var thermal = true
+    @Volatile var roi = true           // chỉ nhận diện dải giữa hình quanh chân trời (vật ở xa rõ hơn)
+    @Volatile var tele = true         // nhìn xa: xen kẽ một ô nhỏ quanh điểm cuối đường, giữ nguyên độ nét
+    @Volatile var lan = 1      // 0.9.0: vạch làn xanh: 0 tự động theo sức máy, 1 luôn bật, 2 tắt
     @Volatile var lech = sp.getInt("lech", 50)               // 0.9.5: cảnh báo lệch làn từ tốc độ này, 0 = tắt
     @Volatile var alwaysBg = sp.getBoolean("alwaysBg", false) // điện thoại: luôn chạy nền. Tắt (mặc định) thì rời màn hình SK Driver quá 1 phút là tự dừng
     /** Máy là màn hình xe / Android box (không có pin), nhận cùng cách với SK Light: luôn chạy nền, không cần công tắc. */
@@ -170,9 +171,9 @@ class Cfg(c: Context) {
     fun save() {
         sp.edit().putInt("src", src).putBoolean("auto", auto).putString("url1", url1).putString("url2", url2).putInt("ankFmt", ankFmt)
             .putFloat(k("horizon"), horizon).putFloat(k("vx"), vx).putFloat(k("laneK"), laneK).putFloat(k("camH"), camH).putFloat(k("vfov"), vfov).putFloat(k("front"), front).putBoolean("autoH2", autoH)
-            .putFloat("gap", gapSec).putInt("gapMode", gapMode).putInt("startKmh", startKmh).putBoolean("beep", beep).putBoolean("thermal", thermal)
+            .putFloat("gap", gapSec).putInt("gapMode", gapMode).putInt("startKmh", startKmh).putBoolean("beep", beep)
             .putBoolean("voice", voice).putInt("sens", sens)
-            .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putBoolean("roi", roi).putBoolean("tele", tele).putInt("lan", lan).putInt("lech", lech).putInt("kinds", kinds or 1).apply()
+            .putBoolean("gpu", gpu).putBoolean("link", link).putBoolean("alwaysBg", alwaysBg).putInt("lech", lech).putInt("kinds", kinds or 1).apply()
     }
 }
 

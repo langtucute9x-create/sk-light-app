@@ -70,9 +70,10 @@ object LanMay {
     private fun vong() {
         val d = doi; val cfg = Engine.cfg; val nh = nhip
         if (cfg.lan == 2) { tat("Đang tắt"); while (d == doi) Thread.sleep(500); return }
-        if (sp.getInt("lanDang", 0) >= 2) { tat("Đã tắt vì app từng dừng đột ngột ở phần này. Chọn lại Tự động hoặc Bật để thử lại"); while (d == doi) Thread.sleep(500); return }
+        if (sp.getInt("lanDangBan", 0) != BuildConfig.VERSION_CODE) sp.edit().putInt("lanDangBan", BuildConfig.VERSION_CODE).putInt("lanDang", 0).commit()
+        if (sp.getInt("lanDang", 0) >= 2) { tat("Đã tắt vì app từng dừng đột ngột ở phần này. Cập nhật bản mới thì app thử lại"); while (d == doi) Thread.sleep(500); return }
         val am = app.getSystemService(ActivityManager::class.java); val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        if (cfg.lan == 0 && mi.totalMem < 2_500_000_000L) { tat("Máy ít RAM nên tự tắt để dành sức cho nhận xe"); while (d == doi) Thread.sleep(500); return }
+        if (mi.totalMem < 2_500_000_000L) { tat("Máy ít RAM nên tự tắt để dành sức cho nhận xe"); while (d == doi) Thread.sleep(500); return }
         var daNap = false
         while (!nh.chay && d == doi) {
             if (!nh.yeu) tinh = "Đang đo sức máy"
