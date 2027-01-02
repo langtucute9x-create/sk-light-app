@@ -185,7 +185,7 @@ private fun dirText(d: String) = when (d) { "L" -> "Rẽ trái"; "R" -> "Rẽ ph
 /** Biển giới hạn tốc độ: vòng tròn viền đỏ. */
 @Composable
 private fun LimitSign(limit: Int, d: Dp) {
-    Box(Modifier.size(d).clip(CircleShape).background(Color.White).border(d / 9, LimitRed, CircleShape), contentAlignment = Alignment.Center) {
+    Box(danhDauBien().size(d).clip(CircleShape).background(Color.White).border(d / 9, LimitRed, CircleShape), contentAlignment = Alignment.Center) {
         Text("$limit", fontSize = (d.value * 0.4f).sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF14161C), fontFamily = Inter, maxLines = 1)
     }
 }

@@ -26,7 +26,7 @@ class DriverInService : Service() {
             try {
                 SA.init(this)
                 val b = m.data
-                DriverLink.onSignal(b.getInt("level", 0), b.getFloat("dist", -1f), b.getLong("cam", 0L), b.getLong("sent", 0L), false, b.getFloat("min", -1f))
+                DriverLink.onSignal(b.getInt("level", 0), b.getFloat("dist", -1f), b.getLong("cam", 0L), b.getLong("sent", 0L), false, b.getFloat("min", -1f), b.getInt("lech", 0))
                 val h0 = b.getBoolean("hien", false); if (h0 != DriverLink.hien) { DriverLink.hien = h0; LimitSign.sync() }
                 val to = m.replyTo
                 val lim = S.speedLimit.intValue

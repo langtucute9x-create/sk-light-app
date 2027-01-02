@@ -25,12 +25,13 @@ import kotlinx.coroutines.delay
  * Liên kết SK Driver (app cảnh báo khoảng cách, gói vn.sklight.driver, cùng máy).
  * SK Driver gửi broadcast đích danh khoảng 5 lần mỗi giây: level (0 không có vật, 1 an toàn, 2 gần, 3 quá gần, 4 chưa đủ tốc độ),
  * dist (mét), cam (lúc bắt đầu xử lý khung hình), sent (lúc gửi); hai mốc thời gian theo đồng hồ elapsedRealtime dùng chung của máy.
- * SK Light chỉ nháy đèn theo mức nhận được (loại cảnh báo 8 = quá gần, 9 = gần trong AlertBridge); mọi tính toán khoảng cách nằm ở SK Driver.
+ * SK Light chỉ nháy đèn theo mức nhận được (loại cảnh báo 8 = quá gần, 9 = gần, 10 = lệch làn trong AlertBridge); mọi tính toán khoảng cách nằm ở SK Driver.
  */
 object DriverLink {
     const val PKG = "vn.sklight.driver"
     val level = mutableIntStateOf(0)
     val dist = mutableFloatStateOf(-1f)
+    val lech = mutableIntStateOf(0)                // lệch làn (SK Driver 0.9.7 trở lên gửi): 0 không, 1 trái, 2 phải
     val minD = mutableFloatStateOf(-1f)            // khoảng cách tối thiểu SK Driver đang áp dụng (m); -1 = chưa cảnh báo / bản SK Driver cũ không gửi
     val lastAt = mutableLongStateOf(0L)            // lúc nhận tín hiệu gần nhất (elapsedRealtime); 0 = chưa nhận lần nào
     val hopMs = mutableIntStateOf(-1)              // SK Driver gửi -> SK Light nhận (làm mượt)
@@ -44,18 +45,18 @@ object DriverLink {
     @Volatile var hien = false
     fun showing() = hien && fresh()
 
-    /** Loại cảnh báo đang cần chạy theo SK Driver: 8 quá gần, 9 gần, 0 không. */
+    /** Loại cảnh báo đang cần chạy theo SK Driver: 8 quá gần, 9 gần, 10 lệch làn, 0 không. */
     fun kind(): Int {
         if ((!S.drvOn.value && !DriverSim.on.value) || lastAt.longValue == 0L) return 0
         val age = SystemClock.elapsedRealtime() - lastAt.longValue
         if (age > (if (S.drvLostOff.value) 3000 else 30000)) return 0
-        return when (level.intValue) { 3 -> 8; 2 -> 9; else -> 0 }
+        return if (level.intValue == 3) 8 else if (lech.intValue != 0 && S.drvLech.value && age <= 3000) 10 else if (level.intValue == 2) 9 else 0
     }
 
-    fun onSignal(lv: Int, d: Float, cam: Long, sent: Long, sim: Boolean = false, min: Float = -1f) {
+    fun onSignal(lv: Int, d: Float, cam: Long, sent: Long, sim: Boolean = false, min: Float = -1f, lan: Int = 0) {
         if (DriverSim.on.value != sim) return // đang mô phỏng thì bỏ qua tín hiệu thật (và ngược lại)
         val now = SystemClock.elapsedRealtime()
-        level.intValue = lv.coerceIn(0, 4); dist.floatValue = d; minD.floatValue = min; lastAt.longValue = now
+        level.intValue = lv.coerceIn(0, 4); lech.intValue = lan.coerceIn(0, 2); dist.floatValue = d; minD.floatValue = min; lastAt.longValue = now
         fun mix(old: Int, v: Long): Int { val x = v.coerceIn(0L, 5000L).toInt(); return if (old < 0) x else (old * 3 + x + 2) / 4 }
         if (sent in 1..now) hopMs.intValue = mix(hopMs.intValue, now - sent)
         if (cam in 1..now) camMs.intValue = mix(camMs.intValue, now - cam)
@@ -64,7 +65,7 @@ object DriverLink {
     }
 
     /** Hết mô phỏng: xóa tín hiệu giả, đèn về như cũ; tín hiệu thật (nếu có) sẽ tự cập nhật lại. */
-    fun endSim() { level.intValue = 0; dist.floatValue = -1f; lastAt.longValue = 0L; lastKind = 0; AlertBridge.refresh() }
+    fun endSim() { level.intValue = 0; lech.intValue = 0; dist.floatValue = -1f; lastAt.longValue = 0L; lastKind = 0; AlertBridge.refresh() }
 
     /** Công tắc trong trang Khoảng cách vừa đổi: xét lại cảnh báo ngay. */
     fun changed() { lastKind = kind(); AlertBridge.refresh() }
@@ -172,8 +173,8 @@ fun DriverBottom() {
         FoldTitle(Icons.Filled.NotificationsNone, "Cảnh báo khoảng cách", fold) { S.setFold(true, !fold) }
         Spacer(Modifier.height(4.dp))
         SwitchRow("Tự mở SK Driver", "Mở SK Light thì SK Driver tự mở theo để bắt đầu đo khoảng cách. Máy phải cài SK Driver.", S.drvAuto.value) { S.drvAuto.value = it; S.saveSettings() }
-        SwitchRow("Nháy đèn khi SK Driver báo", "Đèn đổi theo mức Gần và Quá gần do app SK Driver gửi sang.", S.drvOn.value) { S.drvOn.value = it; S.saveSettings(); DriverLink.changed() }
-        if (!fold) SwitchRow("Nhường cảnh báo rẽ", "Đang báo rẽ, báo biển hoặc quá tốc độ thì mức Gần chờ. Mức Quá gần luôn chen vào.", S.drvYield.value, S.drvOn.value) { S.drvYield.value = it; S.saveSettings(); DriverLink.changed() }
+        SwitchRow("Nháy đèn khi SK Driver báo", "Đèn đổi theo mức Gần, Quá gần và lệch làn do app SK Driver gửi sang.", S.drvOn.value) { S.drvOn.value = it; S.saveSettings(); DriverLink.changed() }
+        if (!fold) SwitchRow("Nhường cảnh báo rẽ", "Đang báo rẽ, báo biển hoặc quá tốc độ thì mức Gần và lệch làn chờ. Mức Quá gần luôn chen vào.", S.drvYield.value, S.drvOn.value) { S.drvYield.value = it; S.saveSettings(); DriverLink.changed() }
         if (!fold) SwitchRow("Tự trả đèn về cũ khi mất tín hiệu", "Sau 3 giây không nhận được tín hiệu. Tắt thì đèn giữ cảnh báo cuối tối đa 30 giây.", S.drvLostOff.value, S.drvOn.value) { S.drvLostOff.value = it; S.saveSettings(); DriverLink.changed() }
         if (!fold) Spacer(Modifier.height(2.dp))
         if (!fold) T("SK Light chỉ đổi đèn theo tín hiệu nhận được. Khoảng cách do SK Driver ước lượng bằng camera, là hỗ trợ tham khảo, không phải hệ thống an toàn.", 12, color = Grey)
@@ -181,6 +182,7 @@ fun DriverBottom() {
     if (S.drvFold.value) return
     DriverLevel(8, "Mức Quá gần", "Xe trước ở dưới khoảng cách tối thiểu.")
     DriverLevel(9, "Mức Gần", "Sắp chạm khoảng cách tối thiểu (còn cách chưa tới 15%).")
+    DriverLevel(10, "Lệch làn", "Xe lấn vạch mà chưa bật xi nhan. Cần SK Driver 0.9.7 trở lên.")
     Card { T("Mức An toàn và Chưa đủ tốc độ: đèn giữ nguyên.", 12, color = Grey) }
 }
 
@@ -192,6 +194,7 @@ private fun DriverLevel(kind: Int, title: String, sub: String) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { T(title, 15, FontWeight.ExtraBold); Hint(sub, 12) }
         }
+        if (kind == 10) SwitchRow("Nháy đèn khi lệch làn", "", S.drvLech.value, S.drvOn.value) { S.drvLech.value = it; S.saveSettings(); DriverLink.changed() }
         Spacer(Modifier.height(10.dp))
         ColorPick(kind)
         Spacer(Modifier.height(10.dp))

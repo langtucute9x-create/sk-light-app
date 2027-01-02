@@ -95,13 +95,14 @@ object S {
     val redCamWarn = mutableStateOf(false)                // báo camera vượt đèn đỏ
     val banWarn = mutableStateOf(false)                   // báo biển cấm (cấm vượt...)
     val limitChgWarn = mutableStateOf(false)              // báo giới hạn tốc độ giảm mạnh
-    val alertCol = mutableStateListOf(0, 0, 0, 2, 1, 2, 0, 0, 2, 0)   // màu đèn cảnh báo theo loại (chỉ số trong AlertBridge.PAL): 3 quá tốc độ, 4 camera, 5 camera đèn đỏ, 6 biển cấm, 7 giới hạn giảm
+    val alertCol = mutableStateListOf(0, 0, 0, 2, 1, 2, 0, 0, 2, 0, 1)   // màu đèn cảnh báo theo loại (chỉ số trong AlertBridge.PAL): 3 quá tốc độ, 4 camera, 5 camera đèn đỏ, 6 biển cấm, 7 giới hạn giảm
     val drvOn = mutableStateOf(false)                     // SK Driver (app cảnh báo khoảng cách): nháy đèn khi nhận mức Gần / Quá gần. Loại cảnh báo 8 = quá gần, 9 = gần
     val drvYield = mutableStateOf(true)                   // đang báo rẽ thì mức Gần chờ (Quá gần vẫn chen vào)
     val drvAuto = mutableStateOf(false)                   // mở SK Light thì tự mở SK Driver (máy đã cài SK Driver); mỗi lần mở app chỉ gọi một lần
     val drvLostOff = mutableStateOf(true)                 // mất tín hiệu SK Driver 3 giây thì trả đèn về (tắt: giữ cảnh báo cuối tối đa 30 giây)
-    val drvStyle = mutableStateListOf(0, 0)               // kiểu nháy của loại 8, 9: 0 chớp, 1 thở
-    val alertZone = mutableStateListOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  // khu nháy riêng từng loại cảnh báo (3..7): 0 = cả xe, 1 = khu vực 1, 2 = khu vực 2
+    val drvStyle = mutableStateListOf(0, 0, 0)            // kiểu nháy của loại 8, 9, 10: 0 chớp, 1 thở
+    val drvLech = mutableStateOf(true)                    // nháy đèn khi SK Driver báo lệch làn (loại 10)
+    val alertZone = mutableStateListOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  // khu nháy riêng từng loại cảnh báo (3..7): 0 = cả xe, 1 = khu vực 1, 2 = khu vực 2
     val camDist = mutableIntStateOf(300)                  // báo camera khi còn tới (m)
     val speedWarn = mutableStateOf(false)                 // nháy đỏ khi quá tốc độ
     val idleDelay = mutableIntStateOf(10)                 // số giây không chạm trước khi vào màn hình chờ
@@ -215,10 +216,10 @@ object S {
         camDist.intValue = kho.so("camDist", 300).coerceIn(100, 300)
         // khu nháy: trước 1.4.64 dùng chung một giá trị (speedZone) cho mọi cảnh báo; lần đầu lên bản mới thì chép giá trị đó cho từng loại
         val az = kho.chuoi("alertZone").split(",").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until 10) alertZone[i] = (if (az.size >= 8 && i < az.size) az[i] else if (i < 8) kho.so("speedZoneB", 0) else 0).coerceIn(0, 2)
-        drvOn.value = kho.co("drvOn", false); drvYield.value = kho.co("drvYield", true); drvLostOff.value = kho.co("drvLostOff", true); drvAuto.value = kho.co("drvAuto", false)
-        kho.chuoi("drvStyle").split(",").mapNotNull { it.toIntOrNull() }.take(2).forEachIndexed { i, v -> drvStyle[i] = v.coerceIn(0, 1) }
-        kho.chuoi("alertCol").split(",").mapNotNull { it.toIntOrNull() }.let { l -> if (l.size >= 8) for (i in 0 until minOf(l.size, 10)) alertCol[i] = l[i].coerceIn(0, 6) }
+        for (i in 0 until 11) alertZone[i] = (if (az.size >= 8 && i < az.size) az[i] else if (i < 8) kho.so("speedZoneB", 0) else 0).coerceIn(0, 2)
+        drvOn.value = kho.co("drvOn", false); drvLech.value = kho.co("drvLech", true); drvYield.value = kho.co("drvYield", true); drvLostOff.value = kho.co("drvLostOff", true); drvAuto.value = kho.co("drvAuto", false)
+        kho.chuoi("drvStyle").split(",").mapNotNull { it.toIntOrNull() }.take(3).forEachIndexed { i, v -> drvStyle[i] = v.coerceIn(0, 1) }
+        kho.chuoi("alertCol").split(",").mapNotNull { it.toIntOrNull() }.let { l -> if (l.size >= 8) for (i in 0 until minOf(l.size, 11)) alertCol[i] = l[i].coerceIn(0, 6) }
         speedZone.intValue = kho.so("speedZoneB", 0)       // khóa mới từ 0.5.23: mặc định đổi sang cả xe
         kho.chuoi("bri").split(",").mapNotNull { it.toIntOrNull() }.forEachIndexed { i, v -> if (i < 3) bri[i] = v.coerceIn(0, 100) }
         on.value = kho.co("on", true)
@@ -275,7 +276,7 @@ object S {
         dat("invert2", invert.value); dat("speedZoneB", speedZone.intValue); dat("speedWarn", speedWarn.value)
         dat("camWarn", camWarn.value); dat("redCamWarn", redCamWarn.value); dat("banWarn", banWarn.value)
         dat("limitChgWarn", limitChgWarn.value); dat("camDist", camDist.intValue); dat("alertZone", alertZone.joinToString(","))
-        dat("alertCol", alertCol.joinToString(",")); dat("drvOn", drvOn.value); dat("drvYield", drvYield.value)
+        dat("alertCol", alertCol.joinToString(",")); dat("drvOn", drvOn.value); dat("drvLech", drvLech.value); dat("drvYield", drvYield.value)
         dat("drvLostOff", drvLostOff.value); dat("drvAuto", drvAuto.value); dat("drvStyle", drvStyle.joinToString(","))
         dat("warnOn", warnOn.value); dat("turnStyle", turnStyle.intValue); dat("turnFlip", turnFlip.value)
         dat("turnDir", turnDir.intValue); dat("txTurnRev", txTurnRev.value); dat("turnFx", turnFx.intValue)

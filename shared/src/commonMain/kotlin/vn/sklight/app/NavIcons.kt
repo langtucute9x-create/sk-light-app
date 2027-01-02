@@ -100,7 +100,7 @@ fun SpeedSign(limit: Int, d: Dp, over: Boolean = false) {
     val fx = Fx
     val red = Color(0xFFE5202E)
     Box(
-        (if (fx) Modifier.size(d).shadow(d * 0.10f, CircleShape, ambientColor = Color.Black, spotColor = if (over) red else Color.Black) else Modifier.size(d).clip(CircleShape))
+        danhDauBien().then(if (fx) Modifier.size(d).shadow(d * 0.10f, CircleShape, ambientColor = Color.Black, spotColor = if (over) red else Color.Black) else Modifier.size(d).clip(CircleShape))
             .drawBehind {
                 val r = size.minDimension / 2f
                 val ring = r * 0.22f

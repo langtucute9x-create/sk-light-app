@@ -32,6 +32,15 @@ class CanhBaoTest {
         g.qua(3000); assertEquals(3, S.alertKind.intValue); assertTrue(AlertBridge.lit(1)); val n = hop.daGui.size; g.qua(1000); assertTrue(hop.daGui.size > n, "đèn phải nháy liên tục")
         g.qua(12_000); assertFalse(Sim.running.value); assertEquals(0, S.alertKind.intValue)
     }
+    @Test fun lechLanNhayCamRoiVeCu() {
+        var can = 10; AlertBridge.baoDriver = { can }
+        try {
+            AlertBridge.refresh(); g.qua(50); assertEquals(10, S.alertKind.intValue); assertEquals(0xFF4000, AlertBridge.colorOf(10)); assertTrue(AlertBridge.lit(1) && AlertBridge.lit(2))
+            val n = hop.daGui.size; g.qua(1000); assertTrue(hop.daGui.size > n, "đèn phải nháy liên tục")
+            AlertBridge.nav("L", 90, "", "maps"); g.qua(50); assertEquals(1, S.alertKind.intValue, "nhường báo rẽ"); AlertBridge.navOff(); g.qua(50); assertEquals(10, S.alertKind.intValue)
+            can = 8; g.qua(700); assertEquals(8, S.alertKind.intValue, "quá gần chen trước"); can = 0; g.qua(700); assertEquals(0, S.alertKind.intValue)
+        } finally { AlertBridge.baoDriver = { 0 }; AlertBridge.refresh(); g.qua(50) }
+    }
     @Test fun iphoneMoPhongKhongNhayDenThat() {
         Cong.ban = Ban.IPHONE; assertEquals(listOf(3), loaiMoPhong().map { it.second }); hop.daGui.clear()
         Sim.start(3); g.qua(6000); assertTrue(Sim.speed.floatValue > Sim.LIMIT); assertEquals(0, S.alertKind.intValue); assertTrue(hop.daGui.isEmpty())

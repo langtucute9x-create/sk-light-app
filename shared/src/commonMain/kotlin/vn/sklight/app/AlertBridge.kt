@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
  * Cảnh báo bằng đèn, chỉ dùng lệnh màu (01).
  * Sắp rẽ trái / phải: hiệu ứng vàng của hộp (Trôi đa sắc kiểu 3) chạy theo hướng rẽ. Quá tốc độ: khu được chọn (mặc định cả xe) nháy đỏ.
  * Loại cảnh báo: 0 không, 1 rẽ trái, 2 rẽ phải, 3 quá tốc độ, 4 camera, 5 camera đèn đỏ, 6 biển cấm, 7 giới hạn tốc độ giảm,
- * 8 quá gần xe trước, 9 gần xe trước (hai loại này lấy từ app SK Driver, xem DriverLink).
+ * 8 quá gần xe trước, 9 gần xe trước, 10 lệch làn (ba loại này lấy từ app SK Driver, xem DriverLink).
  */
 object AlertBridge {
     private var kind = 0
@@ -31,7 +31,7 @@ object AlertBridge {
             evaluate()
         }
     }
-    /** SK Driver đang cần báo gì: 8 quá gần, 9 gần, 0 không. Chỉ Android gán. */
+    /** SK Driver đang cần báo gì: 8 quá gần, 9 gần, 10 lệch làn, 0 không. Chỉ Android gán. */
     var baoDriver: () -> Int = { 0 }
     /** Công tắc báo khoảng cách vừa đổi (Android: DriverLink xét lại). */
     var driverDoi: () -> Unit = {}
@@ -50,7 +50,7 @@ object AlertBridge {
     /** Khu [zone] (1 hoặc 2) có đang nháy trong cảnh báo hiện tại không. */
     fun lit(zone: Int): Boolean = when (S.alertKind.intValue) {
         1, 2 -> true
-        3, 4, 5, 6, 7, 8, 9 -> S.alertZone[S.alertKind.intValue] == 0 || S.alertZone[S.alertKind.intValue] == zone
+        3, 4, 5, 6, 7, 8, 9, 10 -> S.alertZone[S.alertKind.intValue] == 0 || S.alertZone[S.alertKind.intValue] == zone
         else -> false
     }
 
@@ -63,11 +63,11 @@ object AlertBridge {
     // Đỏ, xanh lá, xanh dương, trắng là màu thuần nên chắc; vàng, cam, tím trên đèn thật chưa kiểm chứng.
     val PAL = intArrayOf(0xFFFF00, 0xFF4000, 0xFF0000, 0x00FF00, 0x0000FF, 0x8C01FC, 0xFFFFFF)
     val PAL_SHOW = intArrayOf(0xFFC400, 0xFF8A00, 0xFF2D2D, 0x22C55E, 0x3B82F6, 0xA855F7, 0xFFFFFF)
-    fun showOf(k: Int): Int = PAL_SHOW[S.alertCol[k.coerceIn(0, 9)].coerceIn(0, PAL_SHOW.size - 1)]
+    fun showOf(k: Int): Int = PAL_SHOW[S.alertCol[k.coerceIn(0, 10)].coerceIn(0, PAL_SHOW.size - 1)]
     val PAL_NAMES = listOf("Vàng", "Cam", "Đỏ", "Xanh lá", "Xanh dương", "Tím", "Trắng")
     /** Khu nháy của loại cảnh báo [k]: 0 cả xe, 1, 2. */
-    fun zoneOf(k: Int): Int = S.alertZone[k.coerceIn(0, 9)]
-    fun colorOf(k: Int): Int = PAL[S.alertCol[k.coerceIn(0, 9)].coerceIn(0, PAL.size - 1)]
+    fun zoneOf(k: Int): Int = S.alertZone[k.coerceIn(0, 10)]
+    fun colorOf(k: Int): Int = PAL[S.alertCol[k.coerceIn(0, 10)].coerceIn(0, PAL.size - 1)]
     private var evKind = 0
     private var evUntil = 0L
     private val evLast = LongArray(8)
@@ -105,9 +105,9 @@ object AlertBridge {
             if (S.navDir.value == "R") turn = 2
         }
         if (turn == 0) expiredKind = 0
-        // SK Driver: Quá gần (8) chen trước mọi cảnh báo; Gần (9) nhường báo rẽ, biển và quá tốc độ khi bật "Nhường cảnh báo rẽ"
+        // SK Driver: Quá gần (8) chen trước mọi cảnh báo; Gần (9) và lệch làn (10) nhường báo rẽ, biển và quá tốc độ khi bật "Nhường cảnh báo rẽ"
         val dk = if (simK == 0) baoDriver() else 0
-        if (dk == 8 || (dk == 9 && !S.drvYield.value)) return dk
+        if (dk == 8 || (dk != 0 && !S.drvYield.value)) return dk
         if (turn != 0 && turn != expiredKind) return turn
         if (gio() < evUntil) return evKind
         // Quá tốc độ: vượt giới hạn quá 3 km/h thì báo, xuống bằng giới hạn thì tắt
@@ -234,8 +234,8 @@ object AlertBridge {
         // quá tốc độ: tự xét lại theo từng nhịp nháy, để GPS mất sóng (không còn số mới báo về) thì cảnh báo cũng tắt
         // SK Driver (8, 9) cũng tự xét lại theo nhịp: mất tín hiệu hoặc đổi mức thì dừng / đổi ngay
         if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
-        // kiểu Thở (chỉ loại 8, 9): màu sáng dần rồi tối dần theo 14 nấc, mỗi nấc 130 ms
-        val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
+        // kiểu Thở (chỉ loại 8, 9, 10): màu sáng dần rồi tối dần theo 14 nấc, mỗi nấc 130 ms
+        val breathe = kind in 8..10 && S.drvStyle[kind - 8] == 1
         var f = 1f
         if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
         val on = if (breathe) f >= 0.5f else !S.alertPhase.value
@@ -256,7 +256,7 @@ object AlertBridge {
             val k1 = if (S.zone.intValue == 0) S.bri[0] else S.bri[1]
             S.ble.send(Protocol.bright(true, false, k1, if (breathe) (f * 100).toInt() else if (on) 100 else 0), 1, true)
         } else S.ble.send(Protocol.color(z == 0, c1, c2, S.invert.value), 2)
-        tick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
+        tick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else if (kind == 10) 300L else EV[kind]?.get(1) ?: 250L)
     }
 
     // ===== hộp ATW / RCH (lệnh chữ): cảnh báo bằng lệnh của Tx; nhóm đồng bộ nhận theo (Group.mirror) =====
@@ -289,18 +289,18 @@ object AlertBridge {
     private fun txTickChay() {
         if (!txOn || kind < 3) return
         if ((kind == 3 || kind >= 8) && wanted() != kind) { evaluate(); return }
-        val breathe = (kind == 8 || kind == 9) && S.drvStyle[kind - 8] == 1
+        val breathe = kind in 8..10 && S.drvStyle[kind - 8] == 1
         var f = 1f
         if (breathe) { step = (step + 1) % 14; f = (if (step <= 7) step else 14 - step) / 7f }
         val on = if (breathe) f >= 0.5f else !S.alertPhase.value
         S.alertPhase.value = on
         val v = hex6(if (breathe) dimRgb(colorOf(kind), f) else if (on) colorOf(kind) else 0)
-        when (S.alertZone[kind.coerceIn(0, 9)]) {
+        when (S.alertZone[kind.coerceIn(0, 10)]) {
             1 -> tsend("<10$v>")
             2 -> tsend("<09$v>")
             else -> tsend("<06$v>")
         }
-        txTick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else EV[kind]?.get(1) ?: 250L)
+        txTick.sau(if (breathe) 130L else if (kind == 8) 200L else if (kind == 9) 400L else if (kind == 10) 300L else EV[kind]?.get(1) ?: 250L)
     }
 
     private fun txStop() {

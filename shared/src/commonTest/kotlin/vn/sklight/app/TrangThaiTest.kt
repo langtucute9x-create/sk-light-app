@@ -27,7 +27,7 @@ class TrangThaiTest {
             S.docCaiDat(); S.saveSettings()
             for ((ten, v) in cu) {
                 val moi = k.d[ten]
-                if (v is String && ten == "boxPos") assertTrue((moi as String).startsWith(v), "$ten: $moi") else assertEquals(v, moi, ten)
+                if (v is String && ten in listOf("boxPos", "alertZone", "alertCol", "drvStyle")) assertTrue((moi as String).startsWith(v), "$ten: $moi") else assertEquals(v, moi, ten)
             }
         } finally { k.d.clear(); k.d.putAll(truoc); S.customs.clear(); S.pins.clear(); Theme.style.intValue = Theme.GLASS }
     }

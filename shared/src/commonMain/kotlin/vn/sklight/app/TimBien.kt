@@ -63,6 +63,28 @@ object TimBien {
         return found.sortedByDescending { it.first }.take(8).map { it.second }
     }
 
+    /** Các mảng đỏ lớn (bong bóng Vietmap khi chạy quá tốc độ: cả nền chuyển đỏ), to đứng trước: (trái, trên, phải, dưới). */
+    fun mangDo(px: IntArray, w: Int, h: Int): List<IntArray> {
+        val cell = 4; val cw = w / cell; val ch = h / cell
+        val on = BooleanArray(cw * ch) { i -> val x = i % cw * cell; val y = i / cw * cell; do_(px[(y + 2) * w + x + 2]) && do_(px[(y + 1) * w + x + 1]) }
+        val ra = ArrayList<Pair<Int, IntArray>>()
+        for (i in on.indices) {
+            if (!on[i]) continue
+            var x0 = cw; var y0 = ch; var x1 = 0; var y1 = 0; var n = 0
+            val st = ArrayDeque<Int>(); st.add(i); on[i] = false
+            while (st.isNotEmpty()) {
+                val k = st.removeLast(); val x = k % cw; val y = k / cw; n++
+                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+                for ((dx, dy) in KE) { val nx = x + dx; val ny = y + dy; if (nx in 0 until cw && ny in 0 until ch && on[ny * cw + nx]) { on[ny * cw + nx] = false; st.add(ny * cw + nx) } }
+            }
+            val bw = x1 - x0 + 1; val bh = y1 - y0 + 1
+            if (bw < 6 || bh < 6 || maxOf(bw, bh) < 12 || bw > cw / 2 || n * 100 < bw * bh * 40) continue
+            ra.add(n to intArrayOf(x0 * cell, y0 * cell, (x1 + 1) * cell, (y1 + 1) * cell))
+        }
+        return ra.sortedByDescending { it.first }.take(2).map { it.second }
+    }
+    private val KE = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
     /** Loại của biển không có số: 0 viền không tròn, 1 cấm dừng đỗ, 4 camera, 5 camera đèn đỏ, 6 cấm vượt; kèm phần nghìn điểm đỏ trong ruột. */
     fun loai(w: Int, h: Int, r: IntArray, diem: (Int, Int) -> Int): Pair<Int, Int> {
         val cx = (r[0] + r[2]) / 2f; val cy = (r[1] + r[3]) / 2f; val rad = minOf(r[2] - r[0], r[3] - r[1]) / 2f

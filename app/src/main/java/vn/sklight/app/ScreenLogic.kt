@@ -124,8 +124,8 @@ object ScreenLogic {
             val rects = ArrayList<Rect>()
             for ((wi, w) in snap.wins.withIndex()) {
                 val p = w.pkg
-                val isMap = NavListener.isMapApp(p)
-                if (!test && !isMap) continue
+                val isMap = NavListener.isMapApp(p) && !laBongBong(w)
+                if (!test && !isMap) { if (p.contains("vietmap")) docBong(snap, wi, now); continue }
                 if (shown.isEmpty()) shown = p
                 if (isMap && mapPkg.isEmpty()) mapPkg = p
                 if (isMap) { val wb = w.rect; if (!wb.isEmpty) { rects.add(wb); if (f.win == null) f.win = wb } }
@@ -137,12 +137,94 @@ object ScreenLogic {
                 SA.screenLines.clear()
                 SA.screenLines.addAll(out.take(80))
             }
+            if (mapPkg.isEmpty()) quetBong(now)
             if (mapPkg.isNotEmpty()) {
                 if (Samples.on.value) lastDescs = f.descs.indices.joinToString(" ; ") { i -> val q = f.rcs[i]; "${f.descs[i]} @${q.left},${q.top} ${q.width()}x${q.height()}" }.take(1500)
                 mapRects = rects; process(mapPkg, f, now)
             }
         } catch (t: Throwable) { /* bỏ qua một lần đọc lỗi */ }
     }
+
+    // ---- bong bóng nổi của Vietmap Live khi đang mở app khác (1.4.278, ảnh chủ dự án gửi 02/01/2027), xem [BongBong] ----
+    private var bongChu = 0L          // lần cuối đọc được bong bóng bằng chữ: khi đó khỏi chụp màn hình
+    private var bongQuet = 0L
+    private var bongHut = 0
+    internal var bongO: Rect? = null          // chỗ bong bóng lần trước, kể cả khi nền chuyển đỏ cũng đọc lại đúng chỗ này
+    private var coVietmap = false; private var coVietmapAt = 0L
+
+    /** Cửa sổ nhỏ của Vietmap nằm đè lên app khác là bong bóng, không phải bản đồ. */
+    private fun laBongBong(w: SWin): Boolean {
+        val m = app?.resources?.displayMetrics ?: return false
+        return w.pkg.contains("vietmap") && !w.rect.isEmpty && w.rect.width().toLong() * w.rect.height() < m.widthPixels.toLong() * m.heightPixels * 15 / 100
+    }
+    private fun docBong(snap: Snap, wi: Int, now: Long) {
+        val ns = snap.nodes.filter { it.win == wi && (it.text.isNotEmpty() || it.desc.isNotEmpty()) }
+        val k = BongBong.doc(ns.map { BongBong.Chu(it.text.ifEmpty { it.desc }, it.rect.left, it.rect.top, it.rect.right, it.rect.bottom) })
+            ?: BongBong.docDong(ns.flatMap { it.text.ifEmpty { it.desc }.split('\n') }.map { it.trim() }.filter { it.isNotEmpty() })
+        if (k != null) { bongChu = now; dungBong(k, true) } else bongO = snap.wins[wi].rect
+    }
+    private fun dungBong(k: BongBong.Kq, chu: Boolean) {
+        if (k.gioiHan > 0 && (chu || confirmLimit(k.gioiHan))) Limit.setScreen(k.gioiHan)
+        if (k.sapToi > 0 && k.con >= 0) fireCard(7, k.con, k.sapToi, "bong bóng Vietmap")
+        if (!chu) for (o in k.hinh) fireCard(4, o[0], 0, "bong bóng Vietmap")
+        SA.ocrNote.value = "bong bóng Vietmap (${if (chu) "chữ" else "ảnh"}): giới hạn ${k.gioiHan}, tốc độ ${k.tocDo}, sắp tới ${k.sapToi} còn ${k.con} m" + (if (!chu && k.hinh.isNotEmpty()) ", camera ${k.hinh[0][0]} m" else "")
+        info()
+    }
+    /** Bong bóng không lộ chữ: chụp màn hình, tìm biển viền đỏ rồi đọc cột chữ bên dưới. Chỉ chạy khi máy có Vietmap và xe đang lăn bánh. */
+    private fun quetBong(now: Long) {
+        if (Build.VERSION.SDK_INT < 30 || now - bongChu < 6000 || now - bongQuet < (if (bongO != null) 2500L else 5000L)) return
+        val c = app ?: return; val s = src ?: return
+        if (coVietmapAt == 0L || now - coVietmapAt > 600_000L) {
+            coVietmapAt = now
+            coVietmap = try { c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0).any { it.activityInfo.packageName.contains("vietmap") } } catch (_: Throwable) { false }
+        }
+        if (!SA.screenOn.value && (!coVietmap || S.carSpeed() < 3)) return
+        bongQuet = now
+        s.shot { bmp -> if (bmp != null) try { timBong(bmp) { k -> if (k != null) dungBong(k, false) } } catch (_: Throwable) {} }
+    }
+    /** Đọc bong bóng trong ảnh cả màn hình; null = không thấy. */
+    internal fun timBong(bmp: Bitmap, xong: (BongBong.Kq?) -> Unit) {
+        val cho = ArrayList<Rect>(); var daTim = false
+        bongO?.let { cho.add(it) }
+        // vùng đọc quanh biển đủ rộng cho cả bốn kiểu: tốc độ có thể ở dưới, bên trái hoặc bên phải biển
+        fun tim() {
+            daTim = true
+            for (r in timDo(bmp, TimBien::mangDo)) { val m = minOf(r.width(), r.height()) / 8; cho.add(Rect(r.left - m, r.top - m, r.right + m, r.bottom + m)) }          // đang chạy quá: cả nền bong bóng đỏ
+            for (r in findRedRings(bmp).filter { !bienNha(it) }.sortedByDescending { it.width() }.take(3)) {
+                val d = r.width()
+                cho.add(Rect(r.left - d / 6, r.top - d / 8, r.right + d / 6, r.bottom + d * 11 / 2))          // kiểu cột dọc: cắt hẹp để không lẫn nhãn "VIETMAP LIVE" nằm dọc
+                cho.add(Rect(r.left - d / 6, r.top - d / 6, r.right + d * 3 / 2, r.bottom + d * 2))          // kiểu ô vuông, cũng tránh nhãn nằm dọc
+                cho.add(Rect(r.left - d * 27 / 10, r.top - d, r.right + d * 7 / 2, r.bottom + d * 6))
+            }
+        }
+        fun thu(i: Int) {
+            if (i >= cho.size && !daTim) tim()
+            if (i >= cho.size) { if (bongO != null && ++bongHut >= 3) { bongO = null; bongHut = 0 }; xong(null); return }
+            val c = crop(bmp, cho[i]) ?: return thu(i + 1)
+            val z = (1000f / maxOf(c.width, c.height)).coerceIn(1f, 3f)
+            val to = Bitmap.createScaledBitmap(c, (c.width * z).toInt(), (c.height * z).toInt(), true)
+            recognizer.process(InputImage.fromBitmap(to, 0)).addOnSuccessListener { t ->
+                val k = BongBong.doc(t.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { b -> BongBong.Chu(l.text, b.left, b.top, b.right, b.bottom) } })
+                if (k == null) return@addOnSuccessListener thu(i + 1)
+                bongO = cho[i]; bongHut = 0
+                xong(k.copy(hinh = k.hinh.filter { laCamera(to, it) }))
+            }.addOnFailureListener { thu(i + 1) }
+        }
+        thu(0)
+    }
+    /** Hình nằm trên số mét là đĩa cam có máy quay trắng = camera. */
+    private fun laCamera(b: Bitmap, o: List<Int>): Boolean {
+        val r = o[3] * 3 / 2; var cam = 0; var tot = 0
+        for (y in o[2] - r * 4 / 3..o[2] + r step 2) for (x in o[1] - r..o[1] + r step 2) {
+            if (x !in 0 until b.width || y !in 0 until b.height) continue
+            val c = b.getPixel(x, y); val cr = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255; tot++
+            if (cr >= 170 && g in 90..190 && bl < 110 && cr - g >= 35 && g - bl >= 40) cam++
+        }
+        return tot > 0 && cam * 100 / tot >= 20
+    }
+    /** Biển do chính SK Light vẽ (biển nổi, hoặc biển trong các trang khi app đang hiện): không đọc lại, kẻo số tham khảo thành số chắc. */
+    private fun bienNha(r: Rect): Boolean = LimitSign.rect?.contains(r.centerX(), r.centerY()) == true ||
+        S.uiStarted && BienNha.vung.values.any { r.centerX() in it[0]..it[2] && r.centerY() in it[1]..it[3] }
 
     private fun process(pkg: String, f: Found, now: Long) {
         var dist = NavParser.findDist(f.instr)
@@ -581,13 +663,14 @@ object ScreenLogic {
     }
 
     /** Tìm vùng viền đỏ hình vuông (biển tròn) có ruột sáng. Chạy trên ảnh thu nhỏ, trả về hình chữ nhật theo toạ độ ảnh gốc. */
-    private fun findRedRings(b: Bitmap): List<Rect> {
+    private fun findRedRings(b: Bitmap): List<Rect> = timDo(b, TimBien::vanh)
+    private fun timDo(b: Bitmap, cach: (IntArray, Int, Int) -> List<IntArray>): List<Rect> {
         val sc = (b.width / 720f).coerceAtLeast(1f)
         val w = (b.width / sc).toInt(); val hh = (b.height / sc).toInt()
         val s = Bitmap.createScaledBitmap(b, w, hh, true)
         val px = IntArray(w * hh); s.getPixels(px, 0, w, 0, 0, w, hh)
         if (s !== b) s.recycle()          // ảnh thu nhỏ chỉ cần tới đây; quét 2,5 giây một lần nên trả bộ nhớ ngay
-        return TimBien.vanh(px, w, hh).map { Rect((it[0] * sc).toInt(), (it[1] * sc).toInt(), (it[2] * sc).toInt(), (it[3] * sc).toInt()) }
+        return cach(px, w, hh).map { Rect((it[0] * sc).toInt(), (it[1] * sc).toInt(), (it[2] * sc).toInt(), (it[3] * sc).toInt()) }
     }
 
     private fun crop(b: Bitmap, r: Rect): Bitmap? {
