@@ -3,13 +3,13 @@ Kết nối hộp đèn qua Bluetooth	Có	Có	Có
 Chạy nền, tự kết nối khi bật máy	Một phần	Một phần	Có	
 Tự mở app khi khởi động xe	Không	Không	Có	
 Hộp phụ: ghép nối, thử, số lượng, vị trí	Có	Có	Có	
-Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Điều khiển nhiều hộp cùng lúc (nhóm hộp)	Có	Có	Có	
 Chọn loại xe	Có	Có	Có	
 Cài đặt nhà máy, khôi phục cài đặt gốc	Có	Có	Có	
 Nâng cấp phần mềm hộp (nạp CAN)	Có	Có	Có	iPhone: phần nạp của app đã nạp đạt 3 lượt vào hộp bàn qua máy tính (2/1/2027), có một lượt ngắt giữa chừng; còn phải nạp thử bằng iPhone thật. CH Play và APK: sửa lỗi nạp xong không đọc lại trạng thái xe, chưa phát hành
 Báo có firmware CAN mới	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Nâng cấp phần mềm RF của hộp (tệp .ufw)	Có	Có	Có	CH Play và APK: đã ghép vào nhánh thử 2/1/2027, chỉ hiện trong chế độ nghiên cứu; 2/1 nạp thử hộp CTH2-10: hộp từ chối vì khóa của tệp không khớp, CHƯA nạp trọn lần nào, chưa phát hành. iPhone: chưa có, làm sau khi Android nạp đạt
-Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	CH Play và APK: đã sửa ở nhánh thử, chưa phát hành. iPhone: đã có trong bản cài thử
+Chế độ màu, hiệu ứng có sẵn	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã thử máy thật đạt (2/1/2027)
 Chế độ tự tạo chạy bằng app	Có	Có	Có	
 Hướng ánh sáng chạy, hiệu ứng đuổi	Có	Có	Có	
 Nháy theo nhạc	Có	Có	Có	
@@ -19,7 +19,7 @@ Chế độ Demo (dùng thử không cần hộp)	Có	Có	Có
 Hiệu ứng chào mừng khi mở cửa lái	Có	Có	Có	
 Lời chào khi lên xe	Không	Không	Có	Phần ngôn ngữ khác tiếng Việt: đã sửa ở nhánh thử, APK chưa phát hành
 Tự báo thời tiết khi lên xe	Không	Không	Có	
-Nói "Đã kết nối", "Đã ngắt kết nối"	Có	Có	Có	iPhone: đã có trong bản cài thử, còn phải nghe trên máy thật. Phần ngôn ngữ khác: CH Play và APK chưa phát hành
+Nói "Đã kết nối", "Đã ngắt kết nối"	Có	Có	Có	iPhone: đã thử máy thật đạt (2/1/2027). Phần ngôn ngữ khác: CH Play chưa phát hành
 ACC (bật / tắt máy)	Có	Có	Có	
 Tốc độ xe (km/h)	Có	Có	Có	
 Số xe P / R / N / D	Có	Có	Có	
@@ -67,15 +67,15 @@ Biểu tượng SK Light Mic (phím NAV / trợ lý)	Không	Không	Có
 Giao diện, ngôn ngữ, vị trí menu	Có	Có	Có	
 Cẩm nang sử dụng, bảo hành	Có	Có	Có	
 Trợ lý giọng nói (lệnh đèn, hỏi tính năng)	Có	Có	Có	iPhone: lệnh đèn đã chạy trên máy thật (2/1/2027), hỏi tính năng chưa thử
-Trợ lý AI "Chuyên sâu"	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
-Trả lời bằng tiếng nói	Có	Có	Có	iPhone: giọng đã nghe trên máy thật (2/1/2027), ba mức tốc độ còn phải nghe thử
+Trợ lý AI "Chuyên sâu"	Có	Có	Có	
+Trả lời bằng tiếng nói	Có	Có	Có	
 Gọi "SK ơi"	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
 Android Auto	Có	Không	Có	
 CarPlay	Không	Làm sau	Không	Làm sau. Xin quyền sau khi Apple trả lời tên công ty
-Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	iPhone: đã làm, chưa thử máy thật
+Kiểm tra lỗi (gửi ảnh, video, thử đèn)	Có	Có	Có	
 Khu kiểm tra, chế độ nghiên cứu	Có	Có	Có	CH Play: đã làm ở nhánh thử, chờ phát hành. iPhone: đã làm, chưa thử máy thật
 Cập nhật app	Qua cửa hàng	Qua cửa hàng	Tự tải trong app	
-Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật. Mỗi hộp một mã, hộp thứ hai dùng lại thông tin đã khai: đã làm ở nhánh thử, chờ SK Core bản thật
+Nhập mã tem 6 ký tự	Có	Có	Có	CH Play: chờ phát hành. iPhone: kích hoạt đạt trên máy thật (2/1/2027). Mỗi hộp một mã, hộp thứ hai dùng lại thông tin đã khai: đã làm ở nhánh thử, chờ SK Core bản thật
 Bỏ qua thông tin khách 5 lần	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), mô phỏng trên máy tính đạt, còn phải thử máy thật
 Mã đại lý 30 phút	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), chưa thử trên iPhone
 Xóa kích hoạt hộp	Có	Có	Có	CH Play: chờ phát hành. iPhone: đã làm, SK Core bản thật đã có (2/1/2027), chưa thử trên iPhone
