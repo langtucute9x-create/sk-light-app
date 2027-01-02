@@ -201,7 +201,9 @@ object ScreenLogic {
         }
         if (sp != null) spdAt = now
         S.appSpeed.intValue = sp ?: -1
-        if (f.sign == null && Build.VERSION.SDK_INT >= 30 && now - lastScan > 2500L) { lastScan = now; scanScreen() }
+        // Gofa cho sẵn ô biển tốc độ nhưng biển camera thì vẽ thẳng lên bản đồ: vẫn phải quét, và khi không đi theo chỉ đường thì đây cũng là chỗ đọc biển tốc độ
+        val canQuet = f.sign == null || dist < 0 || S.camWarn.value || S.redCamWarn.value || S.banWarn.value || S.limitChgWarn.value
+        if (canQuet && Build.VERSION.SDK_INT >= 30 && now - lastScan > 2500L) { lastScan = now; scanScreen() }
         Limit.update()
         if (dist < 0) { AlertBridge.refresh(); info(); return }
         val changed = f.road != lastRoad
@@ -211,6 +213,7 @@ object ScreenLogic {
         h.removeCallbacks(offRun)
         h.postDelayed(offRun, 12000)
         if (Build.VERSION.SDK_INT >= 30 && (f.arrow != null || f.sign != null) &&
+            now - lastScan > 500L &&          // Android không cho chụp hai lần sát nhau, lần sau hỏng
             now - lastShot > (if (changed || dirNow == '?') 600L else 2500L)) {
             lastShot = now
             shoot(pkg, f.arrow, f.sign, f.road, dist, f.seek, f.arrow2)
@@ -373,35 +376,10 @@ object ScreenLogic {
     private fun classify(bmp: Bitmap, ring: Rect, knownD: Int = -1) {
         if (!(S.camWarn.value || S.redCamWarn.value || S.banWarn.value)) return
         val w = ring.width(); val hh = ring.height()
-        val cx = ring.exactCenterX(); val cy = ring.exactCenterY(); val rad = minOf(w, hh) / 2f
-        fun isRed(c: Int): Boolean { val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255; return r >= 110 && r - g >= 60 && r - bl >= 45 && g < 120 }
-        // phải là hình tròn: 16 hướng quanh tâm đều gặp viền đỏ (biển tam giác thì không)
-        var hits = 0
-        for (a in 0 until 16) {
-            val an = a * Math.PI / 8; var q = 0.70; var ok = false
-            while (q <= 1.06 && !ok) {
-                val x = (cx + Math.cos(an) * rad * q).toInt(); val y = (cy + Math.sin(an) * rad * q).toInt()
-                if (x in 0 until bmp.width && y in 0 until bmp.height && isRed(bmp.getPixel(x, y))) ok = true
-                q += 0.04
-            }
-            if (ok) hits++
-        }
-        if (hits < 13) { SA.ocrNote.value += " · viền đỏ không tròn"; return }
-        val ri = (rad * 0.62f).toInt(); var tot = 0; var green = 0; var redIn = 0; var blue = 0
-        for (y in (cy - ri).toInt()..(cy + ri).toInt()) for (x in (cx - ri).toInt()..(cx + ri).toInt()) {
-            if (x !in 0 until bmp.width || y !in 0 until bmp.height) continue
-            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > ri * ri) continue
-            val c = bmp.getPixel(x, y); val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
-            tot++
-            if (g >= 110 && g - r >= 40 && g - bl >= 30) green++          // xanh lá thật; nền xanh dương của biển cấm đỗ không tính
-            if (bl > 150 && r < 90 && bl - r > 90) blue++
-            if (isRed(c)) redIn++
-        }
-        if (tot == 0) return
-        val gp = green * 1000 / tot; val rp = redIn * 1000 / tot          // phần nghìn diện tích ruột biển
+        val (kind, rp) = TimBien.loai(bmp.width, bmp.height, intArrayOf(ring.left, ring.top, ring.right, ring.bottom)) { x, y -> bmp.getPixel(x, y) }
+        if (kind == 0) { SA.ocrNote.value += " · viền đỏ không tròn"; return }
         // ruột xanh dương: biển cấm dừng / cấm đỗ. Chủ dự án quyết định 26/11: loại này KHÔNG báo đèn.
-        if (blue * 1000 / tot >= 300) { SA.ocrNote.value += " · cấm dừng đỗ (không báo đèn)"; return }
-        val kind = if (rp >= 35) 6 else if (gp >= 2 || rp >= 2) 5 else 4
+        if (kind == 1) { SA.ocrNote.value += " · cấm dừng đỗ (không báo đèn)"; return }
         // Biển nằm trên bản đồ (viên thuốc xám kèm số mét): chỉ báo camera có ruột tối và không có mảng đỏ. Biển cấm rẽ có gạch chéo đỏ, biển cấm vượt có xe đỏ
         // nên dễ nhầm; hai loại đó đã có thẻ chữ báo trước lo.
         if (knownD >= 0 && !(kind == 4 && rp < 10)) { SA.ocrNote.value += " · biển trên bản đồ $knownD m: bỏ qua (không chắc là camera)"; return }
@@ -597,7 +575,7 @@ object ScreenLogic {
         val big = Bitmap.createScaledBitmap(c, (c.width * k).toInt(), (c.height * k).toInt(), true)
         recognizer.process(InputImage.fromBitmap(big, 0)).addOnSuccessListener { t ->
             val txt = t.text.lowercase().replace('\n', ' ')
-            val m = Regex("^\\s*(\\d{2,4})\\s*m\\b").find(txt)
+            val m = Regex("^\\D{0,2}(\\d{2,4})\\s*m\\b").find(fixUnit(txt))          // viền biển sát chữ có lúc bị đọc thành dấu ")" hoặc "|"
             cb(m?.groupValues?.get(1)?.toIntOrNull() ?: -1)
         }.addOnFailureListener { cb(-1) }
     }
@@ -609,42 +587,7 @@ object ScreenLogic {
         val s = Bitmap.createScaledBitmap(b, w, hh, true)
         val px = IntArray(w * hh); s.getPixels(px, 0, w, 0, 0, w, hh)
         if (s !== b) s.recycle()          // ảnh thu nhỏ chỉ cần tới đây; quét 2,5 giây một lần nên trả bộ nhớ ngay
-        fun red(c: Int): Boolean { val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255; return r >= 110 && r - g >= 60 && r - bl >= 45 && g < 120 }
-        val cell = 4; val cw = w / cell; val ch = hh / cell
-        val on = BooleanArray(cw * ch)
-        for (cy in 0 until ch) for (cx in 0 until cw) {
-            var n = 0
-            for (y in cy * cell until cy * cell + cell) for (x in cx * cell until cx * cell + cell) if (red(px[y * w + x])) n++
-            on[cy * cw + cx] = n >= 3
-        }
-        val seen = BooleanArray(on.size)
-        val found = ArrayList<Pair<Int, Rect>>()
-        for (i in on.indices) {
-            if (!on[i] || seen[i]) continue
-            var x0 = cw; var y0 = ch; var x1 = 0; var y1 = 0; var cnt = 0
-            val st = ArrayDeque<Int>(); st.add(i); seen[i] = true
-            while (st.isNotEmpty()) {
-                val k = st.removeLast(); val x = k % cw; val y = k / cw
-                cnt++; x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
-                for (dy in -1..1) for (dx in -1..1) {
-                    val nx = x + dx; val ny = y + dy
-                    if (nx in 0 until cw && ny in 0 until ch && on[ny * cw + nx] && !seen[ny * cw + nx]) { seen[ny * cw + nx] = true; st.add(ny * cw + nx) }
-                }
-            }
-            val bw = x1 - x0 + 1; val bh = y1 - y0 + 1
-            if (bw < 4 || bh < 4 || bw > cw / 3) continue
-            val asp = bw.toFloat() / bh
-            if (asp < 0.8f || asp > 1.25f) continue
-            if (cnt < bw + bh || cnt > bw * bh * 3 / 4) continue   // vành rỗng, không phải khối đặc
-            // ruột phải sáng (nền trắng hoặc xanh của biển)
-            var lit = 0; var tot = 0
-            val ix0 = (x0 + bw / 4) * cell; val ix1 = (x1 + 1 - bw / 4) * cell; val iy0 = (y0 + bh / 4) * cell; val iy1 = (y1 + 1 - bh / 4) * cell
-            for (y in iy0 until minOf(iy1, hh)) for (x in ix0 until minOf(ix1, w)) { val c = px[y * w + x]; tot++; val cr = (c shr 16) and 255; val cg = (c shr 8) and 255; val cb = c and 255; if ((cr > 120 && cg > 120 && cb > 120) || (cb > 150 && cr < 90 && cb - cr > 90)) lit++ }   // ruột trắng (biển tốc độ, camera) hoặc xanh dương (biển cấm dừng đỗ)
-            if (tot == 0 || lit * 100 / tot < 30) continue
-            val score = lit
-            run { found.add(score to Rect((x0 * cell * sc).toInt(), (y0 * cell * sc).toInt(), ((x1 + 1) * cell * sc).toInt(), ((y1 + 1) * cell * sc).toInt())) }
-        }
-        return found.sortedByDescending { it.first }.take(8).map { it.second }
+        return TimBien.vanh(px, w, hh).map { Rect((it[0] * sc).toInt(), (it[1] * sc).toInt(), (it[2] * sc).toInt(), (it[3] * sc).toInt()) }
     }
 
     private fun crop(b: Bitmap, r: Rect): Bitmap? {

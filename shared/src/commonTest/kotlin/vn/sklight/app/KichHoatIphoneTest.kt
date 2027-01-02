@@ -61,13 +61,30 @@ class KichHoatIphoneTest {
         MayGia.coMang = true; MayGia.mayChu = { ok("none") }; Act.onConnected("U"); assertEquals(Gate.ASK_CODE, Act.gate.value)
     }
 
-    @Test fun thoDienHoThiLanSauPhaiNhapMa() {
+    private fun luuKhach(bien: String, tho: Boolean): String { var r = ""; Act.setCustomer(Js().put("phone", "0900000000").put("plate", bien), bien.isEmpty(), tho) { r = it }; return r }
+
+    @Test fun thoDienHoVanDungDuocVaKhongLuuKhach() {
         MayGia.mayChu = { ok("trial", 5) }; Act.onConnected("U"); nhap("ABC234")
-        MayGia.mayChu = { ok("done") }; var r = ""
-        Act.setCustomer(Js().put("phone", "0900000000"), false, true) { r = it }
-        assertEquals("ok", r); assertTrue(MayGia.daGoi.last().optBoolean("tech")); assertEquals("0900000000", MayGia.daGoi.last().optJs("customer")!!.optString("phone"))
-        assertEquals(Gate.OPEN, Act.gate.value, "lần nối này vẫn dùng được")
-        MayGia.mayChu = { ok("none") }; Act.onConnected("U"); assertEquals(Gate.ASK_CODE, Act.gate.value)
+        MayGia.mayChu = { ok("done") }
+        assertEquals("ok", luuKhach("30A12345", true)); assertTrue(MayGia.daGoi.last().optBoolean("tech")); assertEquals("0900000000", MayGia.daGoi.last().optJs("customer")!!.optString("phone"))
+        assertEquals(Gate.OPEN, Act.gate.value); assertTrue(Act.mayTho()); assertEquals(null, Act.khachCu(), "máy thợ không giữ thông tin khách")
+        Act.onConnected("U"); assertEquals(Gate.OPEN, Act.gate.value)
+    }
+
+    @Test fun hopThuHaiDungLaiThongTinDaKhai() {
+        assertEquals(null, Act.khachCu())
+        MayGia.mayChu = { ok("trial", 5) }; Act.onConnected("U"); nhap("ABC234")
+        MayGia.mayChu = { TraLoi(400, """{"status":"invalid_input","field":"plate"}""") }; luuKhach("X", false); assertEquals(null, Act.khachCu(), "chưa lưu được thì không nhớ")
+        MayGia.mayChu = { ok("done") }; assertEquals("ok", luuKhach("30A12345", false))
+        Act.onConnected("V"); assertEquals("30A12345", Act.khachCu()!!.optString("plate")); assertEquals("0900000000", Act.khachCu()!!.optString("phone"))
+        luuKhach("29B99999", true); assertEquals(null, Act.khachCu(), "đánh dấu máy thợ thì xóa")
+        luuKhach("29B99999", false); assertFalse(Act.mayTho()); assertEquals("29B99999", Act.khachCu()!!.optString("plate"))
+    }
+
+    @Test fun maCuaHopKhacThiBaoRieng() {
+        MayGia.mayChu = { ok("none") }; Act.onConnected("U")
+        MayGia.mayChu = { TraLoi(409, """{"status":"limit_reached","reason":"other_box"}""") }
+        assertEquals("other_box", nhap("ABC234")); assertEquals(Gate.ASK_CODE, Act.gate.value)
     }
 
     @Test fun maDaiLyBaMuoiPhut() {

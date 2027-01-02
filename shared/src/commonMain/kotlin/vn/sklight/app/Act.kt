@@ -285,7 +285,7 @@ object Act {
         }
     }
 
-    /** Nhập mã tem hoặc mã đại lý. Kết quả qua [done]: ok, invalid_code, old_code_unused, limit_reached, master_limit, locked, expired, too_many, invalid_input:<trường>, network, server. */
+    /** Nhập mã tem hoặc mã đại lý. Kết quả qua [done]: ok, invalid_code, old_code_unused, limit_reached, other_box (mã đã đi với hộp khác), master_limit, locked, expired, too_many, invalid_input:<trường>, network, server. */
     fun activate(code: String, done: (String) -> Unit) {
         if (busy.value) return
         val mac = box
@@ -298,6 +298,7 @@ object Act {
                 if (mac.isNotEmpty()) hop(b, mac)
                 r = post(b); res = result(r)
                 if (res == "limit_reached" && r.optBoolean("master")) res = "master_limit"
+                else if (res == "limit_reached" && str(r, "reason") == "other_box") res = "other_box"
             } catch (_: Exception) {}
             busy.value = false
             if (res != "ok" && nhapLai(mac, cc, res)) { done("ok"); return@chay }
@@ -333,7 +334,7 @@ object Act {
         return if (s == "invalid_input") "invalid_input:" + r.optString("field") else s
     }
 
-    /** Khai thông tin khách cho hộp đang nối. [tho] (chỉ iPhone): máy của thợ điền hộ, lần nối sau phải nhập mã lại, không chiếm chỗ của khách. Kết quả qua [done]: ok, not_activated, invalid_input:<trường>, network, server. */
+    /** Khai thông tin khách cho hộp đang nối. [tho]: máy của thợ điền hộ, không chiếm chỗ iPhone của khách và không lưu thông tin khách trên máy. Kết quả qua [done]: ok, not_activated, invalid_input:<trường>, network, server. */
     fun setCustomer(cust: Js, noPlate: Boolean, tho: Boolean = false, done: (String) -> Unit) {
         if (busy.value) return
         val mac = box
@@ -351,11 +352,16 @@ object Act {
             if (res == "ok" && r != null) {
                 val b = fromServer(r)
                 save(mac, b); if (mac == box) refresh(true, Net.OK)
-                if (laIphone && tho) sp.ghi { xoa(key(mac)); xoa(codeKey(mac)) }
+                sp.ghi { dat("tho", tho); if (tho) xoa("khach") else if (cust.optString("phone").isNotEmpty()) dat("khach", cust.toString()) }
             }
             done(res)
         }
     }
+
+    /** Thông tin chủ máy đã khai cho hộp trước trên chính máy này; máy của thợ thì không có. */
+    fun khachCu(): Js? = sp.chuoi("khach").takeIf { it.isNotEmpty() && !mayTho() }?.let { try { Js.doc(it) } catch (_: Exception) { null } }
+    /** Lần trước đã đánh dấu đây là máy của thợ. */
+    fun mayTho() = sp.co("tho")
 
     /** Xóa kích hoạt của hộp đang nối, chỉ mã chủ. [confirm] = false: chỉ hỏi mã tem, biển số, ngày để đối chiếu. */
     fun resetBox(referral: String, confirm: Boolean, done: (String, Js?) -> Unit) {

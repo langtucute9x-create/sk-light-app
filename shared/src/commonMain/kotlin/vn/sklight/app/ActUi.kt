@@ -328,6 +328,61 @@ private fun CarPicker(onModel: (String) -> Unit, onYear: (String) -> Unit) {
     }
 }
 
+/** Hộp mới của khách đã khai trên máy này: hiện biển số và số điện thoại đã khai để bấm Đồng ý, khỏi điền lại. */
+@Composable
+private fun DungLai(k: Js, err: String, hot: Boolean, dongY: () -> Unit, khac: () -> Unit) {
+    val g = Act.gate.value
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 640.dp)) {
+    Card {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Hero(Icons.Filled.VerifiedUser)
+            Spacer(Modifier.height(12.dp))
+            T("Dùng lại thông tin đã khai?", 20, FontWeight.ExtraBold, align = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            T(k.optString("plate").ifEmpty { L.tr("Xe chưa có biển số") }, 24, FontWeight.ExtraBold, align = TextAlign.Center)
+            T(k.optString("phone"), 16, FontWeight.SemiBold, align = TextAlign.Center)
+            T(k.optString("model") + " " + k.optString("year"), 13, color = SubTxt, align = TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
+            T("Hộp này có bảo hành riêng. Thông tin gửi cho SK chỉ dùng để bảo hành và hỗ trợ anh/chị.", 13, color = SubTxt, align = TextAlign.Center)
+        }
+        Loi(err)
+        Spacer(Modifier.height(16.dp))
+        FillBtn(if (Act.busy.value) "Đang lưu…" else "Đồng ý", Icons.Filled.CheckCircle, Pink, Modifier.fillMaxWidth().height(50.dp), dongY)
+        Spacer(Modifier.height(10.dp))
+        OutlineBtn("Xe khác hoặc máy của thợ", Modifier.fillMaxWidth()) { khac() }
+        if (hot || g == Gate.FORCE_INFO) {
+            Spacer(Modifier.height(10.dp))
+            FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call() }
+        }
+        BoQua(g)
+    }
+    } }
+}
+
+@Composable
+private fun ColumnScope.Loi(err: String) {
+    AnimatedVisibility(err.isNotEmpty()) {
+        Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(Color(0x1AF44336)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.ErrorOutline, null, tint = Color(0xFFF44336), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            T(err, 13, FontWeight.SemiBold, Color(0xFFD32F2F), modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Nút Bỏ qua (còn lượt) hoặc Điền thông tin sau. */
+@Composable
+private fun BoQua(g: Gate) {
+    if (g == Gate.ASK_INFO) {
+        val n = Act.skipsLeft.intValue
+        Spacer(Modifier.height(10.dp))
+        OutlineBtn("Bỏ qua, còn $n lần", Modifier.fillMaxWidth()) { Act.skip(); if (S.subPage.intValue == 13) S.subPage.intValue = 0 }
+        if (n == 1) { Spacer(Modifier.height(6.dp)); T("Lần sau phải điền thông tin mới dùng tiếp được.", 13, FontWeight.Bold, Color(0xFFD32F2F), align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+    } else if (g != Gate.FORCE_INFO) {
+        Spacer(Modifier.height(10.dp))
+        OutlineBtn("Điền thông tin sau", Modifier.fillMaxWidth()) { S.subPage.intValue = 0 }
+    }
+}
+
 /** Thông tin khách của hộp. Lệnh 724: 5 lần đầu có nút Bỏ qua, hết thì phải điền; khách cũ và hồ sơ thiếu biển số thì chỉ nhắc. */
 @Composable
 private fun CustomerForm() {
@@ -340,24 +395,15 @@ private fun CustomerForm() {
     var hot by remember { mutableStateOf(false) }
     var noPlate by remember { mutableStateOf(false) }
     var agree by remember { mutableStateOf(false) }
-    var tho by remember { mutableStateOf(false) }
+    var tho by remember { mutableStateOf(Act.mayTho()) }
+    // hộp mới của khách đã khai trên máy này: hỏi dùng lại, khỏi gõ
+    var cu by remember { mutableStateOf(Act.khachCu()) }
     val onlyPlate = Act.needPlate.value          // hồ sơ đã có, chỉ thiếu biển số
     val g = Act.gate.value
     LaunchedEffect(err) { if (err.isNotEmpty()) may.noiLoi(err) }
-    val save: () -> Unit = save@{
-        if (onlyPlate) {
-            if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
-        } else {
-        if (phone.filter { it.isDigit() }.length < 10) { err = L.tr("Số điện thoại chưa đúng."); return@save }
-        if (!noPlate && plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
-        if (model.isBlank()) { err = L.tr("Chưa chọn hãng xe và dòng xe."); return@save }
-        if (year.length != 4) { err = L.tr("Chưa chọn đời xe."); return@save }
-        if (inst.isBlank()) { err = L.tr("Chưa nhập đơn vị lắp đặt."); return@save }
-        if (!agree) { err = L.tr("Hãy đánh dấu ô đồng ý trước khi lưu."); return@save }
-        }
+    val gui: (Js, Boolean) -> Unit = { cust, khongBien ->
         err = ""; hot = false
-        val cust = Js().put("phone", phone).put("plate", if (noPlate) "" else plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
-        Act.setCustomer(cust, noPlate, tho) { r ->
+        Act.setCustomer(cust, khongBien, tho) { r ->
             when {
                 r == "ok" -> {
                     Notice.show(if (Act.until.value.isEmpty()) L.tr("Đã lưu thông tin bảo hành.") else L.tr("Đã lưu thông tin. Bảo hành đến ") + Act.vn(Act.until.value), true)
@@ -374,6 +420,22 @@ private fun CustomerForm() {
             }
         }
     }
+    val save: () -> Unit = save@{
+        if (onlyPlate) {
+            if (plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
+        } else {
+        if (phone.filter { it.isDigit() }.length < 10) { err = L.tr("Số điện thoại chưa đúng."); return@save }
+        if (!noPlate && plate.filter { it.isLetterOrDigit() }.length < 4) { err = L.tr("Biển số xe chưa đúng."); return@save }
+        if (model.isBlank()) { err = L.tr("Chưa chọn hãng xe và dòng xe."); return@save }
+        if (year.length != 4) { err = L.tr("Chưa chọn đời xe."); return@save }
+        if (inst.isBlank()) { err = L.tr("Chưa nhập đơn vị lắp đặt."); return@save }
+        if (!agree) { err = L.tr("Hãy đánh dấu ô đồng ý trước khi lưu."); return@save }
+        }
+        val cust = Js().put("phone", phone).put("plate", if (noPlate) "" else plate.trim()).put("model", model.trim()).put("year", year).put("installer", inst.trim())
+        gui(cust, noPlate)
+    }
+    val k = cu
+    if (k != null && !onlyPlate && !tho) { DungLai(k, err, hot, { gui(k, k.optString("plate").isEmpty()) }) { phone = k.optString("phone"); inst = k.optString("installer"); err = ""; hot = false; cu = null }; return }
     val wide = LocalCompact.current
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 640.dp)) {
     Card {
@@ -399,31 +461,18 @@ private fun CustomerForm() {
                 Tick("Xe chưa có biển số", noPlate) { noPlate = it; err = "" }
                 CarPicker({ model = it; err = "" }, { year = it; err = "" })
                 Field(inst, { inst = it.take(100); err = "" }, "Đơn vị lắp đặt", Icons.Filled.Storefront, hint = "ABC Auto", kb = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-                if (laIphone) Tick("Đây là máy của thợ lắp, không phải máy của khách.", tho) { tho = it }
+                Tick("Đây là máy của thợ lắp, không phải máy của khách.", tho) { tho = it }
                 Tick("Đồng ý gửi thông tin này cho SK. SK chỉ dùng để bảo hành và hỗ trợ anh/chị.", agree) { agree = it; err = "" }
             }
         }
-        AnimatedVisibility(err.isNotEmpty()) {
-            Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(Theme.r(10))).background(Color(0x1AF44336)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.ErrorOutline, null, tint = Color(0xFFF44336), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                T(err, 13, FontWeight.SemiBold, Color(0xFFD32F2F), modifier = Modifier.weight(1f))
-            }
-        }
+        Loi(err)
         Spacer(Modifier.height(16.dp))
         FillBtn(if (Act.busy.value) "Đang lưu…" else "Lưu thông tin bảo hành", Icons.Filled.VerifiedUser, Pink, Modifier.fillMaxWidth().height(50.dp), save)
         if (hot || g == Gate.FORCE_INFO) {
             Spacer(Modifier.height(10.dp))
             FillBtn("Gọi hotline 0868 055 555", Icons.Filled.Call, OkGreen, Modifier.fillMaxWidth()) { Act.call() }
         }
-        if (g == Gate.ASK_INFO) {
-            val n = Act.skipsLeft.intValue
-            Spacer(Modifier.height(10.dp))
-            OutlineBtn("Bỏ qua, còn $n lần", Modifier.fillMaxWidth()) { Act.skip(); if (S.subPage.intValue == 13) S.subPage.intValue = 0 }
-            if (n == 1) { Spacer(Modifier.height(6.dp)); T("Lần sau phải điền thông tin mới dùng tiếp được.", 13, FontWeight.Bold, Color(0xFFD32F2F), align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-        } else if (g != Gate.FORCE_INFO) {
-            Spacer(Modifier.height(10.dp))
-            OutlineBtn("Điền thông tin sau", Modifier.fillMaxWidth()) { S.subPage.intValue = 0 }
-        }
+        BoQua(g)
     }
     } }
 }
@@ -496,6 +545,7 @@ fun ActivationPage(locked: Boolean) {
                 r == "ok" -> code = ""           // trạng thái mới tự đưa sang bảng thông tin hoặc trang điều khiển
                 r == "invalid_code" -> err = L.tr("Mã kích hoạt không đúng. Kiểm tra lại mã trên tem.")
                 r == "old_code_unused" -> { err = L.tr("Mã cũ này chưa từng kích hoạt. Hãy liên hệ SK để được cấp mã mới."); hot = true }
+                r == "other_box" -> { err = L.tr("Mã này đã dùng cho hộp khác, hãy nhập mã trên tem của hộp này."); hot = true }
                 r == "limit_reached" -> { err = L.tr(if (laIphone) "Mã này đã dùng cho quá số iPhone hoặc quá số hộp cho phép." else "Mã này đã chuyển sang hộp khác quá số lần cho phép."); hot = true }
                 r == "master_limit" -> { err = L.tr("Mã đại lý đã hết lượt. Hãy xin lại mã đại lý mới."); hot = true }
                 r == "locked" -> { err = L.tr("Mã này đang bị khóa."); hot = true }
